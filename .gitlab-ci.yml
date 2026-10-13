@@ -39,12 +39,11 @@ backend-pipeline:
     - if: '$CI_PIPELINE_SOURCE == "web"'
 
 # ==========================================================
-# 🔵 2. FRONTEND PIPELINE
-# (Runs ONLY when files in 'frontend/' are modified)
+# 🔵 FRONTEND PIPELINE (React Native)
 # ==========================================================
 frontend-pipeline:
   stage: frontend
-  image: node:20-alpine
+  image: node:20
   cache:
     key: "frontend-${CI_COMMIT_REF_SLUG}"
     paths:
@@ -54,20 +53,16 @@ frontend-pipeline:
   script:
     - cd frontend
     - npm install
+    # 1. Lint check (if configured in package.json)
     - npm run lint --if-present
-    - npm run build
-  artifacts:
-    paths:
-      - frontend/dist/
-    expire_in: 1 week
+    # 2. Run Jest unit tests (passWithNoTests prevents failing if tests aren't written yet)
+    - npm test -- --passWithNoTests --watchAll=false
   rules:
-    # Trigger only if frontend files change on development or main
     - if: '($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "development")'
       changes:
         - frontend/**/*
-    # Also trigger on Merge Requests affecting frontend
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - frontend/**/*
-    # Allows manual trigger from GitLab UI anytime
     - if: '$CI_PIPELINE_SOURCE == "web"'
+
