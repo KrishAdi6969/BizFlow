@@ -65,4 +65,3 @@ frontend-pipeline:
       changes:
         - frontend/**/*
     - if: '$CI_PIPELINE_SOURCE == "web"'
-
