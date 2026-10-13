@@ -43,20 +43,34 @@ backend-pipeline:
 # ==========================================================
 frontend-pipeline:
   stage: frontend
-  image: node:20
+  # React Native 0.87 (and Metro / @react-native/jest-preset) require Node >= 22.13
+  image: node:22
+  # Don't wait for (or get blocked by) the backend stage
+  needs: []
+  variables:
+    # Absolute path (outside frontend/ so ESLint/Jest never crawl it)
+    npm_config_cache: "$CI_PROJECT_DIR/.npm"
+    CI: "true"
   cache:
-    key: "frontend-${CI_COMMIT_REF_SLUG}"
+    key:
+      prefix: "frontend"
+      files:
+        - frontend/package-lock.json
     paths:
-      - frontend/.npm/
+      - .npm/
   before_script:
-    - npm config set cache frontend/.npm --global
-  script:
+    - node --version
+    - npm --version
     - cd frontend
-    - npm install
-    # 1. Lint check (if configured in package.json)
-    - npm run lint --if-present
-    # 2. Run Jest unit tests (passWithNoTests prevents failing if tests aren't written yet)
-    - npm test -- --passWithNoTests --watchAll=false
+    # Clean, reproducible install from package-lock.json
+    - npm ci --prefer-offline --no-audit --no-fund
+  script:
+    # 1. Lint check
+    - npm run lint
+    # 2. TypeScript type check
+    - npx tsc --noEmit
+    # 3. Run Jest unit tests (passWithNoTests prevents failing if tests aren't written yet)
+    - npm test -- --ci --passWithNoTests --watchAll=false
   rules:
     - if: '($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "development")'
       changes:
