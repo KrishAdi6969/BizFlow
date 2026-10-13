@@ -1,0 +1,57 @@
+stages:
+  - build
+  - test
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+
+# Cache dependencies across runs to speed up build times
+cache:
+  key: "${CI_COMMIT_REF_SLUG}"
+  paths:
+    - .m2/repository/
+    - frontend/.npm/
+
+# ==========================================================
+# 1. BACKEND: Compile, Test & Verify Spring Boot
+# ==========================================================
+backend-test-and-build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-17
+  script:
+    - cd backend
+    - mvn clean verify -B
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend/target/surefire-reports/TEST-*.xml
+    paths:
+      - backend/target/*.jar
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "development"'
+
+# ==========================================================
+# 2. FRONTEND: Install, Lint & Build React/Vite
+# ==========================================================
+frontend-lint-and-build:
+  stage: build
+  image: node:20-alpine
+  before_script:
+    - npm config set cache frontend/.npm --global
+  script:
+    - cd frontend
+    - npm ci
+    - npm run lint --if-present
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 week
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "development"'
