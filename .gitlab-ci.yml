@@ -1,23 +1,20 @@
 stages:
-  - build
-  - test
-
-variables:
-  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
-
-# Cache dependencies across runs to speed up build times
-cache:
-  key: "${CI_COMMIT_REF_SLUG}"
-  paths:
-    - .m2/repository/
-    - frontend/.npm/
+  - backend
+  - frontend
 
 # ==========================================================
-# 1. BACKEND: Compile, Test & Verify Spring Boot
+# 🟢 1. BACKEND PIPELINE
+# (Runs ONLY when files in 'backend/' are modified)
 # ==========================================================
-backend-test-and-build:
-  stage: build
+backend-pipeline:
+  stage: backend
   image: maven:3.9-eclipse-temurin-17
+  variables:
+    MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+  cache:
+    key: "backend-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - backend/.m2/repository/
   script:
     - cd backend
     - mvn clean verify -B
@@ -30,21 +27,33 @@ backend-test-and-build:
       - backend/target/*.jar
     expire_in: 1 week
   rules:
+    # Trigger only if backend files change on development or main
+    - if: '($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "development")'
+      changes:
+        - backend/**/*
+    # Also trigger on Merge Requests affecting backend
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_COMMIT_BRANCH == "development"'
+      changes:
+        - backend/**/*
+    # Allows manual trigger from GitLab UI anytime
+    - if: '$CI_PIPELINE_SOURCE == "web"'
 
 # ==========================================================
-# 2. FRONTEND: Install, Lint & Build React/Vite
+# 🔵 2. FRONTEND PIPELINE
+# (Runs ONLY when files in 'frontend/' are modified)
 # ==========================================================
-frontend-lint-and-build:
-  stage: build
+frontend-pipeline:
+  stage: frontend
   image: node:20-alpine
+  cache:
+    key: "frontend-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - frontend/.npm/
   before_script:
     - npm config set cache frontend/.npm --global
   script:
     - cd frontend
-    - npm ci
+    - npm install
     - npm run lint --if-present
     - npm run build
   artifacts:
@@ -52,6 +61,13 @@ frontend-lint-and-build:
       - frontend/dist/
     expire_in: 1 week
   rules:
+    # Trigger only if frontend files change on development or main
+    - if: '($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "development")'
+      changes:
+        - frontend/**/*
+    # Also trigger on Merge Requests affecting frontend
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_COMMIT_BRANCH == "development"'
+      changes:
+        - frontend/**/*
+    # Allows manual trigger from GitLab UI anytime
+    - if: '$CI_PIPELINE_SOURCE == "web"'
