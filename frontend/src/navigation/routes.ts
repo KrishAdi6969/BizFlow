@@ -1,0 +1,43 @@
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+/**
+ * Route parameter list for BizFlow's Root Navigator.
+ *
+ * Defines all navigable routes and the parameters accepted by each screen.
+ * Type-safety is enforced across `navigation.navigate(...)`.
+ *
+ * HOW TEAMMATES CAN ADD NEW SCREENS:
+ * 1. Add screen name and param types to `RootStackParamList`:
+ *    ```ts
+ *    export type RootStackParamList = {
+ *      // ...existing routes
+ *      InventoryList: undefined;
+ *      InventoryItemDetail: { itemId: string };
+ *      ExpenseEntry: { inventoryItemId?: string };
+ *      AuditUpload: undefined;
+ *      ProcurementAnalysis: undefined;
+ *    };
+ *    ```
+ * 2. Register the screen in `RootNavigator.tsx` inside the `<Stack.Navigator>`.
+ * 3. Navigate with full type safety:
+ *    ```tsx
+ *    const navigation = useAppNavigation();
+ *    navigation.navigate('InventoryItemDetail', { itemId: 'item-123' });
+ *    ```
+ */
+export type RootStackParamList = {
+  Login: undefined;
+  SignUp: undefined;
+  GoogleSignUp: undefined;
+  ResetPassword: undefined;
+  NewPassword: undefined;
+  Home: undefined;
+};
+
+/**
+ * Strongly-typed navigation hook for BizFlow screens.
+ * Wraps React Navigation's `useNavigation()` with `RootStackParamList`.
+ */
+export const useAppNavigation = () =>
+  useNavigation<NativeStackNavigationProp<RootStackParamList>>();

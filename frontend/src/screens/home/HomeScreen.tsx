@@ -1,0 +1,64 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Button } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { colors, fontSize, spacing } from '../../theme';
+
+/**
+ * HomeScreen - Blank Placeholder
+ *
+ * Blank placeholder screen awaiting the official Figma home design specification.
+ * Provides a Sign Out action to allow testing authentication and navigation transitions.
+ */
+export function HomeScreen() {
+  const { signOut } = useAuth();
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.placeholderBox}>
+        <Text style={styles.title}>Home Screen</Text>
+        <Text style={styles.subtitle}>
+          Blank placeholder — home design specification will be provided later.
+        </Text>
+      </View>
+
+      <View style={styles.footer}>
+        <Button
+          title="Sign Out"
+          variant="outline"
+          onPress={signOut}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.white,
+    padding: spacing.xl,
+    justifyContent: 'space-between',
+  },
+  placeholderBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  title: {
+    fontSize: fontSize.title,
+    fontWeight: '700',
+    color: colors.text,
+    marginBottom: spacing.sm,
+  },
+  subtitle: {
+    fontSize: fontSize.body,
+    color: colors.muted,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  footer: {
+    paddingTop: spacing.md,
+  },
+});

@@ -1,0 +1,118 @@
+import { StyleSheet, View } from 'react-native';
+import {
+  Banner,
+  Button,
+  EmailField,
+  Logo,
+  Screen,
+  TextField,
+  TextLink,
+} from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { useForm } from '../../hooks/useForm';
+import { useAppNavigation } from '../../navigation/routes';
+import { authService } from '../../services/authService';
+import { spacing } from '../../theme';
+import { validateEmail, validateRequired } from '../../utils/validation';
+
+/**
+ * LoginScreen - User Authentication (User Story #2)
+ *
+ * Implements Acceptance Criteria from GitLab issue #2:
+ * - AC 1: Log in with valid credentials -> redirects to Home/dashboard via `signIn()`
+ * - AC 2: Handle invalid credentials -> displays clear error banner ("Invalid email or password.")
+ * - AC 3: Validate required fields -> field-level validation messages for email and password
+ * - AC 4: Show or hide password -> interactive eye visibility toggle inside `TextField(secure=true)`
+ *
+ * Layout matches Figma exports `LoginPage.txt` and `LoginError.txt`:
+ * - App Logo
+ * - Email field & Password field
+ * - "Forgot password?" link -> navigates to ResetPassword
+ * - "Login" primary button
+ * - "Continue with Google" outline button -> navigates to GoogleSignUp
+ * - "No account? Sign up" footer link -> navigates to SignUp
+ */
+export function LoginScreen() {
+  const navigation = useAppNavigation();
+  const { signIn } = useAuth();
+
+  // useForm manages values, validation errors, and submission status
+  const { field, handleSubmit, submitError, submitting } = useForm(
+    { email: '', password: '' },
+    values => ({
+      email: validateEmail(values.email),
+      password: validateRequired(values.password, 'Password'),
+    }),
+  );
+
+  // Fired only when field validations pass
+  const onLogin = async (values: { email: string; password: string }) => {
+    await authService.login(values);
+    signIn(); // Swaps root navigation tree to the authenticated app stack
+  };
+
+  return (
+    <Screen>
+      <Logo />
+
+      <EmailField {...field('email')} />
+
+      <TextField
+        label="Password"
+        placeholder="••••••••"
+        secure
+        {...field('password')}
+      />
+
+      <View style={styles.forgotPasswordContainer}>
+        <TextLink
+          title="Forgot password?"
+          onPress={() => navigation.navigate('ResetPassword')}
+        />
+      </View>
+
+      {/* Displays server errors or invalid credentials */}
+      {submitError && <Banner message={submitError} variant="error" />}
+
+      <View style={styles.buttonGroup}>
+        <Button
+          title="Login"
+          onPress={handleSubmit(onLogin)}
+          loading={submitting}
+        />
+
+        <Button
+          title="Continue with Google"
+          variant="outline"
+          onPress={() => navigation.navigate('GoogleSignUp')}
+        />
+      </View>
+
+      <View style={styles.footer}>
+        <TextLink
+          title="No account? Sign up"
+          onPress={() => navigation.navigate('SignUp')}
+          style={styles.signUpLink}
+        />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  forgotPasswordContainer: {
+    alignItems: 'flex-end',
+    marginBottom: spacing.lg,
+  },
+  buttonGroup: {
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  footer: {
+    marginTop: spacing.xl,
+    alignItems: 'center',
+  },
+  signUpLink: {
+    fontSize: 13,
+  },
+});

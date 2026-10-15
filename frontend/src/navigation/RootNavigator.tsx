@@ -1,0 +1,61 @@
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useAuth } from '../context/AuthContext';
+import { GoogleSignUpScreen } from '../screens/auth/GoogleSignUpScreen';
+import { LoginScreen } from '../screens/auth/LoginScreen';
+import { NewPasswordScreen } from '../screens/auth/NewPasswordScreen';
+import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
+import { SignUpScreen } from '../screens/auth/SignUpScreen';
+import { HomeScreen } from '../screens/home/HomeScreen';
+import { RootStackParamList } from './routes';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+/**
+ * Root Stack Navigator for BizFlow.
+ *
+ * Implements the standard React Navigation "Auth Flow" pattern:
+ * - When `isSignedIn === false`: Only authentication screens (Login, Sign-Up, Forgot Password)
+ *   are mounted in the tree.
+ * - When `isSignedIn === true`: Auth screens are unmounted and the application screens
+ *   (Home Dashboard, and subsequent module screens like Inventory, Expenses, Audit, Analytics)
+ *   are rendered.
+ *
+ * This prevents users from pressing the hardware or system "Back" button to return to
+ * the login screen after successfully logging in.
+ *
+ * HOW TEAMMATES CAN ADD MODULE SCREENS:
+ * Place new application screens under the `isSignedIn ?` branch:
+ * ```tsx
+ * {isSignedIn ? (
+ *   <>
+ *     <Stack.Screen name="Home" component={HomeScreen} />
+ *     <Stack.Screen name="Inventory" component={InventoryScreen} />
+ *     <Stack.Screen name="Expenses" component={ExpensesScreen} />
+ *     <Stack.Screen name="Audit" component={AuditScreen} />
+ *     <Stack.Screen name="Analysis" component={AnalysisScreen} />
+ *   </>
+ * ) : ( ...auth screens )}
+ * ```
+ */
+export function RootNavigator() {
+  const { isSignedIn } = useAuth();
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {isSignedIn ? (
+          <Stack.Screen name="Home" component={HomeScreen} />
+        ) : (
+          <>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="SignUp" component={SignUpScreen} />
+            <Stack.Screen name="GoogleSignUp" component={GoogleSignUpScreen} />
+            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+            <Stack.Screen name="NewPassword" component={NewPasswordScreen} />
+          </>
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

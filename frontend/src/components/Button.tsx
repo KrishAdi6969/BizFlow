@@ -1,0 +1,80 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { colors, fontSize, radius } from '../theme';
+
+type Props = {
+  /** Label text displayed inside the button. */
+  title: string;
+  /** Callback fired when user taps the button. Disabled when `loading` is true. */
+  onPress: () => void;
+  /**
+   * Visual style variant:
+   * - `'primary'`: Solid teal background with white text (main CTA, e.g., Login, Save, Confirm)
+   * - `'outline'`: White background with teal border (secondary action, e.g., Sign up with Google, Cancel)
+   * @default 'primary'
+   */
+  variant?: 'primary' | 'outline';
+  /** When true, replaces the button text with an ActivityIndicator and disables press events. */
+  loading?: boolean;
+};
+
+/**
+ * Standard reusable button for BizFlow action triggers.
+ *
+ * Designed to be reusable across all modules (Auth, Inventory, Expenses, Audit, Analytics).
+ * Matches the 48px height, 8px corner radius, and font specifications from the Figma exports.
+ *
+ * Example usage:
+ * ```tsx
+ * <Button
+ *   title="Save Inventory Item"
+ *   onPress={handleSave}
+ *   loading={isSubmitting}
+ * />
+ * <Button
+ *   title="Cancel"
+ *   variant="outline"
+ *   onPress={navigation.goBack}
+ * />
+ * ```
+ */
+export function Button({ title, onPress, variant = 'primary', loading }: Props) {
+  const isPrimary = variant === 'primary';
+  const textColor = isPrimary ? colors.white : colors.primary;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: loading, busy: loading }}
+      onPress={onPress}
+      disabled={loading}
+      style={({ pressed }) => [
+        styles.base,
+        isPrimary ? styles.primary : styles.outline,
+        pressed && styles.pressed,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={textColor} />
+      ) : (
+        <Text style={[styles.text, { color: textColor }]}>{title}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    height: 48,
+    borderRadius: radius,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primary: { backgroundColor: colors.primary },
+  outline: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  pressed: { opacity: 0.8 },
+  text: { fontSize: fontSize.button, fontWeight: '600' },
+});
