@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useAppNavigation } from '../../navigation/routes';
 import { colors, fontSize, spacing } from '../../theme';
 
 /**
@@ -12,6 +13,7 @@ import { colors, fontSize, spacing } from '../../theme';
  */
 export function HomeScreen() {
   const { signOut } = useAuth();
+  const navigation = useAppNavigation();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -24,16 +26,18 @@ export function HomeScreen() {
 
       <View style={styles.footer}>
         <Button
-          title="Sign Out"
-          variant="outline"
-          onPress={signOut}
+          title="Expenses"
+          onPress={() => navigation.navigate('Expenses')}
         />
+        <View style={styles.buttonGap} />
+        <Button title="Sign Out" variant="outline" onPress={signOut} />
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  buttonGap: { height: spacing.md },
   container: {
     flex: 1,
     backgroundColor: colors.white,

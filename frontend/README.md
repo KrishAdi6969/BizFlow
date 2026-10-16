@@ -95,3 +95,22 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Expenses screen
+
+After signing in, tap **Expenses** on Home. The screen reuses the shared `Screen`,
+`ScreenHeader`, `Button`, `TextField`, `ListOption`, `useForm`, and theme tokens.
+`SelectField` is a reusable modal selector exported from `src/components`.
+
+The Inventory tab initially shows the supplied October 2026 sample (Flour and
+Olive oil, total 146.00). Category tabs and the 2026 month selector filter the
+list and recalculate the total. **Add expense** opens a validated description
+and amount form for Maintenance and Others. For Inventory it opens the Add expense page,
+with item selection, read-only quantity, cost per unit, and purchase date. Saving
+returns to the list and selects the purchase month. Inventory quantities in
+the sample rows are read-only.
+
+This is a frontend preview: the sample is not connected to inventory, and newly
+added entries are held in shared session state and reset on sign-out or app restart.
+Backend storage and inventory synchronization remain to be connected when those
+APIs are available. No additional dependencies are required.
