@@ -35,6 +35,7 @@ export type RootStackParamList = {
   Home: undefined;
   Expenses: undefined;
   AddInventoryExpense: undefined;
+  AddMaintenanceExpense: undefined;
 };
 
 /**
