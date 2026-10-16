@@ -12,9 +12,14 @@ const mockGoBack = jest.fn();
 jest.mock('../../../navigation/routes', () => ({
   useAppNavigation: () => ({ goBack: mockGoBack }),
 }));
+// These tests exercise form validation and shared expense state. Avoid loading
+// native inputs, modals, and navigation through the components barrel: their
+// first-render work can exhaust the per-test timeout on a cold CI worker.
 jest.mock('../../../components', () => ({
-  ...jest.requireActual('../../../components'),
   Screen: ({ children }: { children: React.ReactNode }) => children,
+  TextField: () => null,
+  SelectField: () => null,
+  Button: () => null,
 }));
 
 let state: ReturnType<typeof useExpenses>;
