@@ -1,3 +1,5 @@
+import { ExpensesProvider } from '../context/ExpensesContext';
+import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpenseScreen';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +9,7 @@ import { NewPasswordScreen } from '../screens/auth/NewPasswordScreen';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
+import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { RootStackParamList } from './routes';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -32,6 +35,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  *     <Stack.Screen name="Home" component={HomeScreen} />
  *     <Stack.Screen name="Inventory" component={InventoryScreen} />
  *     <Stack.Screen name="Expenses" component={ExpensesScreen} />
+            <Stack.Screen name="AddInventoryExpense" component={AddInventoryExpenseScreen} />
  *     <Stack.Screen name="Audit" component={AuditScreen} />
  *     <Stack.Screen name="Analysis" component={AnalysisScreen} />
  *   </>
@@ -42,20 +46,35 @@ export function RootNavigator() {
   const { isSignedIn } = useAuth();
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isSignedIn ? (
-          <Stack.Screen name="Home" component={HomeScreen} />
-        ) : (
-          <>
-            <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="SignUp" component={SignUpScreen} />
-            <Stack.Screen name="GoogleSignUp" component={GoogleSignUpScreen} />
-            <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
-            <Stack.Screen name="NewPassword" component={NewPasswordScreen} />
-          </>
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+    <ExpensesProvider key={isSignedIn ? 'signed-in' : 'signed-out'}>
+      <NavigationContainer>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          {isSignedIn ? (
+            <>
+              <Stack.Screen name="Home" component={HomeScreen} />
+              <Stack.Screen name="Expenses" component={ExpensesScreen} />
+              <Stack.Screen
+                name="AddInventoryExpense"
+                component={AddInventoryExpenseScreen}
+              />
+            </>
+          ) : (
+            <>
+              <Stack.Screen name="Login" component={LoginScreen} />
+              <Stack.Screen name="SignUp" component={SignUpScreen} />
+              <Stack.Screen
+                name="GoogleSignUp"
+                component={GoogleSignUpScreen}
+              />
+              <Stack.Screen
+                name="ResetPassword"
+                component={ResetPasswordScreen}
+              />
+              <Stack.Screen name="NewPassword" component={NewPasswordScreen} />
+            </>
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+    </ExpensesProvider>
   );
 }

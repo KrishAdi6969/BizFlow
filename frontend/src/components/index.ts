@@ -6,5 +6,6 @@ export { ListOption } from './ListOption';
 export { Logo } from './Logo';
 export { Screen } from './Screen';
 export { ScreenHeader } from './ScreenHeader';
+export { SelectField } from './SelectField';
 export { TextField } from './TextField';
 export { TextLink } from './TextLink';
