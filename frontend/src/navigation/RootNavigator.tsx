@@ -1,3 +1,4 @@
+import { AddMaintenanceExpenseScreen } from '../screens/expenses/AddMaintenanceExpenseScreen';
 import { ExpensesProvider } from '../context/ExpensesContext';
 import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpenseScreen';
 import { NavigationContainer } from '@react-navigation/native';
@@ -35,7 +36,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
  *     <Stack.Screen name="Home" component={HomeScreen} />
  *     <Stack.Screen name="Inventory" component={InventoryScreen} />
  *     <Stack.Screen name="Expenses" component={ExpensesScreen} />
-            <Stack.Screen name="AddInventoryExpense" component={AddInventoryExpenseScreen} />
+ *     <Stack.Screen name="AddInventoryExpense" component={AddInventoryExpenseScreen} />
  *     <Stack.Screen name="Audit" component={AuditScreen} />
  *     <Stack.Screen name="Analysis" component={AnalysisScreen} />
  *   </>
@@ -53,6 +54,10 @@ export function RootNavigator() {
             <>
               <Stack.Screen name="Home" component={HomeScreen} />
               <Stack.Screen name="Expenses" component={ExpensesScreen} />
+              <Stack.Screen
+                name="AddMaintenanceExpense"
+                component={AddMaintenanceExpenseScreen}
+              />
               <Stack.Screen
                 name="AddInventoryExpense"
                 component={AddInventoryExpenseScreen}

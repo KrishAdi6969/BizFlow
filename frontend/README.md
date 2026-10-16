@@ -102,13 +102,25 @@ After signing in, tap **Expenses** on Home. The screen reuses the shared `Screen
 `ScreenHeader`, `Button`, `TextField`, `ListOption`, `useForm`, and theme tokens.
 `SelectField` is a reusable modal selector exported from `src/components`.
 
-The Inventory tab initially shows the supplied October 2026 sample (Flour and
-Olive oil, total 146.00). Category tabs and the 2026 month selector filter the
-list and recalculate the total. **Add expense** opens a validated description
-and amount form for Maintenance and Others. For Inventory it opens the Add expense page,
-with item selection, read-only quantity, cost per unit, and purchase date. Saving
-returns to the list and selects the purchase month. Inventory quantities in
-the sample rows are read-only.
+The Inventory tab shows the October 2026 sample (Flour and Olive oil, total
+146.00), month filtering, and calculated totals. **+ Add expense** opens the
+inventory form with item selection, read-only quantity, cost, and purchase date.
+
+The Maintenance tab shows repair descriptions, amounts, and read-only repair
+dates across all months. **+ Add maintenance expense** opens a separate form
+for equipment, repair date, amount, and description. The equipment list is
+provisional pending client confirmation. Saving returns to Maintenance.
+
+The Others tab shows sample Internet bill and Cleaning supplies entries, followed
+by an inline category, amount, and date form. Category options are provisional.
+**Add** appends an expense and clears the form. New entries use the selected
+category as their title. Dates must be valid DD/MM/YYYY calendar dates; amounts
+must be positive with no more than two decimal places.
+
+To check the new flows locally, open Home > Expenses > Maintenance, add an entry,
+and verify its amount and read-only repair date. Switch to Others and add a
+category expense. Try zero/negative amounts and 31/02/2026 to check errors.
+Inventory month filtering and totals continue to work independently.
 
 This is a frontend preview: the sample is not connected to inventory, and newly
 added entries are held in shared session state and reset on sign-out or app restart.
