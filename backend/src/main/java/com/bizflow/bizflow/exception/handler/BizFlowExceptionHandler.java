@@ -1,0 +1,29 @@
+package com.bizflow.bizflow.exception.handler;
+
+import com.bizflow.bizflow.exception.InventoryNotFoundException;
+import com.bizflow.bizflow.response.ErrorResponse;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+
+/**
+ * Global exception handler for all RestController classes.
+ * {@code @ControllerAdvice(annotations = RestController.class)} applies the handlers in this class to every
+ * controller annotated with {@code @RestController}
+ *
+ * {@code @ExceptionHandler} marks a method that runs when the given exception is thrown from a controller.
+ */
+@ControllerAdvice(annotations = RestController.class)
+public class BizFlowExceptionHandler {
+
+    // ResponseEntity<ErrorResponse> can be any object you want e.g String
+    @ExceptionHandler(InventoryNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleInventoryNotFound(InventoryNotFoundException ex) {
+        ErrorResponse response = new ErrorResponse(400, ex.getMessage(), Instant.now());
+        return new ResponseEntity<>(response, HttpStatusCode.valueOf(400));
+    }
+}
