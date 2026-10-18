@@ -7,5 +7,6 @@
 
     <include file="db/changelog/create.xml" />
     <include file="db/changelog/update.xml" />
+    <include file="db/changelog/insert.xml" />
 
 </databaseChangeLog>
