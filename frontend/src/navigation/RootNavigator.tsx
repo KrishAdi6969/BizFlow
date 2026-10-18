@@ -12,6 +12,9 @@ import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { RootStackParamList } from './routes';
+import { InventoryList } from '../screens/Inventory/InventoryList';
+import { InventoryItemDetail } from '../screens/Inventory/InventoryItemDetail';
+import { AddEditItem } from '../screens/Inventory/AddEditItem';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -62,6 +65,10 @@ export function RootNavigator() {
                 name="AddInventoryExpense"
                 component={AddInventoryExpenseScreen}
               />
+              
+              <Stack.Screen name="Inventory List" component={InventoryList} />
+              <Stack.Screen name="ItemDetail" component={InventoryItemDetail} />
+              <Stack.Screen name="AddEditItem" component={AddEditItem} />
             </>
           ) : (
             <>
