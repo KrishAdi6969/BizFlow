@@ -34,6 +34,8 @@ class AuthenticationServiceTest {
     private static final String HASHED_PASSWORD = "$2a$10$PFeSO0ie9eh/dZNH/KuRP.xMYosylNndw4isvP3NoO2oTInu3eLDW";
     private static final Long USER_ID = 10L;
     private static final Long BUSINESS_ID = 20L;
+    private static final EmailAndPasswordSignUp signUp = new EmailAndPasswordSignUp(
+            "Alice", "Smith", EMAIL, RAW_PASSWORD, RAW_PASSWORD);
 
     @Mock private AuthRepository authRepository;
     @Mock private StaffRepository staffRepository;
@@ -102,7 +104,7 @@ class AuthenticationServiceTest {
     void createUser_Should_Pass_When_UserIsSavedWithEncodedPassword() {
         stubSuccessfulSaves();
 
-        service.createUser(signUp());
+        service.createUser(signUp);
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         verify(authRepository).save(captor.capture());
@@ -118,7 +120,7 @@ class AuthenticationServiceTest {
     void successful_CreateUser_Should_Create_BusinessWithGeneratedName() {
         stubSuccessfulSaves();
 
-        service.createUser(signUp());
+        service.createUser(signUp);
 
         ArgumentCaptor<Business> captor = ArgumentCaptor.forClass(Business.class);
         verify(businessRepository).save(captor.capture());
@@ -129,7 +131,7 @@ class AuthenticationServiceTest {
     void successful_CreateUser_Should_LinkStaffToUserAndBusiness() {
         stubSuccessfulSaves();
 
-        service.createUser(signUp());
+        service.createUser(signUp);
 
         ArgumentCaptor<Staff> captor = ArgumentCaptor.forClass(Staff.class);
         verify(staffRepository).save(captor.capture());
@@ -146,7 +148,7 @@ class AuthenticationServiceTest {
         when(authRepository.save(any(User.class)))
                 .thenThrow(new DataIntegrityViolationException("duplicate email"));
 
-        assertThatThrownBy(() -> service.createUser(signUp()))
+        assertThatThrownBy(() -> service.createUser(signUp))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
         verifyNoInteractions(businessRepository, staffRepository);
@@ -159,7 +161,7 @@ class AuthenticationServiceTest {
         when(businessRepository.save(any(Business.class)))
                 .thenThrow(new IllegalStateException("db down"));
 
-        assertThatThrownBy(() -> service.createUser(signUp()))
+        assertThatThrownBy(() -> service.createUser(signUp))
                 .isInstanceOf(IllegalStateException.class);
 
         verifyNoInteractions(staffRepository);
@@ -186,9 +188,4 @@ class AuthenticationServiceTest {
                 .accountLocked(locked)
                 .build();
     }
-
-    private static EmailAndPasswordSignUp signUp() {
-        return new EmailAndPasswordSignUp("Alice", "Smith", EMAIL, RAW_PASSWORD, RAW_PASSWORD);
-    }
-
 }

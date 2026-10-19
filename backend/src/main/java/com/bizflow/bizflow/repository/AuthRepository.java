@@ -11,4 +11,11 @@ import java.util.Optional;
 @Repository
 public interface AuthRepository extends JpaRepository<User, Long> {
     Optional<User> findUserByEmailAndEnabled(String email, Boolean enabled);
+
+    @Query("""
+            SELECT s.businessId FROM User u
+            INNER JOIN Staff s ON s.userId = u.id
+            WHERE u.email = :email
+            """)
+    Long findBusinessIdByUserEmail(@Param("email") String email);
 }
