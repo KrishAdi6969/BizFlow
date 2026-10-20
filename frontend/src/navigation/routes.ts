@@ -33,6 +33,7 @@ export type RootStackParamList = {
   ResetPassword: undefined;
   NewPassword: undefined;
   Home: undefined;
+  Equipment: undefined;
   Expenses: undefined;
   AddInventoryExpense: undefined;
   AddMaintenanceExpense: undefined;
