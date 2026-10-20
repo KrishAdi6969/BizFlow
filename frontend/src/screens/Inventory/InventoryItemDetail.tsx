@@ -1,6 +1,6 @@
 // src/screens/ItemDetailScreen.tsx
 import { StyleSheet, View } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+// import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Button } from '../../components/Button';
 import { DetailRow } from '../../components/DetailRow';
 import { Screen } from '../../components/Screen';
