@@ -20,8 +20,8 @@ const ITEM = {
 };
 
 export function InventoryItemDetail() {
-  const navigation = useNavigation<any>();
-  const { params } = useRoute<RouteProp<RouteParams, 'ItemDetail'>>();
+  // const navigation = useNavigation<any>();
+  // const { params } = useRoute<RouteProp<RouteParams, 'ItemDetail'>>();
   // TODO: fetch the item by params.itemId once the API exists
   const item = ITEM;
   const low = item.quantity < item.minLevel;
