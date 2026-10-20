@@ -68,7 +68,7 @@ export function RootNavigator() {
                 component={AddInventoryExpenseScreen}
               />
               
-              <Stack.Screen name="Inventory List" component={InventoryList} />
+              <Stack.Screen name="InventoryList" component={InventoryList} />
               <Stack.Screen name="ItemDetail" component={InventoryItemDetail} />
               <Stack.Screen name="AddEditItem" component={AddEditItem} />
             </>

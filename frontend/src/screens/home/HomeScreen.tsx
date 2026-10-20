@@ -41,7 +41,7 @@ export function HomeScreen() {
       <View style={styles.footer}>
         <Button
           title="Inventory"
-          onPress={() => navigation.navigate('Inventory List')}
+          onPress={() => navigation.navigate('InventoryList')}
         />
       </View>
     </SafeAreaView>
