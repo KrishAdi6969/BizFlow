@@ -126,3 +126,14 @@ This is a frontend preview: the sample is not connected to inventory, and newly
 added entries are held in shared session state and reset on sign-out or app restart.
 Backend storage and inventory synchronization remain to be connected when those
 APIs are available. No additional dependencies are required.
+
+## Equipment screen
+
+After signing in, open **Home > Equipment**. Enter Name, Company, and Cost,
+then tap **Save equipment**. Name and Company are required; Cost must be
+positive with at most two decimal places. Saved entries appear below the form,
+and the form clears for the next entry.
+
+This screen uses local state: entries reset when leaving the screen or restarting
+the app. Backend storage and integration with the maintenance equipment selector
+are not yet connected.
