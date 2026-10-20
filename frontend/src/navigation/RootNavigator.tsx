@@ -1,3 +1,4 @@
+import { EquipmentScreen } from '../screens/equipment/EquipmentScreen';
 import { AddMaintenanceExpenseScreen } from '../screens/expenses/AddMaintenanceExpenseScreen';
 import { ExpensesProvider } from '../context/ExpensesContext';
 import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpenseScreen';
@@ -53,6 +54,7 @@ export function RootNavigator() {
           {isSignedIn ? (
             <>
               <Stack.Screen name="Home" component={HomeScreen} />
+              <Stack.Screen name="Equipment" component={EquipmentScreen} />
               <Stack.Screen name="Expenses" component={ExpensesScreen} />
               <Stack.Screen
                 name="AddMaintenanceExpense"

@@ -26,6 +26,11 @@ export function HomeScreen() {
 
       <View style={styles.footer}>
         <Button
+          title="Equipment"
+          onPress={() => navigation.navigate('Equipment')}
+        />
+        <View style={styles.buttonGap} />
+        <Button
           title="Expenses"
           onPress={() => navigation.navigate('Expenses')}
         />
