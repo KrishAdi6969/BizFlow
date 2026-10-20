@@ -6,7 +6,7 @@ import { DetailRow } from '../../components/DetailRow';
 import { Screen } from '../../components/Screen';
 import { spacing } from '../../theme';
 
-type RouteParams = { ItemDetail: { itemId: string } };
+// type RouteParams = { ItemDetail: { itemId: string } };
 
 // Placeholder data until the backend is connected
 const ITEM = {
