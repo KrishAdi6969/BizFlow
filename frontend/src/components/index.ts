@@ -9,3 +9,8 @@ export { ScreenHeader } from './ScreenHeader';
 export { SelectField } from './SelectField';
 export { TextField } from './TextField';
 export { TextLink } from './TextLink';
+export { SearchField } from './SearchField';
+export { InventoryRow } from './InventoryRow';
+export { FilterChip } from './FilterChip';
+export { DetailRow } from './DetailRow';
+  
