@@ -5,4 +5,46 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
         https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
+    <changeSet id="rename-equipment-and-reference-user-id" author="krishna">
+        <addColumn tableName="equipment">
+            <column name="user_id" type="BIGINT"/>
+        </addColumn>
+
+        <!-- Preserve the creator of every existing record before removing the email column. -->
+        <sql>
+            UPDATE equipment e
+            JOIN users u ON u.email = e.created_by
+            SET e.user_id = u.id
+        </sql>
+
+        <addNotNullConstraint tableName="equipment" columnName="user_id" columnDataType="BIGINT"/>
+        <addForeignKeyConstraint baseTableName="equipment"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_equipments_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <dropForeignKeyConstraint baseTableName="equipment" constraintName="fk_equipment_created_by"/>
+        <dropColumn tableName="equipment" columnName="created_by"/>
+        <renameTable oldTableName="equipment" newTableName="equipments"/>
+
+        <rollback>
+            <renameTable oldTableName="equipments" newTableName="equipment"/>
+            <addColumn tableName="equipment">
+                <column name="created_by" type="VARCHAR(255)"/>
+            </addColumn>
+            <sql>
+                UPDATE equipment e
+                JOIN users u ON u.id = e.user_id
+                SET e.created_by = u.email
+            </sql>
+            <addNotNullConstraint tableName="equipment" columnName="created_by" columnDataType="VARCHAR(255)"/>
+            <addForeignKeyConstraint baseTableName="equipment"
+                                     baseColumnNames="created_by"
+                                     constraintName="fk_equipment_created_by"
+                                     referencedTableName="users"
+                                     referencedColumnNames="email"/>
+            <dropForeignKeyConstraint baseTableName="equipment" constraintName="fk_equipments_user"/>
+            <dropColumn tableName="equipment" columnName="user_id"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
