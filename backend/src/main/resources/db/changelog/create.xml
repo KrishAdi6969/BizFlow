@@ -196,7 +196,145 @@
                                  constraintName="fk_equipment_created_by"
                                  referencedTableName="users"
                                  referencedColumnNames="email"/>
+    </changeSet>
 
+    <changeSet id="create-categories-table" author="dhruvish.gajjar">
+        <createTable tableName="categories">
+            <column name="category_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="category_name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_categories_name"/>
+            </column>
+        </createTable>
+    </changeSet>
 
+    <changeSet id="inventory-items-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory_items">
+            <column name="item_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="item_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="description" type="TEXT" />
+
+            <column name="category_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_items_category" references="categories(category_id)"/>
+            </column>
+
+            <column name="unit_price" type="DECIMAL(10,2)" />
+
+            <column name="sku" type="VARCHAR(50)">
+                <constraints unique="true" uniqueConstraintName="uq_items_sku"/>
+            </column>
+
+            <column name="unit" type="VARCHAR(10)" defaultValue="pc">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="min_level" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="inventory-locations-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory_locations">
+            <column name="location_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="location_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="inventory-stock-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory_stock">
+            <column name="stock_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_stock_item"
+                             references="inventory_items(item_id)"/>
+            </column>
+
+            <column name="location_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_stock_location"
+                             references="inventory_locations(location_id)"/>
+            </column>
+
+            <column name="quantity" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="inventory_stock"
+                             columnNames="item_id, location_id"
+                             constraintName="uq_stock_item_location"/>
+    </changeSet>
+
+    <changeSet id="inventory-transactions-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory_transactions">
+            <column name="transaction_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_txn_item"
+                             references="inventory_items(item_id)"/>
+            </column>
+
+            <column name="transaction_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="quantity" type="INT">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="from_location_id" type="BIGINT">
+                <constraints nullable="true"
+                             foreignKeyName="fk_txn_from_location"
+                             references="inventory_locations(location_id)"/>
+            </column>
+
+            <column name="to_location_id" type="BIGINT">
+                <constraints nullable="true"
+                             foreignKeyName="fk_txn_to_location"
+                             references="inventory_locations(location_id)"/>
+            </column>
+
+            <column name="reason" type="VARCHAR(255)"/>
+
+            <column name="transaction_date" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="supplier" type="VARCHAR(100)"/>
+
+            <column name="unit_cost" type="DECIMAL(10,2)"/>
+
+            <column name="note" type="VARCHAR(255)"/>
+
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_txn_user"
+                             references="users(id)"/>
+            </column>
+        </createTable>
     </changeSet>
 </databaseChangeLog>
