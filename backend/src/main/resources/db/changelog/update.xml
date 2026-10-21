@@ -47,4 +47,14 @@
             <dropColumn tableName="equipment" columnName="user_id"/>
         </rollback>
     </changeSet>
+    <changeSet id="add-inventory-quantity" author="krishna">
+        <addColumn tableName="inventory">
+            <column name="quantity" type="DECIMAL(12,3)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="inventory" columnName="quantity"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
