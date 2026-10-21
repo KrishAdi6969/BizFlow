@@ -9,7 +9,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "equipment")
+@Table(name = "equipments")
 @Getter
 @Setter
 public class Equipment extends BaseEntity {
@@ -22,7 +22,6 @@ public class Equipment extends BaseEntity {
     @Column(length = 255)
     private String company;
 
-    // Matches the foreign key from equipment.created_by to users.email.
-    @Column(nullable = false, length = 255)
-    private String createdBy;
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
 }

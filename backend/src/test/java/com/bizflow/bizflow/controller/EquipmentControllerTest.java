@@ -40,13 +40,14 @@ class EquipmentControllerTest {
     @Test
     void returnsSavedEquipmentWith201() throws Exception {
         when(service.create(eq(EMAIL), any())).thenReturn(response());
-        mvc.perform(post("/api/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":" Oven ","company":" Samsung ","cost":1200.50}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(10))
-                .andExpect(jsonPath("$.createdBy").value(EMAIL))
+                .andExpect(jsonPath("$.userId").value(3))
+                .andExpect(jsonPath("$.createdBy").doesNotExist())
                 .andExpect(jsonPath("$.cost").value(1200.50));
         verify(service).create(EMAIL, new CreateEquipmentRequest("Oven", "Samsung", new BigDecimal("1200.50")));
     }
@@ -54,7 +55,7 @@ class EquipmentControllerTest {
     @Test
     void returnsExistingEquipmentOnGet() throws Exception {
         when(service.list(EMAIL)).thenReturn(List.of(response()));
-        mvc.perform(get("/api/equipment").principal(() -> EMAIL))
+        mvc.perform(get("/api/v1/equipment").principal(() -> EMAIL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].name").value("Oven"))
                 .andExpect(jsonPath("$[0].company").value("Samsung"));
@@ -63,7 +64,7 @@ class EquipmentControllerTest {
     @Test
     void returnsEmptyArray() throws Exception {
         when(service.list(EMAIL)).thenReturn(List.of());
-        mvc.perform(get("/api/equipment").principal(() -> EMAIL))
+        mvc.perform(get("/api/v1/equipment").principal(() -> EMAIL))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 
@@ -78,7 +79,7 @@ class EquipmentControllerTest {
             "{\"name\":\"Oven\",\"company\":\"Samsung\",\"cost\":10000000000000}"
     })
     void rejectsInvalidRequestWithoutSaving(String body) throws Exception {
-        mvc.perform(post("/api/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/v1/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value(400));
         verifyNoInteractions(service);
     }
@@ -88,7 +89,7 @@ class EquipmentControllerTest {
         for (String body : List.of(
                 "{\"name\":\"" + "x".repeat(51) + "\",\"company\":\"Samsung\",\"cost\":10}",
                 "{\"name\":\"Oven\",\"company\":\"" + "x".repeat(256) + "\",\"cost\":10}")) {
-            mvc.perform(post("/api/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post("/api/v1/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(service);
@@ -97,12 +98,12 @@ class EquipmentControllerTest {
     @Test
     void preservesForbiddenStatusInsteadOfReturning500() throws Exception {
         when(service.list(EMAIL)).thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "No business membership was found."));
-        mvc.perform(get("/api/equipment").principal(() -> EMAIL))
+        mvc.perform(get("/api/v1/equipment").principal(() -> EMAIL))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value(403));
     }
 
     private EquipmentResponse response() {
         return new EquipmentResponse(10L, "Oven", "Samsung", new BigDecimal("1200.50"),
-                Instant.parse("2026-10-20T12:00:00Z"), EMAIL);
+                Instant.parse("2026-10-20T12:00:00Z"), 3L);
     }
 }
