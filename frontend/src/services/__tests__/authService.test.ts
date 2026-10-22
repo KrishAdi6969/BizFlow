@@ -64,6 +64,40 @@ describe('authService', () => {
     } as unknown as Response);
     (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
 
+    await authService.signUp({
+      firstName: 'Alice',
+      lastName: 'Smith',
+      email: 'alice@bizflow.com',
+      password: 'Passw0rd!',
+      confirmPassword: 'Passw0rd!',
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/v1/auth/signup`,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          firstName: 'Alice',
+          lastName: 'Smith',
+          email: 'alice@bizflow.com',
+          password: 'Passw0rd!',
+          confirmPassword: 'Passw0rd!',
+        }),
+      }),
+    );
+  });
+
+  it('signUp throws friendly error when server fails', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: jest.fn().mockResolvedValue(
+        JSON.stringify({ errorCode: 400, errorMessage: 'Email already registered' }),
+      ),
+    } as unknown as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
+
     await expect(
       authService.signUp({
         firstName: 'Alice',
@@ -72,7 +106,7 @@ describe('authService', () => {
         password: 'Passw0rd!',
         confirmPassword: 'Passw0rd!',
       }),
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow('Email already registered');
   });
 
   it('authenticatedFetch includes both Bearer token and BUSINESS_ID headers', async () => {

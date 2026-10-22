@@ -7,6 +7,7 @@ import {
   TextField,
   TextLink,
 } from '../../components';
+import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
 import { authService } from '../../services/auth/authService';
@@ -34,6 +35,7 @@ import {
  */
 export function SignUpScreen() {
   const navigation = useAppNavigation();
+  const { signIn } = useAuth();
 
   const { field, handleSubmit, submitError, submitting } = useForm(
     {
@@ -69,7 +71,24 @@ export function SignUpScreen() {
       password: values.password,
       confirmPassword: values.confirmPassword,
     });
-    navigation.navigate('Login'); // On success, transitions into login
+
+    // Backend signup doesn't return a token, so log in right away to get one
+    const session = await authService.login({
+      email: values.email,
+      password: values.password,
+    });
+
+    await signIn(
+      {
+        id: session.email,
+        email: session.email,
+        fullName: `${values.firstName} ${values.lastName}`.trim(),
+        role: 'BUSINESS_OWNER',
+        businessId: session.businessId,
+      },
+      session.token,
+      session.businessId,
+    );
   };
 
   return (

@@ -122,8 +122,7 @@ export const authService = {
   },
 
   /**
-   * Register a new user account:
-   * Target endpoint: POST /api/v1/auth/signup
+   * Register a new user account (POST /api/v1/auth/signup).
    */
   signUp: async (request: SignUpRequest): Promise<void> => {
     const endpointUrl = `${API_BASE_URL}/api/v1/${ENDPOINTS.auth.signUp.url}`;
