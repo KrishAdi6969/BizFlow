@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
+import java.util.Optional;
 
 public interface InventoryRepository extends JpaRepository<Inventory, Long> {
 
@@ -20,4 +21,10 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
                                @Param("q") String q,
                                @Param("lowOnly") boolean lowOnly,
                                @Param("categoryId") Long categoryId);
+
+    Optional<Inventory> findByIdAndBusinessId(Long id, Long businessId);
+
+    boolean existsByBusinessIdAndSku(Long businessId, String sku);
+
+    boolean existsByBusinessIdAndSkuAndIdNot(Long businessId, String sku, Long id);
 }
