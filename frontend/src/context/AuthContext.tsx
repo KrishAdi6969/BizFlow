@@ -1,6 +1,9 @@
 import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
 
-type UserRole = 'BUSINESS_OWNER' | 'MANAGER' | 'INVENTORY_MANAGER' | 'EMPLOYEE';
+type UserRole =
+  | 'BUSINESS_MANAGER'
+  | 'INVENTORY_MANAGER'
+  | 'PLATFORM_ADMIN';
 
 type AuthUser = {
   id: string;
@@ -59,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             id: 'mock-user-1',
             email: 'user@example.com',
             fullName: 'Jane Doe',
-            role: 'BUSINESS_OWNER',
+            role: 'BUSINESS_MANAGER',
           },
         );
         setIsSignedIn(true);

@@ -7,10 +7,9 @@ import {
   TextField,
   TextLink,
 } from '../../components';
-import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
-import { authService } from '../../services/authService';
+import { authService } from '../../services/auth/authService';
 import { colors, spacing } from '../../theme';
 import {
   validateEmail,
@@ -35,38 +34,58 @@ import {
  */
 export function SignUpScreen() {
   const navigation = useAppNavigation();
-  const { signIn } = useAuth();
 
   const { field, handleSubmit, submitError, submitting } = useForm(
-    { fullName: '', email: '', password: '', confirmPassword: '' },
+    {
+      firstName: '',
+      lastName: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
     values => ({
-      fullName: validateRequired(values.fullName, 'Full name'),
+      firstName: validateRequired(values.firstName, 'First Name'),
+      lastName: validateRequired(values.lastName, 'Last Name'),
       email: validateEmail(values.email),
       password: validateNewPassword(values.password),
-      confirmPassword: validatePasswordMatch(values.password, values.confirmPassword),
+      confirmPassword: validatePasswordMatch(
+        values.password,
+        values.confirmPassword,
+      ),
     }),
   );
 
   const onSignUp = async (values: {
-    fullName: string;
+    firstName: string;
+    lastName: string;
     email: string;
     password: string;
+    confirmPassword: string;
   }) => {
     await authService.signUp({
-      fullName: values.fullName,
+      firstName: values.firstName,
+      lastName: values.lastName,
       email: values.email,
       password: values.password,
+      confirmPassword: values.confirmPassword,
     });
-    signIn(); // On success, transitions into authenticated app
+    navigation.navigate('Login'); // On success, transitions into login
   };
 
   return (
     <Screen title="Create account">
       <TextField
-        label="Full name"
-        placeholder="Jane Doe"
+        label="First name"
+        placeholder="Jane"
         autoCapitalize="words"
-        {...field('fullName')}
+        {...field('firstName')}
+      />
+
+      <TextField
+        label="Last name"
+        placeholder="Doe"
+        autoCapitalize="words"
+        {...field('lastName')}
       />
 
       <EmailField {...field('email')} />
