@@ -34,7 +34,7 @@ public class ExpenseExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException exception) {
         return ResponseEntity.badRequest().body(new ErrorResponse(400,
-                "Provide valid JSON with inventoryItemId, numeric unitCost and purchaseDate in YYYY-MM-DD format.", Instant.now()));
+                "Provide valid JSON with the required expense fields, numeric amounts and dates in YYYY-MM-DD format.", Instant.now()));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
