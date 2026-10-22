@@ -47,8 +47,21 @@ export function LoginScreen() {
 
   // Fired only when field validations pass
   const onLogin = async (values: { email: string; password: string }) => {
-    await authService.login(values);
-    signIn(); // Swaps root navigation tree to the authenticated app stack
+    const session = await authService.login(values);
+
+    // Backend doesn't send user info or roles with the token yet,
+    // so default to BUSINESS_OWNER and use the email for the name.
+    await signIn(
+      {
+        id: session.email,
+        email: session.email,
+        fullName: session.email.split('@')[0],
+        role: 'BUSINESS_OWNER',
+        businessId: session.businessId,
+      },
+      session.token,
+      session.businessId,
+    );
   };
 
   return (
