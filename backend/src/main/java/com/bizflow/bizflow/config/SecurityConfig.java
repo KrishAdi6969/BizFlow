@@ -29,7 +29,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry ->
                     authorizationManagerRequestMatcherRegistry
-                            .requestMatchers(HttpMethod.POST,"/auth/signup", "/auth/login").permitAll()
+                            .requestMatchers(HttpMethod.POST,"/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                             .requestMatchers("/v3/api-docs","/swagger-ui.html").permitAll()
                             .anyRequest().authenticated()
                 )

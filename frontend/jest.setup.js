@@ -1,2 +1,39 @@
 /* eslint-env jest */
 require('react-native-safe-area-context/jest/mock');
+
+jest.mock(
+  '@env',
+  () => ({
+    BIZ_URL: 'http://localhost:9090',
+  }),
+  { virtual: true },
+);
+
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const store = new Map();
+  const mockStorage = {
+    getItem: jest.fn(async key => store.get(key) ?? null),
+    setItem: jest.fn(async (key, value) => {
+      store.set(key, String(value));
+    }),
+    removeItem: jest.fn(async key => {
+      store.delete(key);
+    }),
+    multiGet: jest.fn(async keys => keys.map(k => [k, store.get(k) ?? null])),
+    multiSet: jest.fn(async entries => {
+      entries.forEach(([k, v]) => store.set(k, String(v)));
+    }),
+    multiRemove: jest.fn(async keys => {
+      keys.forEach(k => store.delete(k));
+    }),
+    clear: jest.fn(async () => {
+      store.clear();
+    }),
+    getAllKeys: jest.fn(async () => Array.from(store.keys())),
+  };
+  return {
+    __esModule: true,
+    default: mockStorage,
+    ...mockStorage,
+  };
+});

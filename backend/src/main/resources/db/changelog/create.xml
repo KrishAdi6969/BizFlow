@@ -196,7 +196,136 @@
                                  constraintName="fk_equipment_created_by"
                                  referencedTableName="users"
                                  referencedColumnNames="email"/>
+    </changeSet>
 
+    <changeSet id="create-categories-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory_categories">
+            <column name="category_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
 
+            <column name="category_name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_categories_name"/>
+            </column>
+
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_categories_business"
+                             references="business(id)"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="inventory-items-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory">
+            <column name="item_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="item_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="description" type="TEXT" />
+
+            <column name="category_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_items_category" references="inventory_categories(category_id)"/>
+            </column>
+
+            <column name="unit_price" type="DECIMAL(10,2)" />
+
+            <column name="sku" type="VARCHAR(50)">
+                <constraints unique="true" uniqueConstraintName="uq_items_sku"/>
+            </column>
+
+            <column name="unit" type="VARCHAR(10)" defaultValue="pc">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="min_level" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_txn_business"
+                             references="business(id)"/>
+            </column>
+        </createTable>
+    </changeSet>
+    <changeSet id="create-expenses-table" author="krishna">
+        <createTable tableName="expenses">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- INVENTORY, MAINTENANCE, or OTHERS. -->
+            <column name="category" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Name snapshot for inventory/equipment; free text for other expenses. -->
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="inventory_item_id" type="BIGINT"/>
+            <column name="equipment_id" type="BIGINT"/>
+            <column name="description" type="VARCHAR(255)"/>
+            <!-- Store the quantity and unit cost used when the expense was recorded. -->
+            <column name="quantity" type="DECIMAL(12,3)"/>
+            <column name="unit_cost" type="DECIMAL(15,2)"/>
+            <column name="amount" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expense_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_expenses_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="inventory_item_id"
+                                 constraintName="fk_expenses_inventory"
+                                 referencedTableName="inventory"
+                                 referencedColumnNames="item_id"/>
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="equipment_id"
+                                 constraintName="fk_expenses_equipment"
+                                 referencedTableName="equipment"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_expenses_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+
+        <createIndex tableName="expenses" indexName="idx_expenses_business_category_date">
+            <column name="business_id"/>
+            <column name="category"/>
+            <column name="expense_date"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="expenses"/>
+        </rollback>
     </changeSet>
 </databaseChangeLog>

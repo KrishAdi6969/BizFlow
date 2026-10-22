@@ -33,12 +33,15 @@ public class EquipmentServiceImpl implements EquipmentService {
     @Transactional
     public EquipmentResponse create(String email, CreateEquipmentRequest request) {
         Long businessId = requireBusinessId(email);
+        Long userId = authRepository.findUserByEmailAndEnabled(email, true)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
+                .getId();
         Equipment equipment = new Equipment();
         equipment.setBusinessId(businessId);
         equipment.setName(request.name());
         equipment.setCompany(request.company());
         equipment.setCost(request.cost().setScale(2, RoundingMode.UNNECESSARY));
-        equipment.setCreatedBy(email);
+        equipment.setUserId(userId);
         return EquipmentResponse.from(equipmentRepository.saveAndFlush(equipment));
     }
 

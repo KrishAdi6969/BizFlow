@@ -1,23 +1,51 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isTokenExpired } from '../utils/jwt';
 
-type UserRole = 'BUSINESS_OWNER' | 'MANAGER' | 'INVENTORY_MANAGER' | 'EMPLOYEE';
+export type UserRole =
+  | 'BUSINESS_OWNER'
+  | 'MANAGER'
+  | 'INVENTORY_MANAGER'
+  | 'EMPLOYEE';
 
-type AuthUser = {
+export type AuthUser = {
   id: string;
   email: string;
   fullName: string;
   role: UserRole;
+  businessId?: string;
 };
 
 type AuthContextValue = {
   /** True when a valid user session or token is active. */
   isSignedIn: boolean;
+  /** Active JWT authentication token, if signed in. */
+  token: string | null;
+  /** Business identifier associated with the logged-in user. */
+  businessId: string | null;
   /** Current authenticated user details, or null if logged out. */
   user: AuthUser | null;
   /** Updates state to authenticated (swaps navigation tree to Home dashboard). */
-  signIn: (user?: AuthUser) => void;
+  signIn: (
+    authenticatedUser?: AuthUser,
+    token?: string,
+    businessId?: string,
+  ) => Promise<void> | void;
   /** Clears session state and returns user to the Login screen. */
-  signOut: () => void;
+  signOut: () => Promise<void> | void;
+};
+
+const STORAGE_KEYS = {
+  TOKEN: '@bizflow_token',
+  BUSINESS_ID: '@bizflow_business_id',
+  USER: '@bizflow_user',
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -26,51 +54,124 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
  * Root Authentication Provider.
  *
  * Manages global authentication status and current user metadata across BizFlow.
- * Drives conditional screen rendering in `RootNavigator`:
- * - Signed out: user can only see Auth stack (Login, SignUp, ForgotPassword, etc.)
- * - Signed in: user is transitioned to the main BizFlow application stack (Home, Inventory, Expenses, etc.)
- *
- * EXTENSION GUIDE:
- * - When Spring Boot token storage is ready, add persistence here (e.g. AsyncStorage or Keychain)
- *   so sessions persist across app restarts.
- * - Teammates implementing role-based access (e.g., Story #30 Restrict Expense Page access)
- *   can inspect `user.role` from `useAuth()`.
- *
- * Example usage:
- * ```tsx
- * const { isSignedIn, user, signOut } = useAuth();
- *
- * if (user?.role !== 'BUSINESS_OWNER') {
- *   return <Text>Access Denied</Text>;
- * }
- * ```
+ * Persists JWT credentials into AsyncStorage so sessions survive app restarts.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isSignedIn, setIsSignedIn] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+  const [businessId, setBusinessId] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [initialized, setInitialized] = useState(false);
+
+  // Restore session from AsyncStorage on app launch
+  useEffect(() => {
+    let isMounted = true;
+
+    async function restoreSession() {
+      try {
+        const [storedToken, storedBusinessId, storedUserStr] = await Promise.all([
+          AsyncStorage.getItem(STORAGE_KEYS.TOKEN),
+          AsyncStorage.getItem(STORAGE_KEYS.BUSINESS_ID),
+          AsyncStorage.getItem(STORAGE_KEYS.USER),
+        ]);
+
+        if (storedToken && !isTokenExpired(storedToken)) {
+          if (isMounted) {
+            setToken(storedToken);
+            setBusinessId(storedBusinessId);
+            if (storedUserStr) {
+              try {
+                setUser(JSON.parse(storedUserStr));
+              } catch {
+                setUser({
+                  id: 'restored-user',
+                  email: 'user@example.com',
+                  fullName: 'BizFlow User',
+                  role: 'BUSINESS_OWNER',
+                  businessId: storedBusinessId ?? undefined,
+                });
+              }
+            }
+          }
+        } else if (storedToken) {
+          // Token expired, clear storage
+          await Promise.all([
+            AsyncStorage.removeItem(STORAGE_KEYS.TOKEN),
+            AsyncStorage.removeItem(STORAGE_KEYS.BUSINESS_ID),
+            AsyncStorage.removeItem(STORAGE_KEYS.USER),
+          ]);
+        }
+      } catch (e) {
+        console.warn('Failed to restore authentication session:', e);
+      } finally {
+        if (isMounted) {
+          setInitialized(true);
+        }
+      }
+    }
+
+    restoreSession();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const value = useMemo(
     () => ({
-      isSignedIn,
+      isSignedIn: Boolean(token),
+      token,
+      businessId,
       user,
-      signIn: (authenticatedUser?: AuthUser) => {
-        setUser(
-          authenticatedUser ?? {
-            id: 'mock-user-1',
-            email: 'user@example.com',
-            fullName: 'Jane Doe',
-            role: 'BUSINESS_OWNER',
-          },
-        );
-        setIsSignedIn(true);
+      signIn: async (
+        authenticatedUser?: AuthUser,
+        sessionToken?: string,
+        sessionBusinessId?: string,
+      ) => {
+        const effectiveUser: AuthUser = authenticatedUser ?? {
+          id: 'mock-user-1',
+          email: 'user@example.com',
+          fullName: 'Jane Doe',
+          role: 'BUSINESS_OWNER',
+        };
+        const effectiveToken = sessionToken ?? 'mock-token';
+        const effectiveBusinessId =
+          sessionBusinessId ?? effectiveUser.businessId ?? '1';
+
+        setUser(effectiveUser);
+        setToken(effectiveToken);
+        setBusinessId(effectiveBusinessId);
+
+        try {
+          await Promise.all([
+            AsyncStorage.setItem(STORAGE_KEYS.TOKEN, effectiveToken),
+            AsyncStorage.setItem(STORAGE_KEYS.BUSINESS_ID, effectiveBusinessId),
+            AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(effectiveUser)),
+          ]);
+        } catch (e) {
+          console.warn('Failed to save session to storage:', e);
+        }
       },
-      signOut: () => {
+      signOut: async () => {
         setUser(null);
-        setIsSignedIn(false);
+        setToken(null);
+        setBusinessId(null);
+
+        try {
+          await Promise.all([
+            AsyncStorage.removeItem(STORAGE_KEYS.TOKEN),
+            AsyncStorage.removeItem(STORAGE_KEYS.BUSINESS_ID),
+            AsyncStorage.removeItem(STORAGE_KEYS.USER),
+          ]);
+        } catch (e) {
+          console.warn('Failed to clear session from storage:', e);
+        }
       },
     }),
-    [isSignedIn, user],
+    [token, businessId, user],
   );
+
+  if (!initialized) {
+    return null;
+  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
