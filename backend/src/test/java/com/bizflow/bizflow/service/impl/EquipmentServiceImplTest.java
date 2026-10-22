@@ -2,6 +2,7 @@ package com.bizflow.bizflow.service.impl;
 
 import com.bizflow.bizflow.dto.CreateEquipmentRequest;
 import com.bizflow.bizflow.entity.Equipment;
+import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.EquipmentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,12 +36,15 @@ class EquipmentServiceImplTest {
     }
 
     @Test
-    void createsEquipmentWithAuthenticatedBusinessEmailAndExactCost() {
+    void createsEquipmentWithAuthenticatedBusinessUserIdAndExactCost() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(7L);
+        User user = new User();
+        user.setId(3L);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, true)).thenReturn(Optional.of(user));
         when(equipmentRepository.saveAndFlush(any())).thenAnswer(invocation -> {
             Equipment equipment = invocation.getArgument(0);
             assertThat(equipment.getBusinessId()).isEqualTo(7L);
-            assertThat(equipment.getCreatedBy()).isEqualTo(EMAIL);
+            assertThat(equipment.getUserId()).isEqualTo(3L);
             assertThat(equipment.getName()).isEqualTo("Oven");
             assertThat(equipment.getCompany()).isEqualTo("Samsung");
             assertThat(equipment.getCost()).isEqualTo(new BigDecimal("1200.50"));
@@ -51,7 +56,7 @@ class EquipmentServiceImplTest {
                 new CreateEquipmentRequest(" Oven ", " Samsung ", new BigDecimal("1200.5")));
         assertThat(response.id()).isEqualTo(10L);
         assertThat(response.createdAt()).isEqualTo(CREATED_AT);
-        assertThat(response.createdBy()).isEqualTo(EMAIL);
+        assertThat(response.userId()).isEqualTo(3L);
         assertThat(response.cost()).isEqualTo(new BigDecimal("1200.50"));
     }
 
@@ -64,7 +69,7 @@ class EquipmentServiceImplTest {
         equipment.setName("Oven");
         equipment.setCompany("Samsung");
         equipment.setCost(new BigDecimal("1200.50"));
-        equipment.setCreatedBy(EMAIL);
+        equipment.setUserId(3L);
         equipment.setCreatedAt(Timestamp.from(CREATED_AT));
         when(equipmentRepository.findByBusinessIdOrderByCreatedAtDescIdDesc(7L)).thenReturn(List.of(equipment));
 
@@ -102,5 +107,16 @@ class EquipmentServiceImplTest {
         assertThatThrownBy(() -> service.create(" ", null)).isInstanceOfSatisfying(ResponseStatusException.class,
                 exception -> assertThat(exception.getStatusCode().value()).isEqualTo(401));
         verifyNoInteractions(authRepository, equipmentRepository);
+    }
+
+    @Test
+    void refusesCreationWhenAuthenticatedUserIsNoLongerActive() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(7L);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, true)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create(EMAIL,
+                new CreateEquipmentRequest("Oven", "Samsung", BigDecimal.ONE)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode().value()).isEqualTo(401));
+        verifyNoInteractions(equipmentRepository);
     }
 }

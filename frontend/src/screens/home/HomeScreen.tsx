@@ -35,6 +35,14 @@ export function HomeScreen() {
           onPress={() => navigation.navigate('Expenses')}
         />
         <View style={styles.buttonGap} />
+
+                <Button
+          title="Inventory"
+          onPress={() => navigation.navigate('InventoryList')}
+        />
+      </View>
+
+      <View style={styles.footer}>
         <Button title="Sign Out" variant="outline" onPress={signOut} />
       </View>
     </SafeAreaView>

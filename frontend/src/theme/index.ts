@@ -39,6 +39,9 @@ export const colors = {
   errorLight: '#fef2f2',
   /** Pure white (#ffffff) - screen backgrounds, button text */
   white: '#fff',
+
+  warning: '#ea580c',
+  warningLight: '#fef3c7',
 };
 
 export const spacing = {

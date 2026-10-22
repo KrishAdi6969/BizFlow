@@ -10,7 +10,7 @@ import {
 } from '../../components';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
-import { authService } from '../../services/authService';
+import { authService } from '../../services/auth/authService';
 import { spacing } from '../../theme';
 import { validateEmail } from '../../utils/validation';
 

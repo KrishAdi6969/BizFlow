@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useAfterDelay } from '../../hooks/useAfterDelay';
 import { useSubmit } from '../../hooks/useSubmit';
-import { authService } from '../../services/authService';
+import { authService } from '../../services/auth/authService';
 import { spacing } from '../../theme';
 
 /**
