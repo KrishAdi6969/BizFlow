@@ -9,6 +9,7 @@ import com.bizflow.bizflow.repository.BusinessRepository;
 import com.bizflow.bizflow.repository.StaffRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -17,7 +18,10 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class AuthenticationService implements UserDetailsService {
     private AuthRepository authRepository;
@@ -49,24 +53,36 @@ public class AuthenticationService implements UserDetailsService {
 
     @Transactional
     public void createUser(EmailAndPasswordSignUp userSignUp) {
-        User user = User.builder()
-                .email(userSignUp.email())
-                .password(passwordEncoder.encode(userSignUp.password()))
-                .accountLocked(false)
-                .enabled(true)
-                .build();
-        user = authRepository.save(user);
+        try {
+            User user = User.builder()
+                    .email(userSignUp.email())
+                    .password(passwordEncoder.encode(userSignUp.password()))
+                    .accountLocked(false)
+                    .enabled(true)
+                    .build();
+            user = authRepository.save(user);
 
+            Business business = saveBusiness();
+            saveStaff(userSignUp.firstName(), userSignUp.lastName(), user.getId(), business.getId());
+        }catch (Exception e) {
+            log.debug("{}: {}", Instant.now(), e.getMessage());
+            throw e;
+        }
+    }
+
+    private Business saveBusiness() {
         Business business = Business.builder()
                 .name("Business "+System.currentTimeMillis()).build();
-        business = businessRepository.save(business);
+        return businessRepository.save(business);
+    }
 
+    private void saveStaff(String firstName, String lastName, Long userId, Long businessId) {
         Staff staff = Staff.builder()
-                .firstName(userSignUp.firstName())
-                .lastName(userSignUp.lastName())
-                .userId(user.getId())
+                .firstName(firstName)
+                .lastName(lastName)
+                .userId(userId)
                 .build();
-        staff.setBusinessId(business.getId());
+        staff.setBusinessId(businessId);
         staffRepository.save(staff);
     }
 
