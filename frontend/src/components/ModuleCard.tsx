@@ -1,0 +1,70 @@
+import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import { colors } from '../theme';
+
+type Props = {
+  /** The title of the module. */
+  title: string;
+  /** Action executed when the card is pressed. */
+  onPress: () => void;
+  /** Whether the card is currently disabled. */
+  disabled?: boolean;
+  /** Optional container style overrides. */
+  style?: StyleProp<ViewStyle>;
+  /** Optional test identifier. */
+  testID?: string;
+};
+
+/**
+ * Interactive card component used in dashboard module grids.
+ */
+export function ModuleCard({
+  title,
+  onPress,
+  disabled = false,
+  style,
+  testID,
+}: Props) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled }}
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        styles.card,
+        style,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
+    >
+      <Text style={styles.title}>{title}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    height: 120,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
+  disabled: {
+    opacity: 0.6,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.primary,
+    textAlign: 'center',
+  },
+});

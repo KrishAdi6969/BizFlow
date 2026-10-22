@@ -1,90 +1,207 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button } from '../../components';
+import { HomeHeader, ModuleCard } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { useAppNavigation } from '../../navigation/routes';
-import { colors, fontSize, spacing } from '../../theme';
+import { HomeSummary, homeService } from '../../services/homeService';
+import { colors, spacing } from '../../theme';
+
+type Props = {
+  /** Automatically queries dashboard summary data on component mount. */
+  autoFetch?: boolean;
+  /** Initial loading state. */
+  initialLoading?: boolean;
+};
 
 /**
- * HomeScreen - Blank Placeholder
- *
- * Blank placeholder screen awaiting the official Figma home design specification.
- * Provides a Sign Out action to allow testing authentication and navigation transitions.
+ * Main dashboard view displaying quick-action module cards, header navigation,
+ * and service loading status.
  */
-export function HomeScreen() {
-  const { signOut } = useAuth();
+export function HomeScreen({
+  autoFetch = true,
+  initialLoading = true,
+}: Props) {
+  const { signOut, user } = useAuth();
   const navigation = useAppNavigation();
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.placeholderBox}>
-        <Text style={styles.title}>Home Screen</Text>
-        <Text style={styles.subtitle}>
-          Blank placeholder — home design specification will be provided later.
-        </Text>
-      </View>
+  const [loading, setLoading] = useState(initialLoading);
+  const [summary, setSummary] = useState<HomeSummary | null>(null);
 
-      <View style={styles.footer}>
-        <Button
-          title="Equipment"
-          onPress={() => navigation.navigate('Equipment')}
-        />
-        <View style={styles.buttonGap} />
-        <Button
-          title="Expenses"
-          onPress={() => navigation.navigate('Expenses')}
-        />
-        <View style={styles.buttonGap} />
-        {/* Temporary: previews the access denied screen until login returns real roles. */}
-        <Button
-          title="Expenses (access denied preview)"
-          variant="outline"
-          onPress={() =>
-            navigation.navigate('Expenses', { previewDenied: true })
+  useEffect(() => {
+    let isMounted = true;
+    if (autoFetch) {
+      setLoading(true);
+      homeService
+        .fetchSummary()
+        .then(data => {
+          if (isMounted) {
+            setSummary(data);
           }
-        />
-        <View style={styles.buttonGap} />
+        })
+        .catch(err => {
+          if (isMounted) {
+            setSummary({
+              companyName: 'BizFlow',
+              unreadAlertsCount: 0,
+              activeModules: ['Inventory', 'Analysis', 'Audit', 'Expenses'],
+            });
+            console.warn('Failed to load home summary:', err);
+          }
+        })
+        .finally(() => {
+          if (isMounted) {
+            setLoading(false);
+          }
+        });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [autoFetch]);
 
-        <Button
-          title="Inventory"
-          onPress={() => navigation.navigate('InventoryList')}
-        />
-      </View>
+  const handleCardPress = (moduleName: string) => {
+    if (moduleName === 'Expenses') {
+      navigation.navigate('Expenses');
+    } else if (moduleName === 'Inventory') {
+      navigation.navigate('InventoryList');
+    } else {
+      Alert.alert(
+        moduleName,
+        `${moduleName} section will be connected as backend endpoints are wired.`,
+      );
+    }
+  };
 
-      <View style={styles.footer}>
-        <Button title="Sign Out" variant="outline" onPress={signOut} />
+  const handleProfilePress = () => {
+    Alert.alert(
+      'Account',
+      `Signed in as ${user?.fullName ?? user?.email ?? 'User'}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign Out', style: 'destructive', onPress: signOut },
+      ],
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <HomeHeader
+        onPressProfile={handleProfilePress}
+        onPressSettings={() =>
+          Alert.alert(
+            'Settings',
+            'Settings screen will be connected in a future update.',
+          )
+        }
+        onPressAlerts={() =>
+          Alert.alert(
+            'Alerts',
+            'Alerts drawer will be connected in a future update.',
+          )
+        }
+        hasUnreadAlerts={(summary?.unreadAlertsCount ?? 0) > 0}
+      />
+
+      <View style={styles.content}>
+        <View style={styles.grid}>
+          <View style={styles.row}>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Inventory"
+                testID="inventory-module-card"
+                onPress={() => handleCardPress('Inventory')}
+              />
+            </View>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Analysis"
+                onPress={() => handleCardPress('Analysis')}
+              />
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Audit"
+                onPress={() => handleCardPress('Audit')}
+              />
+            </View>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Expenses"
+                testID="expenses-module-card"
+                onPress={() => handleCardPress('Expenses')}
+              />
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.statusContainer}>
+          {loading ? (
+            <View
+              testID="home-loading-indicator"
+              style={styles.loadingContainer}
+            >
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text style={styles.loadingText}>Loading...</Text>
+            </View>
+          ) : (
+            <Text style={styles.tapPrompt}>
+              Tap a card to open its section.
+            </Text>
+          )}
+        </View>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  buttonGap: { height: spacing.md },
-  container: {
+  safeArea: {
     flex: 1,
     backgroundColor: colors.white,
-    padding: spacing.xl,
-    justifyContent: 'space-between',
   },
-  placeholderBox: {
+  content: {
     flex: 1,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+  },
+  grid: {
+    gap: 14,
+  },
+  row: {
+    flexDirection: 'row',
+    gap: 14,
+  },
+  cardWrapper: {
+    flex: 1,
+  },
+  statusContainer: {
+    marginTop: spacing.xl,
     alignItems: 'center',
+    minHeight: 40,
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
   },
-  title: {
-    fontSize: fontSize.title,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: spacing.sm,
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
-  subtitle: {
-    fontSize: fontSize.body,
+  loadingText: {
+    fontSize: 14,
     color: colors.muted,
-    textAlign: 'center',
-    lineHeight: 20,
   },
-  footer: {
-    paddingTop: spacing.md,
+  tapPrompt: {
+    alignSelf: 'flex-start',
+    fontSize: 12,
+    color: colors.muted,
   },
 });
