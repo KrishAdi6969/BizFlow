@@ -57,12 +57,20 @@ describe('authService', () => {
     ).rejects.toThrow('Invalid Email or Password');
   });
 
-  it('signUp resolves successfully as a stub', async () => {
+  it('signUp calls endpoint successfully', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      text: jest.fn().mockResolvedValue(''),
+    } as unknown as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
+
     await expect(
       authService.signUp({
-        fullName: 'Alice Smith',
+        firstName: 'Alice',
+        lastName: 'Smith',
         email: 'alice@bizflow.com',
         password: 'Passw0rd!',
+        confirmPassword: 'Passw0rd!',
       }),
     ).resolves.toBeUndefined();
   });
