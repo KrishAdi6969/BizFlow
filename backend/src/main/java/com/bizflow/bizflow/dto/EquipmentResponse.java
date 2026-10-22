@@ -6,9 +6,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 public record EquipmentResponse(Long id, String name, String company, BigDecimal cost,
-                                Instant createdAt, String createdBy) {
+                                Instant createdAt, Long userId) {
     public static EquipmentResponse from(Equipment equipment) {
         return new EquipmentResponse(equipment.getId(), equipment.getName(), equipment.getCompany(),
-                equipment.getCost(), equipment.getCreatedAt().toInstant(), equipment.getCreatedBy());
+                equipment.getCost(), equipment.getCreatedAt().toInstant(), equipment.getUserId());
     }
 }
