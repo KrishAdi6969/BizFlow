@@ -17,6 +17,17 @@ import java.util.List;
 public class ExpenseController {
     private final ExpenseService expenseService;
 
+    @GetMapping("/options/equipment")
+    public List<EquipmentExpenseOption> equipmentOptions(Principal principal) {
+        return expenseService.equipmentOptions(principal == null ? null : principal.getName());
+    }
+
+    @PostMapping("/maintenance")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ExpenseResponse createMaintenance(Principal principal, @Valid @RequestBody CreateMaintenanceExpenseRequest request) {
+        return expenseService.createMaintenance(principal == null ? null : principal.getName(), request);
+    }
+
     @GetMapping
     public List<ExpenseResponse> list(Principal principal, @RequestParam ExpenseCategory category,
                                       @RequestParam(required = false) String month) {

@@ -6,6 +6,7 @@ import com.bizflow.bizflow.entity.ExpenseCategory;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.ExpenseRepository;
 import com.bizflow.bizflow.repository.InventoryItemRepository;
+import com.bizflow.bizflow.repository.EquipmentRepository;
 import com.bizflow.bizflow.service.ExpenseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,37 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final InventoryItemRepository inventoryRepository;
     private final ExpenseRepository expenseRepository;
     private final AuthRepository authRepository;
+    private final EquipmentRepository equipmentRepository;
+
+    @Override
+    public List<EquipmentExpenseOption> equipmentOptions(String email) {
+        return equipmentRepository.findByBusinessIdOrderByCreatedAtDescIdDesc(requireBusinessId(email))
+                .stream().map(EquipmentExpenseOption::from).toList();
+    }
+
+    @Override
+    @Transactional
+    public ExpenseResponse createMaintenance(String email, CreateMaintenanceExpenseRequest request) {
+        Long businessId = requireBusinessId(email);
+        Long userId = authRepository.findUserByEmailAndEnabled(email, true)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
+                .getId();
+        if (request.repairDate().getYear() < 1900 || request.repairDate().getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Repair date must be between years 1900 and 9999.");
+        }
+        var equipment = equipmentRepository.findByIdAndBusinessId(request.equipmentId(), businessId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment was not found."));
+        Expense expense = new Expense();
+        expense.setBusinessId(businessId);
+        expense.setUserId(userId);
+        expense.setCategory(ExpenseCategory.MAINTENANCE);
+        expense.setEquipmentId(equipment.getId());
+        expense.setName(equipment.getName());
+        expense.setDescription(request.description());
+        expense.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
+        expense.setExpenseDate(request.repairDate());
+        return ExpenseResponse.from(expenseRepository.saveAndFlush(expense));
+    }
 
     @Override
     public List<ExpenseResponse> list(String email, ExpenseCategory category, String month) {
