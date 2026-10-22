@@ -9,7 +9,7 @@ import { InventoryRow } from '../../components/InventoryRow';
 import { ListOption } from '../../components/ListOption';
 import { Screen } from '../../components/Screen';
 import { SearchField } from '../../components/SearchField';
- // import { useAuth } from '../../context/AuthContext'; // adjust to your hook's real name
+import { useAuth } from '../../context/AuthContext';
 import {
   fetchCategories,
   fetchItems,
@@ -18,12 +18,10 @@ import {
 } from '../../services/inventoryService';
 import { colors, fontSize, radius, spacing } from '../../theme';
 
-const BUSINESS_ID = 1; // TEMPORARY: replace once the backend reads it from the token
-
 export function InventoryList() {
   const navigation = useNavigation<any>();
-  // const { token } = useAuth();
-  const token = 'eyJhbGciOiJIUzUxMiJ9.eyJpc3MiOiIyIiwic3ViIjoidGVzdEBnbWFpbC5jb20iLCJpYXQiOjE3OTI2MzAyMTksImV4cCI6MTc5MjYzMTExOX0.BhuDsArsWoqFJ3qWYw9AC8moPG5YJfhBZC9zdr7Zr-vnSvtk6NiJ7jDRoeTjhhV2O_ugb6PM7-5YKWs70xx_fA';
+  const { token, businessId, signOut } = useAuth();
+  const businessIdNum = Number(businessId);
 
   const [query, setQuery] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
@@ -35,38 +33,45 @@ export function InventoryList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Load categories once
   useEffect(() => {
     if (!token) return;
-    fetchCategories(token, BUSINESS_ID).then(setCategories).catch(() => {});
+    fetchCategories(token, businessIdNum).then(setCategories).catch(() => {});
   }, [token]);
 
-  // Load items whenever a filter changes (search is debounced)
   useEffect(() => {
-    if (!token) return;
-    let cancelled = false;
-    setLoading(true);
+  if (!token || !businessId) return;
+  fetchCategories(token, businessIdNum).then(setCategories).catch(() => {});
+}, [token, businessId]);
 
-    const timer = setTimeout(() => {
-      fetchItems(token, BUSINESS_ID, {
-        q: query.trim(),
-        lowOnly,
-        categoryId: category?.id ?? null,
+useEffect(() => {
+  if (!token || !businessId) return;
+  let cancelled = false;
+  setLoading(true);
+
+  const timer = setTimeout(() => {
+    fetchItems(token, businessIdNum, {
+      q: query.trim(),
+      lowOnly,
+      categoryId: category?.id ?? null,
+    })
+      .then(data => {
+        if (cancelled) return;
+        setItems(data);
+        setError('');
       })
-        .then(data => {
-          if (cancelled) return;
-          setItems(data);
-          setError('');
-        })
-        .catch(e => !cancelled && setError(e.message))
-        .finally(() => !cancelled && setLoading(false));
-    }, 300);
+      .catch(e => {
+        if (cancelled) return;
+        setError(e.message);
+        if (e.message.includes('session has expired')) signOut();
+      })
+      .finally(() => !cancelled && setLoading(false));
+  }, 300);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [token, query, lowOnly, category]);
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+  };
+}, [token, businessId, query, lowOnly, category]);
 
   return (
     <Screen title="Inventory">
