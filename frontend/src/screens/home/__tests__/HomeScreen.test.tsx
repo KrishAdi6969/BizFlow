@@ -4,25 +4,11 @@ import ReactTestRenderer from 'react-test-renderer';
 import { HomeScreen } from '../HomeScreen';
 
 const mockNavigate = jest.fn();
-const mockSignOut = jest.fn();
 
 jest.mock('../../../navigation/routes', () => ({
   useAppNavigation: () => ({
     navigate: mockNavigate,
     goBack: jest.fn(),
-  }),
-}));
-
-jest.mock('../../../context/AuthContext', () => ({
-  useAuth: () => ({
-    signOut: mockSignOut,
-    user: {
-      id: '1',
-      fullName: 'Alice Smith',
-      email: 'alice@example.com',
-      role: 'MANAGER',
-    },
-    isSignedIn: true,
   }),
 }));
 
@@ -119,7 +105,7 @@ describe('HomeScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('InventoryList');
   });
 
-  it('prompts user account options when profile button U is pressed', async () => {
+  it('navigates to Profile screen when profile icon U is pressed', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -134,10 +120,45 @@ describe('HomeScreen', () => {
       profileButton.props.onPress();
     });
 
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Account',
-      expect.stringContaining('Alice Smith'),
-      expect.any(Array),
-    );
+    expect(mockNavigate).toHaveBeenCalledWith('Profile');
+  });
+
+  it('navigates to Settings screen when settings icon G is pressed', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    const settingsButton = root.findByProps({ testID: 'home-settings-button' });
+
+    await ReactTestRenderer.act(async () => {
+      settingsButton.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Settings');
+  });
+
+  it('opens alerts drawer when alert icon B is pressed', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    const alertsButton = root.findByProps({ testID: 'home-alerts-button' });
+
+    await ReactTestRenderer.act(async () => {
+      alertsButton.props.onPress();
+    });
+
+    const alertsTitle = root
+      .findAllByType(Text)
+      .find(t => t.props.children === 'Alerts');
+    expect(alertsTitle).toBeDefined();
   });
 });

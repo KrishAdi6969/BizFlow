@@ -21,6 +21,7 @@ export type AuthUser = {
   fullName: string;
   role: UserRole;
   businessId?: string;
+  avatarUrl?: string;
 };
 
 type AuthContextValue = {
@@ -40,6 +41,8 @@ type AuthContextValue = {
   ) => Promise<void> | void;
   /** Clears session state and returns user to the Login screen. */
   signOut: () => Promise<void> | void;
+  /** Updates current user account information. */
+  updateUser: (updates: Partial<AuthUser>) => Promise<void> | void;
 };
 
 const STORAGE_KEYS = {
@@ -164,6 +167,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } catch (e) {
           console.warn('Failed to clear session from storage:', e);
         }
+      },
+      updateUser: async (updates: Partial<AuthUser>) => {
+        setUser(current => {
+          if (!current) {
+            return null;
+          }
+          const updated = { ...current, ...updates };
+          AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(updated)).catch(
+            err => console.warn('Failed to update stored user:', err),
+          );
+          return updated;
+        });
       },
     }),
     [token, businessId, user],

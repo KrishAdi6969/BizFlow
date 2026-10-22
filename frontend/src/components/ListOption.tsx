@@ -2,37 +2,28 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { colors, radius } from '../theme';
 
 type Props = {
-  /** Text label for the option row (e.g. account email, settings option, report filter). */
+  /** Text label for the option row. */
   title: string;
   /** Action triggered when the row is pressed. */
   onPress: () => void;
+  /** Visual variant. 'danger' renders text in error color for destructive actions like logout. */
+  variant?: 'default' | 'danger';
 };
 
 /**
- * Tappable full-width row with an indicator chevron (`›`).
- *
- * Used in:
- * - Google Sign-Up account selection list (from Figma `SignUpGoogle.txt`)
- * - Settings menu options (Account Settings, Change Avatar, etc.)
- * - Category/Location selectors in Inventory or Expense filters
- *
- * Example usage:
- * ```tsx
- * <ListOption
- *   title="Warehouse A (Halifax)"
- *   onPress={() => selectLocation('Halifax')}
- * />
- * ```
+ * Tappable full-width row with an indicator chevron (`›`), used in selection lists and settings menus.
  */
-export function ListOption({ title, onPress }: Props) {
+export function ListOption({ title, onPress, variant = 'default' }: Props) {
+  const isDanger = variant === 'danger';
+
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.chevron}>›</Text>
+      <Text style={[styles.title, isDanger && styles.dangerText]}>{title}</Text>
+      <Text style={[styles.chevron, isDanger && styles.dangerText]}>›</Text>
     </Pressable>
   );
 }
@@ -51,4 +42,5 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   title: { fontSize: 15, fontWeight: '500', color: colors.text },
   chevron: { fontSize: 20, color: colors.muted },
+  dangerText: { color: colors.error },
 });

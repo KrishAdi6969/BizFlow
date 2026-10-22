@@ -1,3 +1,5 @@
+export { AlertsPanel } from './AlertsPanel';
+export type { AlertItem } from './AlertsPanel';
 export { Banner } from './Banner';
 export { Button } from './Button';
 export { Description } from './Description';

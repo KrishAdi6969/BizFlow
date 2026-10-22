@@ -7,8 +7,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { HomeHeader, ModuleCard } from '../../components';
-import { useAuth } from '../../context/AuthContext';
+import {
+  AlertItem,
+  AlertsPanel,
+  HomeHeader,
+  ModuleCard,
+} from '../../components';
 import { useAppNavigation } from '../../navigation/routes';
 import { HomeSummary, homeService } from '../../services/homeService';
 import { colors, spacing } from '../../theme';
@@ -20,6 +24,24 @@ type Props = {
   initialLoading?: boolean;
 };
 
+const DEFAULT_ALERTS: AlertItem[] = [
+  {
+    id: 'alert-1',
+    title: 'Low stock: Flour (3 left)',
+    type: 'warning',
+  },
+  {
+    id: 'alert-2',
+    title: 'Expense pending review',
+    type: 'info',
+  },
+  {
+    id: 'alert-3',
+    title: 'Anomaly detected: Supplier B',
+    type: 'info',
+  },
+];
+
 /**
  * Main dashboard view displaying quick-action module cards, header navigation,
  * and service loading status.
@@ -28,11 +50,11 @@ export function HomeScreen({
   autoFetch = true,
   initialLoading = true,
 }: Props) {
-  const { signOut, user } = useAuth();
   const navigation = useAppNavigation();
 
   const [loading, setLoading] = useState(initialLoading);
   const [summary, setSummary] = useState<HomeSummary | null>(null);
+  const [showAlerts, setShowAlerts] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -79,33 +101,12 @@ export function HomeScreen({
     }
   };
 
-  const handleProfilePress = () => {
-    Alert.alert(
-      'Account',
-      `Signed in as ${user?.fullName ?? user?.email ?? 'User'}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign Out', style: 'destructive', onPress: signOut },
-      ],
-    );
-  };
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <HomeHeader
-        onPressProfile={handleProfilePress}
-        onPressSettings={() =>
-          Alert.alert(
-            'Settings',
-            'Settings screen will be connected in a future update.',
-          )
-        }
-        onPressAlerts={() =>
-          Alert.alert(
-            'Alerts',
-            'Alerts drawer will be connected in a future update.',
-          )
-        }
+        onPressProfile={() => navigation.navigate('Profile')}
+        onPressSettings={() => navigation.navigate('Settings')}
+        onPressAlerts={() => setShowAlerts(true)}
         hasUnreadAlerts={(summary?.unreadAlertsCount ?? 0) > 0}
       />
 
@@ -160,6 +161,14 @@ export function HomeScreen({
           )}
         </View>
       </View>
+
+      <AlertsPanel
+        visible={showAlerts}
+        onClose={() => setShowAlerts(false)}
+        alerts={
+          (summary?.unreadAlertsCount ?? 0) > 0 ? DEFAULT_ALERTS : []
+        }
+      />
     </SafeAreaView>
   );
 }

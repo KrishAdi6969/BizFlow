@@ -11,6 +11,8 @@ import { NewPasswordScreen } from '../screens/auth/NewPasswordScreen';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
+import { ProfileScreen } from '../screens/profile/ProfileScreen';
+import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { ExpenseHistoryScreen } from '../screens/expenses/ExpenseHistoryScreen';
 import { RootStackParamList } from './routes';
@@ -61,6 +63,8 @@ export function RootNavigator() {
           {isSignedIn ? (
             <>
               <Stack.Screen name="Home" component={HomeScreen} />
+              <Stack.Screen name="Profile" component={ProfileScreen} />
+              <Stack.Screen name="Settings" component={SettingsScreen} />
               <Stack.Screen name="Equipment" component={EquipmentScreen} />
               <Stack.Screen name="Expenses" component={ExpensesScreen} />
               <Stack.Screen
