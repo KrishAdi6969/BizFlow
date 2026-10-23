@@ -51,10 +51,12 @@ async function request<T>(
   body?: unknown,
 ): Promise<T> {
   // The backend still reads businessId from the query string, so send it too
-  const query = Object.entries({ businessId: auth.businessId, ...params })
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-    .join('&');
+  const merged: Params = { businessId: auth.businessId, ...params };
+
+  const query = Object.entries(merged)
+  .filter(([, v]) => v !== undefined && v !== null && v !== '')
+  .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+  .join('&');
 
   const res = await fetch(`${API_URL}${path}?${query}`, {
     method,
