@@ -40,8 +40,8 @@ export type RootStackParamList = {
   AddMaintenanceExpense: undefined;
   ExpenseHistory: undefined;
   InventoryList: undefined;
-  ItemDetail: undefined;
-  AddEditItem: undefined;
+  ItemDetail: { itemId: number };
+  AddEditItem: { itemId?: number } | undefined;
 };
 
 /**

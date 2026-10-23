@@ -216,6 +216,13 @@
         </createTable>
     </changeSet>
 
+    <changeSet id="inventory-category-unique-per-business" author="dhruvish.gajjar">
+        <dropUniqueConstraint tableName="inventory_categories" constraintName="uq_categories_name"/>
+        <addUniqueConstraint tableName="inventory_categories"
+                             columnNames="business_id, category_name"
+                             constraintName="uq_categories_business_name"/>
+    </changeSet>
+
     <changeSet id="inventory-items-table" author="dhruvish.gajjar">
         <createTable tableName="inventory">
             <column name="item_id" type="BIGINT" autoIncrement="true">
@@ -261,6 +268,14 @@
             </column>
         </createTable>
     </changeSet>
+
+    <changeSet id="inventory-sku-unique-per-business" author="dhruvish.gajjar">
+        <dropUniqueConstraint tableName="inventory" constraintName="uq_items_sku"/>
+        <addUniqueConstraint tableName="inventory"
+                             columnNames="business_id, sku"
+                             constraintName="uq_items_business_sku"/>
+    </changeSet>
+
     <changeSet id="create-expenses-table" author="krishna">
         <createTable tableName="expenses">
             <column name="id" type="BIGINT" autoIncrement="true">
