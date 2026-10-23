@@ -9,6 +9,10 @@ import { AddMaintenanceExpenseScreen } from '../AddMaintenanceExpenseScreen';
 import { OtherExpenseForm } from '../OtherExpenseForm';
 
 const mockGoBack = jest.fn();
+const mockAddOther = jest.fn((_request: unknown) => Promise.resolve());
+jest.mock('../../../services/expenseService', () => ({
+  expenseService: { addOther: (request: unknown) => mockAddOther(request) },
+}));
 jest.mock('../../../navigation/routes', () => ({
   useAppNavigation: () => ({ goBack: mockGoBack }),
 }));
@@ -90,25 +94,23 @@ test('maintenance rejects invalid inputs and saves equipment, repair date, and a
   expect(mockGoBack).toHaveBeenCalledTimes(1);
 });
 
-test('Others validates date and amount, saves selected category, and resets the form', async () => {
-  await renderForm(<OtherExpenseForm />);
-  const count = state.expenses.length;
+test('Others validates date and amount, saves entered category, and resets the form', async () => {
+  const onAdded = jest.fn();
+  await renderForm(<OtherExpenseForm onAdded={onAdded} />);
   await press('Add');
-  expect(state.expenses).toHaveLength(count);
-  await act(async () =>
-    tree.root.findByType(SelectField).props.onChange('Cleaning'),
-  );
+  expect(mockAddOther).not.toHaveBeenCalled();
+  await fill('Category', '  Cleaning ');
+  await fill('Description', ' Floor cleaner ');
   await fill('Amount', '35.50');
   await fill('Date', '16/10/2026');
   await press('Add');
-  expect(state.expenses.at(-1)).toMatchObject({
-    category: 'Others',
-    expenseCategory: 'Cleaning',
-    description: 'Cleaning',
-    purchaseDate: '16/10/2026',
-    month: '2026-10',
+  expect(mockAddOther).toHaveBeenCalledWith({
+    name: 'Cleaning',
+    description: 'Floor cleaner',
     amount: 35.5,
+    expenseDate: '2026-10-16',
   });
+  expect(onAdded).toHaveBeenCalledTimes(1);
   expect(
     tree.root.findAllByType(TextField).every(field => field.props.value === ''),
   ).toBe(true);
