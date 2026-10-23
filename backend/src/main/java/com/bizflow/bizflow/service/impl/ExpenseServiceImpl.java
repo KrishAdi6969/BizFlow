@@ -1,0 +1,130 @@
+package com.bizflow.bizflow.service.impl;
+
+import com.bizflow.bizflow.dto.*;
+import com.bizflow.bizflow.entity.Expense;
+import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.repository.AuthRepository;
+import com.bizflow.bizflow.repository.ExpenseRepository;
+import com.bizflow.bizflow.repository.InventoryItemRepository;
+import com.bizflow.bizflow.repository.EquipmentRepository;
+import com.bizflow.bizflow.service.ExpenseService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.YearMonth;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ExpenseServiceImpl implements ExpenseService {
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999999.99");
+    private final InventoryItemRepository inventoryRepository;
+    private final ExpenseRepository expenseRepository;
+    private final AuthRepository authRepository;
+    private final EquipmentRepository equipmentRepository;
+
+    @Override
+    public List<EquipmentExpenseOption> equipmentOptions(String email) {
+        return equipmentRepository.findByBusinessIdOrderByCreatedAtDescIdDesc(requireBusinessId(email))
+                .stream().map(EquipmentExpenseOption::from).toList();
+    }
+
+    @Override
+    @Transactional
+    public ExpenseResponse createMaintenance(String email, CreateMaintenanceExpenseRequest request) {
+        Long businessId = requireBusinessId(email);
+        Long userId = authRepository.findUserByEmailAndEnabled(email, true)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
+                .getId();
+        if (request.repairDate().getYear() < 1900 || request.repairDate().getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Repair date must be between years 1900 and 9999.");
+        }
+        var equipment = equipmentRepository.findByIdAndBusinessId(request.equipmentId(), businessId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment was not found."));
+        Expense expense = new Expense();
+        expense.setBusinessId(businessId);
+        expense.setUserId(userId);
+        expense.setCategory(ExpenseCategory.MAINTENANCE);
+        expense.setEquipmentId(equipment.getId());
+        expense.setName(equipment.getName());
+        expense.setDescription(request.description());
+        expense.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
+        expense.setExpenseDate(request.repairDate());
+        return ExpenseResponse.from(expenseRepository.saveAndFlush(expense));
+    }
+
+    @Override
+    public List<ExpenseResponse> list(String email, ExpenseCategory category, String month) {
+        Long businessId = requireBusinessId(email);
+        if (category == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expense category is required.");
+        }
+        List<Expense> expenses;
+        if (month == null) {
+            expenses = expenseRepository.findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(businessId, category);
+        } else {
+            if (!month.matches("\\d{4}-(0[1-9]|1[0-2])") || Integer.parseInt(month.substring(0, 4)) < 1900) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Month must use YYYY-MM format, from year 1900 onward.");
+            }
+            YearMonth selected = YearMonth.parse(month);
+            expenses = expenseRepository.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+                    businessId, category, selected.atDay(1), selected.atEndOfMonth());
+        }
+        return expenses.stream().map(ExpenseResponse::from).toList();
+    }
+
+    @Override
+    public List<InventoryExpenseOption> inventoryOptions(String email) {
+        return inventoryRepository.findByBusinessIdOrderByNameAscIdAsc(requireBusinessId(email))
+                .stream().map(InventoryExpenseOption::from).toList();
+    }
+
+    @Override
+    @Transactional
+    public ExpenseResponse createInventory(String email, CreateInventoryExpenseRequest request) {
+        Long businessId = requireBusinessId(email);
+        Long userId = authRepository.findUserByEmailAndEnabled(email, true)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
+                .getId();
+        if (request.purchaseDate().getYear() < 1900 || request.purchaseDate().getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Purchase date must be between years 1900 and 9999.");
+        }
+        var item = inventoryRepository.findByIdAndBusinessId(request.inventoryItemId(), businessId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Inventory item was not found."));
+        if (item.getQuantity().signum() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected inventory item must have a positive quantity.");
+        }
+        BigDecimal amount = item.getQuantity().multiply(request.unitCost()).setScale(2, RoundingMode.HALF_UP);
+        if (amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Calculated total must be between 0.01 and 9999999999999.99.");
+        }
+        Expense expense = new Expense();
+        expense.setBusinessId(businessId);
+        expense.setUserId(userId);
+        expense.setCategory(ExpenseCategory.INVENTORY);
+        expense.setInventoryItemId(item.getId());
+        expense.setName(item.getName());
+        expense.setQuantity(item.getQuantity());
+        expense.setUnitCost(request.unitCost().setScale(2, RoundingMode.UNNECESSARY));
+        expense.setAmount(amount);
+        expense.setExpenseDate(request.purchaseDate());
+        return ExpenseResponse.from(expenseRepository.saveAndFlush(expense));
+    }
+
+    private Long requireBusinessId(String email) {
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
+        }
+        Long businessId = authRepository.findBusinessIdByUserEmail(email);
+        if (businessId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No business membership was found.");
+        }
+        return businessId;
+    }
+}
