@@ -12,7 +12,9 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @Query("""
         SELECT i FROM Inventory i
         WHERE i.businessId = :businessId
-          AND (:q IS NULL OR LOWER(i.name) LIKE LOWER(CONCAT('%', :q, '%')))
+          AND (:q IS NULL
+                OR LOWER(i.name) LIKE LOWER(CONCAT('%', :q, '%'))
+                OR LOWER(i.sku)  LIKE LOWER(CONCAT('%', :q, '%')))
           AND (:categoryId IS NULL OR i.category.id = :categoryId)
           AND (:lowOnly = false OR i.quantity < i.minLevel)
         ORDER BY i.name

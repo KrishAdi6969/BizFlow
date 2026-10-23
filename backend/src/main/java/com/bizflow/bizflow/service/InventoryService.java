@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+
 @Service
 @RequiredArgsConstructor
 public class InventoryService {
@@ -34,7 +36,7 @@ public class InventoryService {
 
         Inventory item = new Inventory(); // Fixed: Ensured Entity type matches your naming 'Inventory'
         item.setBusinessId(businessId);
-        item.setQuantity(req.quantity() == null ? 0 : req.quantity());
+        item.setQuantity(req.quantity() == null ? BigDecimal.ZERO : req.quantity());
         apply(item, req, sku, businessId);
 
         return InventoryItemResponse.from(itemRepo.save(item));

@@ -31,6 +31,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 Authentication authentication = jwtService.authenticate(token, businessId);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (Exception ex) {
+                ex.printStackTrace();
                 SecurityContextHolder.clearContext();
             }
         }

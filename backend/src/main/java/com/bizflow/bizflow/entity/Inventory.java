@@ -32,7 +32,7 @@ public class Inventory {
     private String unit;
 
     @Column(name = "min_level")
-    private int minLevel;
+    private BigDecimal minLevel;
 
     @Column(name = "unit_price")
     private BigDecimal unitPrice;
@@ -41,7 +41,7 @@ public class Inventory {
     private Long businessId;
 
     @Column(name = "quantity")
-    private int quantity;
+    private BigDecimal quantity;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
