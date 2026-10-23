@@ -1,7 +1,6 @@
-// src/screens/Inventory/InventoryList.tsx
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { FilterChip } from '../../components/FilterChip';
@@ -15,13 +14,13 @@ import {
   fetchItems,
   InventoryRow as Row,
   Option,
+  SessionExpiredError,
 } from '../../services/inventoryService';
 import { colors, fontSize, radius, spacing } from '../../theme';
 
 export function InventoryList() {
   const navigation = useNavigation<any>();
   const { token, businessId, signOut } = useAuth();
-  const businessIdNum = Number(businessId);
 
   const [query, setQuery] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
@@ -32,67 +31,80 @@ export function InventoryList() {
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
+  // Reload when coming back from Add/Edit so changes show up
+  useFocusEffect(
+    useCallback(() => {
+      setRefresh(r => r + 1);
+    }, []),
+  );
+
+  // Load categories once
   useEffect(() => {
-    if (!token) return;
-    fetchCategories(token, businessIdNum).then(setCategories).catch(() => {});
-  }, [token]);
+    if (!token || !businessId) return;
+    fetchCategories({ token, businessId: Number(businessId) })
+      .then(setCategories)
+      .catch(() => {});
+  }, [token, businessId]);
 
+  // Load items whenever a filter changes (search is debounced)
   useEffect(() => {
-  if (!token || !businessId) return;
-  fetchCategories(token, businessIdNum).then(setCategories).catch(() => {});
-}, [token, businessId]);
+    if (!token || !businessId) return;
+    let cancelled = false;
+    setLoading(true);
 
-useEffect(() => {
-  if (!token || !businessId) return;
-  let cancelled = false;
-  setLoading(true);
+    const timer = setTimeout(() => {
+      fetchItems(
+        { token, businessId: Number(businessId) },
+        { q: query.trim(), lowOnly, categoryId: category?.id ?? null },
+      )
+        .then(data => {
+          if (cancelled) return;
+          setItems(data);
+          setError('');
+        })
+        .catch(e => {
+          if (cancelled) return;
+          setError(e.message);
+          if (e instanceof SessionExpiredError) signOut();
+        })
+        .finally(() => !cancelled && setLoading(false));
+    }, 300);
 
-  const timer = setTimeout(() => {
-    fetchItems(token, businessIdNum, {
-      q: query.trim(),
-      lowOnly,
-      categoryId: category?.id ?? null,
-    })
-      .then(data => {
-        if (cancelled) return;
-        setItems(data);
-        setError('');
-      })
-      .catch(e => {
-        if (cancelled) return;
-        setError(e.message);
-        if (e.message.includes('session has expired')) signOut();
-      })
-      .finally(() => !cancelled && setLoading(false));
-  }, 300);
-
-  return () => {
-    cancelled = true;
-    clearTimeout(timer);
-  };
-}, [token, businessId, query, lowOnly, category]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [token, businessId, query, lowOnly, category, refresh]);
 
   return (
     <Screen title="Inventory">
-      <SearchField placeholder="Search items..." value={query} onChangeText={setQuery} />
+      <SearchField
+        placeholder="Search by name or SKU..."
+        value={query}
+        onChangeText={setQuery}
+      />
 
       <View style={styles.chips}>
         <FilterChip
           title="All"
           selected={!lowOnly && !category}
-          onPress={() => { setLowOnly(false); setCategory(null); }}
+          onPress={() => {
+            setLowOnly(false);
+            setCategory(null);
+          }}
         />
-
         <FilterChip title="Low stock" selected={lowOnly} onPress={() => setLowOnly(!lowOnly)} />
-
         <FilterChip
           title={category?.name ?? 'Category'}
           selected={category !== null}
           onPress={() => setPickerOpen(true)}
         />
-
+        
+        {/* Location is out of scope for now
         <FilterChip title="Location" onPress={() => {}} />
+        */}
       </View>
 
       {error ? <Banner message={error} variant="error" /> : null}
@@ -116,14 +128,32 @@ useEffect(() => {
         <Button title="+ Add item" onPress={() => navigation.navigate('AddEditItem')} />
       </View>
 
-      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
+      <Modal
+        visible={pickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPickerOpen(false)}
+      >
         <View style={styles.overlay}>
           <View style={styles.dialog}>
             <Text style={styles.heading}>Category</Text>
             <ScrollView>
-              <ListOption title="All categories" onPress={() => { setCategory(null); setPickerOpen(false); }} />
+              <ListOption
+                title="All categories"
+                onPress={() => {
+                  setCategory(null);
+                  setPickerOpen(false);
+                }}
+              />
               {categories.map(c => (
-                <ListOption key={c.id} title={c.name} onPress={() => { setCategory(c); setPickerOpen(false); }} />
+                <ListOption
+                  key={c.id}
+                  title={c.name}
+                  onPress={() => {
+                    setCategory(c);
+                    setPickerOpen(false);
+                  }}
+                />
               ))}
             </ScrollView>
             <Button title="Cancel" variant="outline" onPress={() => setPickerOpen(false)} />
@@ -139,7 +169,22 @@ const styles = StyleSheet.create({
   add: { marginTop: spacing.sm },
   loader: { marginVertical: spacing.lg },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
-  overlay: { flex: 1, justifyContent: 'center', padding: spacing.xl, backgroundColor: 'rgba(0,0,0,0.4)' },
-  dialog: { maxHeight: '80%', padding: spacing.lg, borderRadius: radius, backgroundColor: colors.white },
-  heading: { fontSize: fontSize.title, fontWeight: '600', color: colors.text, marginBottom: spacing.lg },
+  overlay: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.xl,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  dialog: {
+    maxHeight: '80%',
+    padding: spacing.lg,
+    borderRadius: radius,
+    backgroundColor: colors.white,
+  },
+  heading: {
+    fontSize: fontSize.title,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: spacing.lg,
+  },
 });
