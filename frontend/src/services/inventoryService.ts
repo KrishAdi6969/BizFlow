@@ -50,10 +50,12 @@ async function request<T>(
   params: Params = {},
   body?: unknown,
 ): Promise<T> {
-  const query = Object.entries({ businessId: auth.businessId, ...params })
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-    .join('&');
+  const merged: Params = { businessId: auth.businessId, ...params };
+
+  const query = Object.entries(merged)
+  .filter(([, v]) => v !== undefined && v !== null && v !== '')
+  .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+  .join('&');
 
   const res = await fetch(`${API_URL}${path}?${query}`, {
     method,
