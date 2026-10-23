@@ -74,7 +74,7 @@ export function InventoryList() {
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [token, businessId, query, lowOnly, category, refresh]);
+  }, [token, businessId, query, lowOnly, category, refresh, signOut]);
 
   // Always fetch fresh categories from the backend when the chip is tapped
   const openCategoryPicker = () => {

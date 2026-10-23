@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
@@ -43,13 +43,18 @@ export function AddEditItem() {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const auth: Auth | null =
-    token && businessId ? { token, businessId: Number(businessId) } : null;
+  const auth: Auth | null = useMemo(
+  () => (token && businessId ? { token, businessId: Number(businessId) } : null),
+  [token, businessId],
+);
 
-  const handleApiError = (e: any) => {
+  const handleApiError = useCallback(
+  (e: any) => {
     setFormError(e.message);
     if (e instanceof SessionExpiredError) signOut();
-  };
+  },
+  [signOut],
+  );
 
   // Load categories for the dropdown
   useEffect(() => {
@@ -57,7 +62,7 @@ export function AddEditItem() {
     fetchCategories(auth)
       .then(list => setCategories(Array.isArray(list) ? list : []))
       .catch(handleApiError);
-  }, [token, businessId]);
+  }, [auth, handleApiError]);
 
   // Edit mode: fill the form from the API
   useEffect(() => {
@@ -71,7 +76,7 @@ export function AddEditItem() {
         setMinLevel(String(item.minLevel));
       })
       .catch(handleApiError);
-  }, [token, businessId, itemId]);
+  }, [auth, isEdit, itemId, handleApiError]);
 
   const categoryOptions = categories.map(c => ({
     label: c.name,

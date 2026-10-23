@@ -42,7 +42,7 @@ export function InventoryItemDetail() {
       return () => {
         cancelled = true;
       };
-    }, [token, businessId, itemId]),
+    }, [token, businessId, itemId, signOut]),
   );
 
   return (
