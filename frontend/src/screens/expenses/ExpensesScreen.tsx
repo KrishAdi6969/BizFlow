@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { RouteProp, useRoute } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Button, Screen, SelectField } from '../../components';
-import { ExpenseCategory, useExpenses } from '../../context/ExpensesContext';
-import { useAppNavigation } from '../../navigation/routes';
+import { Banner, Button, Screen, SelectField } from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import {
+  Expense,
+  ExpenseCategory,
+  useExpenses,
+} from '../../context/ExpensesContext';
+import { RootStackParamList, useAppNavigation } from '../../navigation/routes';
+import { expenseService } from '../../services/expenseService';
 import { OtherExpenseForm } from './OtherExpenseForm';
 import { colors, fontSize, radius, spacing } from '../../theme';
 
@@ -20,34 +27,99 @@ export function ExpensesScreen() {
   const [category, setCategory] = useState<Category>('Inventory');
   const { expenses, month, setMonth } = useExpenses();
   const navigation = useAppNavigation();
-  const visible = expenses.filter(
-    expense =>
-      expense.category === category &&
-      (category !== 'Inventory' || expense.month === month),
-  );
+  const [others, setOthers] = useState<Expense[]>([]);
+  const [othersError, setOthersError] = useState<string>();
+  const visible =
+    category === 'Others'
+      ? others
+      : expenses.filter(
+          expense =>
+            expense.category === category &&
+            (category !== 'Inventory' || expense.month === month),
+        );
   const total = visible.reduce((sum, expense) => sum + expense.amount, 0);
+  const { user } = useAuth();
+  const route = useRoute<RouteProp<RootStackParamList, 'Expenses'>>();
+  // Story #30: only owners and managers can view expenses.
+  const canViewExpenses =
+    !route.params?.previewDenied &&
+    (user?.role === 'BUSINESS_OWNER' || user?.role === 'MANAGER');
+
+  const loadOthers = useCallback(async () => {
+    try {
+      const items = await expenseService.getOthers();
+      setOthers(
+        items.map(item => {
+          const [year, mm, dd] = item.expenseDate.split('-');
+          return {
+            id: String(item.id),
+            category: 'Others',
+            month: `${year}-${mm}`,
+            description: item.description,
+            amount: Number(item.amount),
+            purchaseDate: `${dd}/${mm}/${year}`,
+            expenseCategory: item.name,
+          };
+        }),
+      );
+      setOthersError(undefined);
+    } catch (error) {
+      setOthersError((error as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (category === 'Others' && canViewExpenses) {
+      loadOthers();
+    }
+  }, [category, canViewExpenses, loadOthers]);
+
+  const tabs = (
+    <View style={styles.tabs}>
+      {categories.map(tab => (
+        <Pressable
+          key={tab}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: category === tab }}
+          onPress={() => {
+            setCategory(tab);
+          }}
+          style={[styles.tab, category === tab && styles.activeTab]}
+        >
+          <Text style={[styles.tabText, category === tab && styles.activeText]}>
+            {tab}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  // Every tab shows the same denied view, so the tabs stay visible above it.
+  if (!canViewExpenses) {
+    return (
+      <Screen title="Expenses">
+        {tabs}
+        <View style={styles.denied}>
+          <View style={styles.lock}>
+            <Text style={styles.lockText}>LOCK</Text>
+          </View>
+          <Text style={styles.deniedTitle}>Access denied</Text>
+          <Text style={styles.deniedText}>
+            Only owners and managers can view expenses.
+          </Text>
+          <Button
+            title="Back to home"
+            variant="outline"
+            onPress={() => navigation.navigate('Home')}
+          />
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen title="Expenses">
-      <View style={styles.tabs}>
-        {categories.map(tab => (
-          <Pressable
-            key={tab}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: category === tab }}
-            onPress={() => {
-              setCategory(tab);
-            }}
-            style={[styles.tab, category === tab && styles.activeTab]}
-          >
-            <Text
-              style={[styles.tabText, category === tab && styles.activeText]}
-            >
-              {tab}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {tabs}
       {category === 'Inventory' && (
         <SelectField
           label="Month"
@@ -85,6 +157,9 @@ export function ExpensesScreen() {
           <Text style={styles.amount}>{expense.amount.toFixed(2)}</Text>
         </View>
       ))}
+      {category === 'Others' && othersError && (
+        <Banner message={othersError} variant="error" />
+      )}
       {visible.length === 0 && (
         <Text style={styles.hint}>
           {category === 'Inventory'
@@ -105,7 +180,7 @@ export function ExpensesScreen() {
         Preview data. Added expenses are kept for this signed-in session only.
       </Text>
       {category === 'Others' ? (
-        <OtherExpenseForm />
+        <OtherExpenseForm onAdded={loadOthers} />
       ) : (
         <Button
           title={
@@ -122,6 +197,11 @@ export function ExpensesScreen() {
           }
         />
       )}
+      <Button
+        title="History"
+        variant="outline"
+        onPress={() => navigation.navigate('ExpenseHistory')}
+      />
     </Screen>
   );
 }
@@ -177,5 +257,32 @@ const styles = StyleSheet.create({
     fontSize: fontSize.small,
     color: colors.muted,
     marginBottom: spacing.md,
+  },
+  denied: { marginTop: 75 },
+  lock: {
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 64,
+    height: 64,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.inputBackground,
+  },
+  lockText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  deniedTitle: {
+    marginTop: spacing.xl,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  deniedText: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.xxl,
+    textAlign: 'center',
+    fontSize: 13,
+    color: colors.muted,
   },
 });

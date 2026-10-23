@@ -47,25 +47,7 @@ const initialExpenses: Expense[] = [
     repairDate: '15/09/2026',
     equipmentId: 'fridge',
   },
-  {
-    id: 'internet',
-    category: 'Others',
-    month: '2026-10',
-    description: 'Internet bill',
-    amount: 60,
-    purchaseDate: '01/10/2026',
-    expenseCategory: 'Utilities',
-  },
-  {
-    id: 'cleaning',
-    category: 'Others',
-    month: '2026-10',
-    description: 'Cleaning supplies',
-    amount: 35,
-    purchaseDate: '01/10/2026',
-    expenseCategory: 'Cleaning',
-  },
-
+  // "Others" expenses are loaded from GET /api/v1/expenses/others.
   {
     id: 'flour',
     category: 'Inventory',

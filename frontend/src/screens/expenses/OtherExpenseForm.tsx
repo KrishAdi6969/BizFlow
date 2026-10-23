@@ -1,39 +1,48 @@
 ﻿import { useState } from 'react';
-import { Button, SelectField, TextField } from '../../components';
-import {
-  otherExpenseCategories,
-  useExpenses,
-} from '../../context/ExpensesContext';
+import { Banner, Button, TextField } from '../../components';
 import { useForm } from '../../hooks/useForm';
+import { expenseService } from '../../services/expenseService';
 import {
   validatePurchaseDate,
   validateUnitCost,
 } from '../../utils/expenseValidation';
 
-export function OtherExpenseForm() {
+export function OtherExpenseForm({ onAdded }: { onAdded?: () => void }) {
   const [version, setVersion] = useState(0);
   return (
-    <Form key={version} onSaved={() => setVersion(current => current + 1)} />
+    <Form
+      key={version}
+      onSaved={() => {
+        setVersion(current => current + 1);
+        onAdded?.();
+      }}
+    />
   );
 }
 
 function Form({ onSaved }: { onSaved: () => void }) {
-  const [category, setCategory] = useState(otherExpenseCategories[0]);
-  const { addExpense } = useExpenses();
-  const { field, handleSubmit, submitting } = useForm(
-    { amount: '', date: '' },
+  const { field, handleSubmit, submitError, submitting } = useForm(
+    { category: '', description: '', amount: '', date: '' },
     values => ({
+      category: values.category.trim() ? undefined : 'Enter a category.',
+      description: values.description.trim()
+        ? undefined
+        : 'Enter a description.',
       amount: validateUnitCost(values.amount),
       date: validatePurchaseDate(values.date),
     }),
   );
   return (
     <>
-      <SelectField
+      <TextField
         label="Category"
-        value={category}
-        options={otherExpenseCategories.map(value => ({ label: value, value }))}
-        onChange={setCategory}
+        placeholder="e.g. Utilities"
+        {...field('category')}
+      />
+      <TextField
+        label="Description"
+        placeholder="e.g. Monthly internet bill"
+        {...field('description')}
       />
       <TextField
         label="Amount"
@@ -48,18 +57,20 @@ function Form({ onSaved }: { onSaved: () => void }) {
         keyboardType="numbers-and-punctuation"
         {...field('date')}
       />
+      {submitError && <Banner message={submitError} variant="error" />}
       <Button
         title="Add"
         loading={submitting}
         onPress={handleSubmit(async values => {
-          const [, month, year] = values.date.split('/');
-          addExpense({
-            category: 'Others',
-            expenseCategory: category,
-            description: category,
-            month: `${year}-${month}`,
-            purchaseDate: values.date,
-            amount: Math.round(Number(values.amount) * 100) / 100,
+          const [day, month, year] = values.date.split('/');
+          const category = values.category.trim();
+          const description = values.description.trim();
+          const amount = Math.round(Number(values.amount) * 100) / 100;
+          await expenseService.addOther({
+            name: category,
+            description,
+            amount,
+            expenseDate: `${year}-${month}-${day}`,
           });
           onSaved();
         })}
