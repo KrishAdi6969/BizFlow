@@ -36,7 +36,7 @@ export function HomeScreen() {
         />
         <View style={styles.buttonGap} />
 
-                <Button
+        <Button
           title="Inventory"
           onPress={() => navigation.navigate('InventoryList')}
         />

@@ -3,34 +3,26 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { Screen } from '../../components/Screen';
-// import { SelectField } from '../../components/SelectField'; // dropdowns disabled for now
+import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
 import { useAuth } from '../../context/AuthContext';
 import {
+  Auth,
   createItem,
   fetchCategories,
   fetchItem,
+  Option,
   SessionExpiredError,
   updateItem,
 } from '../../services/inventoryService';
 
-/* Dropdown options, disabled for now
-const UNITS = [
-  { label: 'kg', value: 'kg' },
-  { label: 'L', value: 'L' },
-  { label: 'pc', value: 'pc' },
-];
-// Categories will come from fetchCategories(...) mapped to { label, value }
-*/
-
-/* Location is out of scope for now
-const LOCATIONS = [
-  { label: 'Main store', value: 'main' },
-  { label: 'Back', value: 'back' },
-];
-*/
-
-type Errors = { name?: string; quantity?: string; minLevel?: string };
+type Errors = {
+  name?: string;
+  category?: string;
+  unit?: string;
+  quantity?: string;
+  minLevel?: string;
+};
 
 export function AddEditItem() {
   const navigation = useNavigation<any>();
@@ -41,55 +33,58 @@ export function AddEditItem() {
 
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
+  const [category, setCategory] = useState(''); // selected category id, as a string
+  const [unit, setUnit] = useState('');
   const [quantity, setQuantity] = useState('');
   const [minLevel, setMinLevel] = useState('');
-  // Category and unit have no dropdown yet, so they hold defaults.
-  // Edit mode overwrites them with the item's real values so they stay unchanged.
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [unit, setUnit] = useState('kg');
-  // const [location, setLocation] = useState('');
+  const [categories, setCategories] = useState<Option[]>([]);
 
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const auth = token && businessId ? { token, businessId: Number(businessId) } : null;
+  const auth: Auth | null =
+    token && businessId ? { token, businessId: Number(businessId) } : null;
 
   const handleApiError = (e: any) => {
     setFormError(e.message);
     if (e instanceof SessionExpiredError) signOut();
   };
 
-  // Add mode: default to the business's first category (the backend requires one)
+  // Load categories for the dropdown
   useEffect(() => {
-    if (!auth || isEdit) return;
+    if (!auth) return;
     fetchCategories(auth)
-      .then(list => {
-        if (list.length > 0) setCategoryId(list[0].id);
-        else setFormError('Create a category first: the backend requires one.');
-      })
+      .then(list => setCategories(Array.isArray(list) ? list : []))
       .catch(handleApiError);
-  }, [token, businessId, isEdit]);
+  }, [token, businessId]);
 
-  // Edit mode: prefill from the API
+  // Edit mode: fill the form from the API
   useEffect(() => {
     if (!auth || !isEdit) return;
     fetchItem(auth, itemId!)
       .then(item => {
         setName(item.name);
         setSku(item.sku ?? '');
-        setMinLevel(String(item.minLevel));
-        setCategoryId(item.categoryId);
+        setCategory(String(item.categoryId));
         setUnit(item.unit);
+        setMinLevel(String(item.minLevel));
       })
       .catch(handleApiError);
   }, [token, businessId, itemId]);
+
+  const categoryOptions = categories.map(c => ({
+    label: c.name,
+    value: String(c.id),
+  }));
 
   const handleSave = async () => {
     if (!auth) return;
 
     const next: Errors = {};
     if (!name.trim()) next.name = 'Required';
+    if (!category) next.category = 'Please select a category';
+    if (!unit.trim()) next.unit = 'Required';
 
     const qty = Number(quantity.replace(',', '.'));
     if (!isEdit && (quantity.trim() === '' || Number.isNaN(qty) || qty < 0)) {
@@ -105,23 +100,21 @@ export function AddEditItem() {
     setFormError('');
     if (Object.keys(next).length > 0) return;
 
-    if (categoryId === null) {
-      setFormError('No category available. Create one first.');
-      return;
-    }
-
     setSaving(true);
     try {
       const input = {
         name: name.trim(),
         sku: sku.trim() || undefined,
-        categoryId,
-        unit,
+        categoryId: Number(category),
+        unit: unit.trim(),
         minLevel: min,
         ...(isEdit ? {} : { quantity: qty }),
       };
-      if (isEdit) await updateItem(auth, itemId!, input);
-      else await createItem(auth, input);
+      if (isEdit) {
+        await updateItem(auth, itemId!, input);
+      } else {
+        await createItem(auth, input);
+      }
       navigation.goBack();
     } catch (e) {
       handleApiError(e);
@@ -133,6 +126,7 @@ export function AddEditItem() {
   return (
     <Screen title={isEdit ? 'Edit item' : 'Add item'}>
       {formError ? <Banner message={formError} variant="error" /> : null}
+      {errors.category ? <Banner message={errors.category} variant="error" /> : null}
 
       <TextField
         label="Item name"
@@ -141,23 +135,31 @@ export function AddEditItem() {
         autoCapitalize="words"
         error={errors.name}
       />
-      <TextField label="SKU" value={sku} onChangeText={setSku} autoCapitalize="characters" />
 
-      {/* Category dropdown, disabled for now
+      <TextField
+        label="SKU"
+        value={sku}
+        onChangeText={setSku}
+        autoCapitalize="characters"
+      />
+
       <SelectField
         label="Category"
         value={category}
-        options={CATEGORIES}
+        options={categoryOptions}
         onChange={setCategory}
-        placeholder="Select"
       />
-      */}
 
-      {/* Unit dropdown, disabled for now
-      <SelectField label="Unit" value={unit} options={UNITS} onChange={setUnit} />
-      */}
+      <TextField
+        label="Unit"
+        placeholder="e.g. kg, L, pc"
+        value={unit}
+        onChangeText={setUnit}
+        maxLength={10}
+        error={errors.unit}
+      />
 
-      {!isEdit && (
+      {!isEdit ? (
         <TextField
           label="Opening quantity"
           value={quantity}
@@ -165,7 +167,7 @@ export function AddEditItem() {
           keyboardType="decimal-pad"
           error={errors.quantity}
         />
-      )}
+      ) : null}
 
       <TextField
         label="Min. level"
@@ -174,16 +176,6 @@ export function AddEditItem() {
         keyboardType="decimal-pad"
         error={errors.minLevel}
       />
-
-      {/* Location dropdown, out of scope for now
-      <SelectField
-        label="Location"
-        value={location}
-        options={LOCATIONS}
-        onChange={setLocation}
-        placeholder="Select"
-      />
-      */}
 
       <Button
         title={isEdit ? 'Save changes' : 'Save item'}

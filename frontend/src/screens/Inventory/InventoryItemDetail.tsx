@@ -19,6 +19,7 @@ export function InventoryItemDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Reload on focus so edits show up after going back
   useFocusEffect(
     useCallback(() => {
       if (!token || !businessId) return;
@@ -55,6 +56,9 @@ export function InventoryItemDetail() {
           <DetailRow label="Category" value={item.categoryName} />
           <DetailRow label="Quantity" value={`${item.quantity} ${item.unit}`} warning={item.low} />
           <DetailRow label="Min. level" value={`${item.minLevel} ${item.unit}`} />
+          {/* Location is out of scope for now
+          <DetailRow label="Location" value={item.location} />
+          */}
 
           <View style={styles.actions}>
             <View style={styles.row}>

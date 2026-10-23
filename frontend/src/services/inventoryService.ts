@@ -17,7 +17,7 @@ export type ItemInput = {
   sku?: string;
   categoryId: number;
   unit: string;
-  quantity?: number;
+  quantity?: number; // used on create only
   minLevel: number;
   description?: string;
 };
@@ -50,12 +50,11 @@ async function request<T>(
   params: Params = {},
   body?: unknown,
 ): Promise<T> {
-  const merged: Params = { businessId: auth.businessId, ...params };
-
-  const query = Object.entries(merged)
-  .filter(([, v]) => v !== undefined && v !== null && v !== '')
-  .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-  .join('&');
+  // The backend still reads businessId from the query string, so send it too
+  const query = Object.entries({ businessId: auth.businessId, ...params })
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
 
   const res = await fetch(`${API_URL}${path}?${query}`, {
     method,
@@ -67,11 +66,22 @@ async function request<T>(
     body: body ? JSON.stringify(body) : undefined,
   });
 
+  const raw = await res.text();
+  console.log('RESPONSE', method, path, res.status, raw);
+  
   if (res.status === 401 || res.status === 403) throw new SessionExpiredError();
 
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
-  return data as T;
+  // const data = await res.json().catch(() => null);
+  // if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
+  // return data as T;
+  let data: any = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch {
+    data = null;
+  }
+if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
+return data as T;
 }
 
 export const fetchItems = (

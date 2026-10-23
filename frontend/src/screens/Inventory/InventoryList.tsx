@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Banner } from '../../components/Banner';
@@ -25,33 +25,32 @@ export function InventoryList() {
   const [query, setQuery] = useState('');
   const [lowOnly, setLowOnly] = useState(false);
   const [category, setCategory] = useState<Option | null>(null);
+
+  // Category picker
   const [categories, setCategories] = useState<Option[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState('');
 
+  // Items
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
 
-  // Reload when coming back from Add/Edit so changes show up
+  const requestId = useRef(0);
+
+  // Reload the list when coming back from Add / Edit / Detail
   useFocusEffect(
     useCallback(() => {
       setRefresh(r => r + 1);
     }, []),
   );
 
-  // Load categories once
+  // Load items whenever a filter changes (typing is debounced)
   useEffect(() => {
     if (!token || !businessId) return;
-    fetchCategories({ token, businessId: Number(businessId) })
-      .then(setCategories)
-      .catch(() => {});
-  }, [token, businessId]);
-
-  // Load items whenever a filter changes (search is debounced)
-  useEffect(() => {
-    if (!token || !businessId) return;
-    let cancelled = false;
+    const id = ++requestId.current;
     setLoading(true);
 
     const timer = setTimeout(() => {
@@ -60,107 +59,142 @@ export function InventoryList() {
         { q: query.trim(), lowOnly, categoryId: category?.id ?? null },
       )
         .then(data => {
-          if (cancelled) return;
-          setItems(data);
+          if (id !== requestId.current) return; // a newer request exists
+          setItems(Array.isArray(data) ? data : []);
           setError('');
         })
         .catch(e => {
-          if (cancelled) return;
+          if (id !== requestId.current) return;
           setError(e.message);
           if (e instanceof SessionExpiredError) signOut();
         })
-        .finally(() => !cancelled && setLoading(false));
+        .finally(() => {
+          if (id === requestId.current) setLoading(false);
+        });
     }, 300);
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [token, businessId, query, lowOnly, category, refresh]);
 
+  // Always fetch fresh categories from the backend when the chip is tapped
+  const openCategoryPicker = () => {
+    setPickerOpen(true);
+    if (!token || !businessId) return;
+
+    setCategoriesLoading(true);
+    setCategoriesError('');
+
+    fetchCategories({ token, businessId: Number(businessId) })
+      .then(list => setCategories(Array.isArray(list) ? list : []))
+      .catch(e => {
+        setCategoriesError(e.message);
+        if (e instanceof SessionExpiredError) signOut();
+      })
+      .finally(() => setCategoriesLoading(false));
+  };
+
+  const closePicker = () => setPickerOpen(false);
+
   return (
-    <Screen title="Inventory">
-      <SearchField
-        placeholder="Search by name or SKU..."
-        value={query}
-        onChangeText={setQuery}
-      />
-
-      <View style={styles.chips}>
-        <FilterChip
-          title="All"
-          selected={!lowOnly && !category}
-          onPress={() => {
-            setLowOnly(false);
-            setCategory(null);
-          }}
+    <>
+      <Screen title="Inventory">
+        <SearchField
+          placeholder="Search by name or SKU..."
+          value={query}
+          onChangeText={setQuery}
         />
-        <FilterChip title="Low stock" selected={lowOnly} onPress={() => setLowOnly(!lowOnly)} />
-        <FilterChip
-          title={category?.name ?? 'Category'}
-          selected={category !== null}
-          onPress={() => setPickerOpen(true)}
-        />
-        
-        {/* Location is out of scope for now
-        <FilterChip title="Location" onPress={() => {}} />
-        */}
-      </View>
 
-      {error ? <Banner message={error} variant="error" /> : null}
-      {loading && <ActivityIndicator color={colors.primary} style={styles.loader} />}
+        <View style={styles.chips}>
+          <FilterChip
+            title="All"
+            selected={!lowOnly && !category}
+            onPress={() => {
+              setLowOnly(false);
+              setCategory(null);
+            }}
+          />
+          <FilterChip
+            title="Low stock"
+            selected={lowOnly}
+            onPress={() => setLowOnly(!lowOnly)}
+          />
+          <FilterChip
+            title={category?.name ?? 'Category'}
+            selected={category !== null}
+            onPress={openCategoryPicker}
+          />
+          {/* Location is out of scope for now
+          <FilterChip title="Location" onPress={() => {}} />
+          */}
+        </View>
 
-      {!loading && !error && items.length === 0 && (
-        <Text style={styles.empty}>No items found.</Text>
-      )}
+        <View>
+          {error ? <Banner message={error} variant="error" /> : null}
 
-      {items.map(item => (
-        <InventoryRow
-          key={item.itemId}
-          name={item.name}
-          quantity={`${item.quantity} ${item.unit}`}
-          low={item.low}
-          onPress={() => navigation.navigate('ItemDetail', { itemId: item.itemId })}
-        />
-      ))}
+          {loading ? (
+            <ActivityIndicator color={colors.primary} style={styles.loader} />
+          ) : null}
 
-      <View style={styles.add}>
-        <Button title="+ Add item" onPress={() => navigation.navigate('AddEditItem')} />
-      </View>
+          {!loading && !error && items.length === 0 ? (
+            <Text style={styles.empty}>No items found.</Text>
+          ) : null}
 
-      <Modal
-        visible={pickerOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPickerOpen(false)}
-      >
+          {items.map(item => (
+            <InventoryRow
+              key={item.itemId}
+              name={item.name}
+              quantity={`${item.quantity} ${item.unit}`}
+              low={item.low}
+              onPress={() => navigation.navigate('ItemDetail', { itemId: item.itemId })}
+            />
+          ))}
+        </View>
+
+        <View style={styles.add}>
+          <Button title="+ Add item" onPress={() => navigation.navigate('AddEditItem')} />
+        </View>
+      </Screen>
+
+      {/* Modal sits outside Screen so it isn't inside the ScrollView */}
+      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={closePicker}>
         <View style={styles.overlay}>
           <View style={styles.dialog}>
             <Text style={styles.heading}>Category</Text>
-            <ScrollView>
-              <ListOption
-                title="All categories"
-                onPress={() => {
-                  setCategory(null);
-                  setPickerOpen(false);
-                }}
-              />
-              {categories.map(c => (
+
+            {categoriesError ? <Banner message={categoriesError} variant="error" /> : null}
+
+            {categoriesLoading ? (
+              <ActivityIndicator color={colors.primary} style={styles.loader} />
+            ) : (
+              <ScrollView>
                 <ListOption
-                  key={c.id}
-                  title={c.name}
+                  title="All categories"
                   onPress={() => {
-                    setCategory(c);
-                    setPickerOpen(false);
+                    setCategory(null);
+                    closePicker();
                   }}
                 />
-              ))}
-            </ScrollView>
-            <Button title="Cancel" variant="outline" onPress={() => setPickerOpen(false)} />
+                {categories.map(c => (
+                  <ListOption
+                    key={c.id}
+                    title={c.name}
+                    onPress={() => {
+                      setCategory(c);
+                      closePicker();
+                    }}
+                  />
+                ))}
+                {categories.length === 0 && !categoriesError ? (
+                  <Text style={styles.empty}>No categories yet.</Text>
+                ) : null}
+              </ScrollView>
+            )}
+
+            <Button title="Cancel" variant="outline" onPress={closePicker} />
           </View>
         </View>
       </Modal>
-    </Screen>
+    </>
   );
 }
 

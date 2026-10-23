@@ -4,7 +4,7 @@ import { colors, fontSize, radius, spacing } from '../theme';
 
 type Props = {
   name: string;
-  quantity: string;
+  quantity: number | string;
   low?: boolean;
   onPress?: () => void;
 };
