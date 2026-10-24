@@ -1,6 +1,8 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.EmailAndPasswordLogin;
+import com.bizflow.bizflow.entity.auth.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,7 +15,9 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
+import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +30,8 @@ class AuthorizationServiceTest {
 
     private static final String EMAIL = "alice@bizflow.com";
     private static final String RAW_PASSWORD = "Passw0rd!";
-    private static final String TOKEN = "header.payload.signature";
+    private static final String ACCESS_TOKEN = "access.payload.signature";
+    private static final String REFRESH_TOKEN = "refresh.payload.signature";
     private static final Long BUSINESS_ID = 20L;
     private static final EmailAndPasswordLogin loginDetails = new EmailAndPasswordLogin(EMAIL, RAW_PASSWORD);
 
@@ -47,21 +52,43 @@ class AuthorizationServiceTest {
     // ------------------------------------------------------------------
 
     @Test
-    void login_Should_Pass_When_CredentialsAreValid() {
-        Authentication authenticated = UsernamePasswordAuthenticationToken.authenticated(EMAIL, null, List.of());
+    void login_Should_ReturnAccessAndRefreshTokens_When_CredentialsAreValid() {
+        Authentication authenticated = UsernamePasswordAuthenticationToken.authenticated(EMAIL, null,
+                List.of(new SimpleGrantedAuthority("ROLE_BUSINESS_MANAGER")));
         when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authenticated);
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
-        when(jwtService.generateToken(EMAIL, BUSINESS_ID)).thenReturn(TOKEN);
+        when(jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_BUSINESS_MANAGER"))).thenReturn(ACCESS_TOKEN);
+        when(jwtService.generateRefreshToken(EMAIL, BUSINESS_ID)).thenReturn(REFRESH_TOKEN);
+        when(jwtService.getAccessTokenTtl()).thenReturn(Duration.ofMinutes(15));
 
-        String token = service.login(loginDetails);
+        AuthTokenResponse response = service.login(loginDetails);
 
-        assertThat(token).isEqualTo(TOKEN);
+        assertThat(response.accessToken()).isEqualTo(ACCESS_TOKEN);
+        assertThat(response.refreshToken()).isEqualTo(REFRESH_TOKEN);
+        assertThat(response.tokenType()).isEqualTo("Bearer");
+        assertThat(response.expiresIn()).isEqualTo(900);
+        assertThat(response.businessId()).isEqualTo(BUSINESS_ID);
+        assertThat(response.roles()).containsExactly(RoleName.ROLE_BUSINESS_MANAGER);
 
         // check the manager was given the email and raw password the user typed
         ArgumentCaptor<Authentication> captor = ArgumentCaptor.forClass(Authentication.class);
         verify(authenticationManager).authenticate(captor.capture());
         assertThat(captor.getValue().getPrincipal()).isEqualTo(EMAIL);
         assertThat(captor.getValue().getCredentials()).isEqualTo(RAW_PASSWORD);
+    }
+
+    @Test
+    void login_Should_IgnoreUnknownAuthorities() {
+        Authentication authenticated = UsernamePasswordAuthenticationToken.authenticated(EMAIL, null,
+                List.of(new SimpleGrantedAuthority("FACTOR_PASSWORD"), new SimpleGrantedAuthority("ROLE_INVENTORY_MANAGER")));
+        when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authenticated);
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        when(jwtService.getAccessTokenTtl()).thenReturn(Duration.ofMinutes(15));
+
+        AuthTokenResponse response = service.login(loginDetails);
+
+        assertThat(response.roles()).containsExactly(RoleName.ROLE_INVENTORY_MANAGER);
+        verify(jwtService).generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_INVENTORY_MANAGER"));
     }
 
     @Test

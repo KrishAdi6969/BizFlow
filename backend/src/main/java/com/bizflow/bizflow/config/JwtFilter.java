@@ -5,6 +5,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
@@ -14,15 +16,23 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+@Slf4j
 @Component
 public class JwtFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
+    /** Request attribute set when a token was sent but rejected; read by {@link RestSecurityErrorHandler}. */
+    static final String INVALID_TOKEN_ATTRIBUTE = JwtFilter.class.getName() + ".INVALID_TOKEN";
 
     @Autowired
     private JwtService jwtService;
 
+    /**
+     * Authenticates the request from its Bearer token and BUSINESS_ID header. Invalid or expired
+     * tokens leave the request unauthenticated, so protected routes answer 401 via the entry point.
+     */
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
+                                    @NonNull FilterChain filterChain) throws ServletException, IOException {
         String token = extractBearerToken(request);
         String businessId = extractBusinessId(request);
 
@@ -31,7 +41,8 @@ public class JwtFilter extends OncePerRequestFilter {
                 Authentication authentication = jwtService.authenticate(token, businessId);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (Exception ex) {
-                ex.printStackTrace();
+                log.debug("Rejected bearer token: {}", ex.getMessage());
+                request.setAttribute(INVALID_TOKEN_ATTRIBUTE, Boolean.TRUE);
                 SecurityContextHolder.clearContext();
             }
         }

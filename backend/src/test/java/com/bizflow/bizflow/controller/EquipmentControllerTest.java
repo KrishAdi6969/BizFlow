@@ -80,7 +80,7 @@ class EquipmentControllerTest {
     })
     void rejectsInvalidRequestWithoutSaving(String body) throws Exception {
         mvc.perform(post("/api/v1/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errorCode").value(400));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400));
         verifyNoInteractions(service);
     }
 
@@ -99,7 +99,7 @@ class EquipmentControllerTest {
     void preservesForbiddenStatusInsteadOfReturning500() throws Exception {
         when(service.list(EMAIL)).thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "No business membership was found."));
         mvc.perform(get("/api/v1/equipment").principal(() -> EMAIL))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value(403));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(403));
     }
 
     private EquipmentResponse response() {

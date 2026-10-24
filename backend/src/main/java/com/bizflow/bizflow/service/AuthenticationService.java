@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.EmailAndPasswordSignUp;
+import com.bizflow.bizflow.dto.SignUpResponse;
 import com.bizflow.bizflow.entity.Business;
 import com.bizflow.bizflow.entity.Staff;
 import com.bizflow.bizflow.entity.auth.User;
@@ -12,11 +13,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 
@@ -24,20 +28,27 @@ import java.time.Instant;
 @Slf4j
 @RequiredArgsConstructor
 public class AuthenticationService implements UserDetailsService {
+    // Deliberately vague so the response does not echo back or confirm account details.
+    static final String DUPLICATE_ACCOUNT_MESSAGE = "An account with these details already exists";
+
     private AuthRepository authRepository;
     private StaffRepository staffRepository;
     private BusinessRepository businessRepository;
     private PasswordEncoder passwordEncoder;
+    private RoleService roleService;
 
     @Autowired
     public AuthenticationService(AuthRepository authRepository, StaffRepository staffRepository,
-                                 BusinessRepository businessRepository, PasswordEncoder passwordEncoder) {
+                                 BusinessRepository businessRepository, PasswordEncoder passwordEncoder,
+                                 RoleService roleService) {
         this.authRepository = authRepository;
         this.staffRepository = staffRepository;
         this.businessRepository = businessRepository;
         this.passwordEncoder = passwordEncoder;
+        this.roleService = roleService;
     }
 
+    /** Loads an active user for Spring Security's login check, mapping their roles to authorities. */
     @Override
     public UserDetails loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
         User bizFlowUser = findActiveUserByEmail(username);
@@ -45,15 +56,27 @@ public class AuthenticationService implements UserDetailsService {
                 .builder()
                 .username(bizFlowUser.getEmail())
                 .password(bizFlowUser.getPassword())
+                .authorities(RoleService.roleNames(bizFlowUser).stream()
+                        .map(role -> new SimpleGrantedAuthority(role.name())).toList())
                 .accountLocked(bizFlowUser.getAccountLocked())
                 .disabled(!bizFlowUser.getEnabled())
                 .accountExpired(!bizFlowUser.getEnabled())
                 .build();
     }
 
+    /**
+     * Registers a user with a BCrypt-hashed password, creates their business and staff record,
+     * and assigns the default {@code ROLE_BUSINESS_MANAGER} role, all in one transaction.
+     *
+     * @throws ResponseStatusException 409 if the email is already registered
+     */
     @Transactional
-    public void createUser(EmailAndPasswordSignUp userSignUp) {
+    public SignUpResponse createUser(EmailAndPasswordSignUp userSignUp) {
         try {
+            if (authRepository.existsByEmailIgnoreCase(userSignUp.email())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, DUPLICATE_ACCOUNT_MESSAGE);
+            }
+
             User user = User.builder()
                     .email(userSignUp.email())
                     .password(passwordEncoder.encode(userSignUp.password()))
@@ -64,6 +87,9 @@ public class AuthenticationService implements UserDetailsService {
 
             Business business = saveBusiness();
             saveStaff(userSignUp.firstName(), userSignUp.lastName(), user.getId(), business.getId());
+            roleService.assignDefaultRole(user);
+
+            return new SignUpResponse(user.getId(), user.getEmail(), RoleService.roleNames(user));
         }catch (Exception e) {
             log.debug("{}: {}", Instant.now(), e.getMessage());
             throw e;

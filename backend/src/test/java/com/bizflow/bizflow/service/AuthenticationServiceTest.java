@@ -15,11 +15,17 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.bizflow.bizflow.dto.SignUpResponse;
+import com.bizflow.bizflow.entity.auth.Role;
+import com.bizflow.bizflow.entity.auth.RoleName;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +47,7 @@ class AuthenticationServiceTest {
     @Mock private StaffRepository staffRepository;
     @Mock private BusinessRepository businessRepository;
     @Spy private BCryptPasswordEncoder passwordEncoder;
+    @Mock private RoleService roleService;
 
     // Fake "saved" entities returned by the mocked repositories (they only need to give back an id)
     @Mock private User savedUser;
@@ -52,7 +59,7 @@ class AuthenticationServiceTest {
     @BeforeEach
     void setUp() {
         service = new AuthenticationService(
-                authRepository, staffRepository, businessRepository, passwordEncoder);
+                authRepository, staffRepository, businessRepository, passwordEncoder, roleService);
     }
 
     // ------------------------------------------------------------------
@@ -72,8 +79,19 @@ class AuthenticationServiceTest {
         assertThat(details.isAccountNonExpired()).isTrue();
         assertThat(details.isAccountNonLocked()).isTrue();
         assertThat(details.isCredentialsNonExpired()).isTrue();
-        assertThat(details.getAuthorities()).isEmpty(); // no roles are mapped yet
+        assertThat(details.getAuthorities()).isEmpty(); // this user has no roles
         verify(authRepository).findUserByEmailAndEnabled(EMAIL, Boolean.TRUE);
+    }
+
+    @Test
+    void loadUserByUsername_Should_MapRolesToAuthorities() {
+        User user = user(true, false);
+        user.setRoles(Set.of(new Role(1L, RoleName.ROLE_BUSINESS_MANAGER)));
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, Boolean.TRUE)).thenReturn(Optional.of(user));
+
+        UserDetails details = service.loadUserByUsername(EMAIL);
+
+        assertThat(details.getAuthorities()).extracting("authority").containsExactly("ROLE_BUSINESS_MANAGER");
     }
 
     @Test
@@ -143,6 +161,52 @@ class AuthenticationServiceTest {
     }
 
     @Test
+    void createUser_Should_AssignDefaultRole_And_ReturnCreatedUser() {
+        stubSuccessfulSaves();
+        when(savedUser.getEmail()).thenReturn(EMAIL);
+
+        SignUpResponse response = service.createUser(signUp);
+
+        verify(roleService).assignDefaultRole(savedUser);
+        assertThat(response.id()).isEqualTo(USER_ID);
+        assertThat(response.email()).isEqualTo(EMAIL);
+    }
+
+    @Test
+    void createUser_Should_Throw_409_When_EmailAlreadyRegistered() {
+        when(authRepository.existsByEmailIgnoreCase(EMAIL)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.createUser(signUp))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getReason()).doesNotContain(EMAIL); // no account details leaked
+                });
+
+        verify(authRepository, never()).save(any());
+        verifyNoInteractions(businessRepository, staffRepository, roleService);
+    }
+
+    @Test
+    void createUser_Should_StoreSaltedHash_NotRawPassword() {
+        // Real BCrypt (no stub): same password hashed twice gives different hashes because of the random salt.
+        when(authRepository.save(any(User.class))).thenReturn(savedUser);
+        when(businessRepository.save(any(Business.class))).thenReturn(savedBusiness);
+
+        service.createUser(signUp);
+        service.createUser(signUp);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(authRepository, times(2)).save(captor.capture());
+        String firstHash = captor.getAllValues().get(0).getPassword();
+        String secondHash = captor.getAllValues().get(1).getPassword();
+
+        assertThat(firstHash).isNotEqualTo(RAW_PASSWORD).startsWith("$2");
+        assertThat(firstHash).isNotEqualTo(secondHash);
+        assertThat(passwordEncoder.matches(RAW_PASSWORD, firstHash)).isTrue();
+        assertThat(passwordEncoder.matches(RAW_PASSWORD, secondHash)).isTrue();
+    }
+
+    @Test
     void createUser_Should_Throw_Error_When_UserCannotBeSaved() {
         when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(authRepository.save(any(User.class)))
@@ -151,12 +215,11 @@ class AuthenticationServiceTest {
         assertThatThrownBy(() -> service.createUser(signUp))
                 .isInstanceOf(DataIntegrityViolationException.class);
 
-        verifyNoInteractions(businessRepository, staffRepository);
+        verifyNoInteractions(businessRepository, staffRepository, roleService);
     }
 
     @Test
     void createUser_Should_Throw_Error_When_BusinessCannotBeSaved() {
-//        when(passwordEncoder.encode(RAW_PASSWORD)).thenReturn(HASHED_PASSWORD);
         when(authRepository.save(any(User.class))).thenReturn(savedUser);
         when(businessRepository.save(any(Business.class)))
                 .thenThrow(new IllegalStateException("db down"));
@@ -164,7 +227,7 @@ class AuthenticationServiceTest {
         assertThatThrownBy(() -> service.createUser(signUp))
                 .isInstanceOf(IllegalStateException.class);
 
-        verifyNoInteractions(staffRepository);
+        verifyNoInteractions(staffRepository, roleService);
     }
 
     // ------------------------------------------------------------------
