@@ -102,6 +102,8 @@ export const authService = {
       const parsed = JSON.parse(responseText);
       if (typeof parsed === 'string') {
         token = parsed;
+      } else if (parsed && typeof parsed.accessToken === 'string') {
+        token = parsed.accessToken;
       } else if (parsed && typeof parsed.token === 'string') {
         token = parsed.token;
       }

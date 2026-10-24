@@ -343,4 +343,41 @@
             <dropTable tableName="expenses"/>
         </rollback>
     </changeSet>
+
+    <changeSet id="create-role_audit_logs-table" author="flora.egwu">
+        <createTable tableName="role_audit_logs">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="actor_user_id" type="BIGINT"/>
+            <column name="target_user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role_name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- ASSIGNED or REVOKED -->
+            <column name="action" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="role_audit_logs"
+                                 baseColumnNames="actor_user_id"
+                                 constraintName="fk_role_audit_logs_actor"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="role_audit_logs"
+                                 baseColumnNames="target_user_id"
+                                 constraintName="fk_role_audit_logs_target"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+
+        <rollback>
+            <dropTable tableName="role_audit_logs"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
