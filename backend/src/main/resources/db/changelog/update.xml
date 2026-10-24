@@ -47,4 +47,22 @@
             <dropColumn tableName="equipment" columnName="user_id"/>
         </rollback>
     </changeSet>
+    <changeSet id="add-inventory-quantity" author="krishna">
+        <addColumn tableName="inventory">
+            <column name="quantity" type="DECIMAL(12,3)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="inventory" columnName="quantity"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="inventory-items-quantity-decimal" author="dhruvish.gajjar">
+        <modifyDataType tableName="inventory" columnName="min_level" newDataType="DECIMAL(12,3)"/>
+        <addNotNullConstraint tableName="inventory" columnName="min_level"
+                              columnDataType="DECIMAL(12,3)" defaultNullValue="0"/>
+        <addDefaultValue tableName="inventory" columnName="min_level"
+                         columnDataType="DECIMAL(12,3)" defaultValueNumeric="0"/>
+    </changeSet>
 </databaseChangeLog>

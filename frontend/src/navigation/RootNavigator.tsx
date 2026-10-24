@@ -12,6 +12,7 @@ import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
+import { ExpenseHistoryScreen } from '../screens/expenses/ExpenseHistoryScreen';
 import { RootStackParamList } from './routes';
 import { InventoryList } from '../screens/Inventory/InventoryList';
 import { InventoryItemDetail } from '../screens/Inventory/InventoryItemDetail';
@@ -59,6 +60,10 @@ export function RootNavigator() {
               <Stack.Screen name="Home" component={HomeScreen} />
               <Stack.Screen name="Equipment" component={EquipmentScreen} />
               <Stack.Screen name="Expenses" component={ExpensesScreen} />
+              <Stack.Screen
+                name="ExpenseHistory"
+                component={ExpenseHistoryScreen}
+              />
               <Stack.Screen
                 name="AddMaintenanceExpense"
                 component={AddMaintenanceExpenseScreen}

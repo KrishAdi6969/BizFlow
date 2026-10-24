@@ -1,0 +1,104 @@
+export const API_URL = 'http://192.168.2.190:9090';
+
+export type Auth = { token: string; businessId: number };
+
+export type InventoryRow = {
+  itemId: number;
+  name: string;
+  unit: string;
+  quantity: number;
+  low: boolean;
+};
+
+export type Option = { id: number; name: string };
+
+export type ItemInput = {
+  name: string;
+  sku?: string;
+  categoryId: number;
+  unit: string;
+  quantity?: number; // used on create only
+  minLevel: number;
+  description?: string;
+};
+
+export type ItemDetail = {
+  id: number;
+  name: string;
+  sku: string | null;
+  description: string | null;
+  categoryId: number;
+  categoryName: string;
+  unit: string;
+  quantity: number;
+  minLevel: number;
+  low: boolean;
+};
+
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Your session has expired. Please log in again.');
+  }
+}
+
+type Params = Record<string, string | number | boolean | null | undefined>;
+
+async function request<T>(
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  auth: Auth,
+  params: Params = {},
+  body?: unknown,
+): Promise<T> {
+  // The backend still reads businessId from the query string, so send it too
+  const merged: Params = { businessId: auth.businessId, ...params };
+
+  const query = Object.entries(merged)
+  .filter(([, v]) => v !== undefined && v !== null && v !== '')
+  .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+  .join('&');
+
+  const res = await fetch(`${API_URL}${path}?${query}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${auth.token}`,
+      BUSINESS_ID: String(auth.businessId), // must match the business in the token
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  const raw = await res.text();
+  console.log('RESPONSE', method, path, res.status, raw);
+  
+  if (res.status === 401 || res.status === 403) throw new SessionExpiredError();
+
+  // const data = await res.json().catch(() => null);
+  // if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
+  // return data as T;
+  let data: any = null;
+  try {
+    data = raw ? JSON.parse(raw) : null;
+  } catch {
+    data = null;
+  }
+if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
+return data as T;
+}
+
+export const fetchItems = (
+  auth: Auth,
+  filters: { q: string; lowOnly: boolean; categoryId: number | null },
+) => request<InventoryRow[]>('GET', '/api/inventory/items', auth, filters);
+
+export const fetchCategories = (auth: Auth) =>
+  request<Option[]>('GET', '/api/inventory/categories', auth);
+
+export const fetchItem = (auth: Auth, id: number) =>
+  request<ItemDetail>('GET', `/api/inventory/items/${id}`, auth);
+
+export const createItem = (auth: Auth, input: ItemInput) =>
+  request<ItemDetail>('POST', '/api/inventory/items', auth, {}, input);
+
+export const updateItem = (auth: Auth, id: number, input: ItemInput) =>
+  request<ItemDetail>('PUT', `/api/inventory/items/${id}`, auth, {}, input);

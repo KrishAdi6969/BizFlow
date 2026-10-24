@@ -10,7 +10,7 @@ import {
 import { useAfterDelay } from '../../hooks/useAfterDelay';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
-import { authService } from '../../services/authService';
+import { authService } from '../../services/auth/authService';
 import { spacing } from '../../theme';
 import {
   validateNewPassword,

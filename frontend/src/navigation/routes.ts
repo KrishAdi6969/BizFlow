@@ -34,12 +34,14 @@ export type RootStackParamList = {
   NewPassword: undefined;
   Home: undefined;
   Equipment: undefined;
-  Expenses: undefined;
+  /** `previewDenied` forces the access denied view until role-based login exists. */
+  Expenses: { previewDenied?: boolean } | undefined;
   AddInventoryExpense: undefined;
   AddMaintenanceExpense: undefined;
+  ExpenseHistory: undefined;
   InventoryList: undefined;
-  ItemDetail: undefined;
-  AddEditItem: undefined;
+  ItemDetail: { itemId: number };
+  AddEditItem: { itemId?: number } | undefined;
 };
 
 /**

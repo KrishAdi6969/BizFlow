@@ -35,8 +35,17 @@ export function HomeScreen() {
           onPress={() => navigation.navigate('Expenses')}
         />
         <View style={styles.buttonGap} />
+        {/* Temporary: previews the access denied screen until login returns real roles. */}
+        <Button
+          title="Expenses (access denied preview)"
+          variant="outline"
+          onPress={() =>
+            navigation.navigate('Expenses', { previewDenied: true })
+          }
+        />
+        <View style={styles.buttonGap} />
 
-                <Button
+        <Button
           title="Inventory"
           onPress={() => navigation.navigate('InventoryList')}
         />
