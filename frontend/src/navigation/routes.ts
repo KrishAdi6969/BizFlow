@@ -31,7 +31,8 @@ export type RootStackParamList = {
   SignUp: undefined;
   GoogleSignUp: undefined;
   ResetPassword: undefined;
-  NewPassword: undefined;
+  /** `email` is carried over from ResetPassword so the user doesn't retype it. */
+  NewPassword: { email: string };
   Home: undefined;
   Equipment: undefined;
   /** `previewDenied` forces the access denied view until role-based login exists. */

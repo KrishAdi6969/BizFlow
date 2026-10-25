@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   Banner,
@@ -15,24 +14,22 @@ import { spacing } from '../../theme';
 import { validateEmail } from '../../utils/validation';
 
 /**
- * ResetPasswordScreen - Request Password Reset Link (User Story #3)
+ * ResetPasswordScreen - Request Password Reset Code (User Story #3)
  *
  * Implements Acceptance Criteria from GitLab issue #3:
  * - AC 1: Request a password reset -> presents field to enter registered email address
- * - AC 2: Submit registered email -> invokes reset service, displays confirmation banner
- *   ("If an account exists, a link was sent.")
- * - AC 3: Handle unregistered or invalid email gracefully
+ * - AC 2: Submit registered email -> calls POST /api/v1/auth/password/forgot, then opens
+ *   NewPassword with the email carried over so the user only types the code
+ * - AC 3: Handle unregistered or invalid email gracefully (backend replies the same either way)
  *
- * Matches Figma export `ResetRequest.txt`:
+ * Based on Figma export `ResetRequest.txt`:
  * - ScreenHeader: "Reset password"
- * - Description: "Enter your email and we will send a reset link."
+ * - Description: "Enter your email and we will send a reset code."
  * - EmailField
- * - Primary Button: "Send reset link"
- * - Confirmation Banner: "If an account exists, a link was sent."
+ * - Primary Button: "Send reset code"
  */
 export function ResetPasswordScreen() {
   const navigation = useAppNavigation();
-  const [success, setSuccess] = useState(false);
 
   const { field, handleSubmit, submitError, submitting } = useForm(
     { email: '' },
@@ -41,42 +38,41 @@ export function ResetPasswordScreen() {
     }),
   );
 
-  const onSendResetLink = async (values: { email: string }) => {
-    setSuccess(false);
+  const goToNewPassword = (email: string) =>
+    navigation.navigate('NewPassword', { email: email.trim() });
+
+  const onSendResetCode = async (values: { email: string }) => {
     await authService.requestPasswordReset(values);
-    setSuccess(true);
+    goToNewPassword(values.email);
+  };
+
+  // For users who already received a code and came back to this screen
+  const onAlreadyHaveCode = async (values: { email: string }) => {
+    goToNewPassword(values.email);
   };
 
   return (
     <Screen title="Reset password">
       <Description>
-        Enter your email and we will send a reset link.
+        Enter your email and we will send a reset code.
       </Description>
 
       <EmailField {...field('email')} />
 
       {submitError && <Banner message={submitError} variant="error" />}
 
-      {success && (
-        <Banner
-          message="If an account exists, a link was sent."
-          variant="success"
-        />
-      )}
-
       <View style={styles.buttonContainer}>
         <Button
-          title="Send reset link"
-          onPress={handleSubmit(onSendResetLink)}
+          title="Send reset code"
+          onPress={handleSubmit(onSendResetCode)}
           loading={submitting}
         />
       </View>
 
-      {/* Development / testing helper link allowing direct navigation to the NewPassword screen */}
       <View style={styles.footer}>
         <TextLink
-          title="Received a reset link? Set new password"
-          onPress={() => navigation.navigate('NewPassword')}
+          title="Already have a code? Set new password"
+          onPress={handleSubmit(onAlreadyHaveCode)}
         />
       </View>
     </Screen>
