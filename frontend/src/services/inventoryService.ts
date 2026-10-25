@@ -50,12 +50,26 @@ export type RemoveStockInput = {
   note?: string;
 };
 
+export type AdjustmentReason =
+  | 'COUNT_CORRECTION'
+  | 'DAMAGED'
+  | 'EXPIRED'
+  | 'LOST'
+  | 'FOUND'
+  | 'OTHER';
+
+export type AdjustStockInput = {
+  countedQuantity: number;
+  reason: AdjustmentReason;
+  note?: string;
+};
+
 export type StockTransaction = {
   id: number;
   itemId: number;
   itemName: string;
   unit: string;
-  type: 'RECEIVE' | 'REMOVE';
+  type: 'RECEIVE' | 'REMOVE' | 'ADJUST';
   quantityChange: number;
   quantityBefore: number;
   quantityAfter: number;
@@ -141,3 +155,6 @@ export const receiveStock = (auth: Auth, itemId: number, input: ReceiveStockInpu
 
 export const removeStock = (auth: Auth, itemId: number, input: RemoveStockInput) =>
   request<StockTransaction>('POST', `/api/inventory/items/${itemId}/remove`, auth, {}, input);
+
+export const adjustStock = (auth: Auth, itemId: number, input: AdjustStockInput) =>
+  request<StockTransaction>('POST', `/api/inventory/items/${itemId}/adjust`, auth, {}, input);

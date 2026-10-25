@@ -32,6 +32,13 @@ export function validateStockQuantity(value: string): string | undefined {
     : 'Enter a quantity greater than 0 with up to 3 decimal places.';
 }
 
+/** 0 or more, up to 3 decimal places; used for physical counts, where 0 is a valid result. */
+export function validateCountedQuantity(value: string): string | undefined {
+  return /^\d{1,9}(\.\d{1,3})?$/.test(value.trim())
+    ? undefined
+    : 'Enter a quantity of 0 or more with up to 3 decimal places.';
+}
+
 /** 0 or more, up to 2 decimal places. */
 export function validateCostPerUnit(value: string): string | undefined {
   return /^\d{1,13}(\.\d{1,2})?$/.test(value.trim())

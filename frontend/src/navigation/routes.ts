@@ -45,6 +45,7 @@ export type RootStackParamList = {
   AddEditItem: { itemId?: number } | undefined;
   ReceiveStock: { itemId: number; itemName: string; unit: string };
   RemoveStock: { itemId: number; itemName: string; unit: string; available: number };
+  AdjustStock: { itemId: number; itemName: string; unit: string; current: number };
 };
 
 /**
