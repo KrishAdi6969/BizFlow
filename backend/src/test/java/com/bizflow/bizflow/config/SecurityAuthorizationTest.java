@@ -1,0 +1,218 @@
+package com.bizflow.bizflow.config;
+
+import com.bizflow.bizflow.controller.*;
+import com.bizflow.bizflow.repository.AuthRepository;
+import com.bizflow.bizflow.repository.InventoryCategoryRepository;
+import com.bizflow.bizflow.repository.InventoryRepository;
+import com.bizflow.bizflow.service.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * Exercises the real security filter chain (JWT filter, role rules, rate limiter, 401/403 handlers)
+ * against the real controllers, with services mocked out. No database needed.
+ */
+@WebMvcTest(controllers = {AuthController.class, EquipmentController.class, OtherExpenseController.class,
+        InventoryController.class, UserRoleController.class})
+@Import({SecurityConfig.class, JwtService.class, RestSecurityErrorHandler.class})
+@TestPropertySource(properties = {"app.rate-limit.auth.max-requests=3", "app.rate-limit.auth.window-seconds=60"})
+class SecurityAuthorizationTest {
+
+    private static final String EMAIL = "alice@bizflow.com";
+    private static final long BUSINESS_ID = 20L;
+    private static final int TOKEN_VERSION = 3;
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtService jwtService;
+    @Value("${app.jwt.secret}") private String jwtSecret;
+
+    @MockitoBean private AuthenticationService authenticationService;
+    @MockitoBean private AuthorizationService authorizationService;
+    @MockitoBean private EquipmentService equipmentService;
+    @MockitoBean private OtherExpenseService otherExpenseService;
+    @MockitoBean private InventoryService inventoryService;
+    @MockitoBean private InventoryRepository inventoryRepository;
+    @MockitoBean private InventoryCategoryRepository inventoryCategoryRepository;
+    @MockitoBean private RoleService roleService;
+    @MockitoBean private AuthRepository authRepository;
+
+    // JwtService rejects tokens whose version differs from the user's current one, so every test
+    // starts from a user whose tokens are current; otherwise all tokens would fail as "revoked".
+    @BeforeEach
+    void setUp() {
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.of(TOKEN_VERSION));
+    }
+
+    // ------------------------------------------------------------------
+    // 401: unauthenticated
+    // ------------------------------------------------------------------
+
+    @Test
+    void protectedRoute_Should_Return401_When_NoToken() throws Exception {
+        mvc.perform(get("/api/v1/equipment"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.message").value("Authentication is required"));
+    }
+
+    @Test
+    void protectedRoute_Should_Return401_When_TokenIsGarbage() throws Exception {
+        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer not.a.jwt").header("BUSINESS_ID", BUSINESS_ID))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Access token is invalid or expired"));
+    }
+
+    @Test
+    void protectedRoute_Should_Return401_When_TokenExpired() throws Exception {
+        // Same signing key as the app, so expiry is the only thing wrong with this token
+        JwtService expiredIssuer = new JwtService(jwtSecret, -5, 7, authRepository);
+        String expired = expiredIssuer.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_PLATFORM_ADMIN"), TOKEN_VERSION);
+
+        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer " + expired).header("BUSINESS_ID", BUSINESS_ID))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Access token is invalid or expired"));
+    }
+
+    @Test
+    void protectedRoute_Should_Return401_When_RefreshTokenUsedAsAccessToken() throws Exception {
+        String refresh = jwtService.generateRefreshToken(EMAIL, BUSINESS_ID, TOKEN_VERSION);
+
+        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer " + refresh).header("BUSINESS_ID", BUSINESS_ID))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void protectedRoute_Should_Return401_When_BusinessIdHeaderDoesNotMatchToken() throws Exception {
+        String token = jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_BUSINESS_MANAGER"), TOKEN_VERSION);
+
+        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer " + token).header("BUSINESS_ID", "999"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void protectedRoute_Should_Return401_When_TokenRevokedByPasswordReset() throws Exception {
+        String token = jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_PLATFORM_ADMIN"), TOKEN_VERSION);
+        // a password reset bumps the user's token version after the token was issued
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.of(TOKEN_VERSION + 1));
+
+        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer " + token).header("BUSINESS_ID", BUSINESS_ID))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Access token is invalid or expired"));
+    }
+
+    @Test
+    void protectedRoute_Should_Return401_When_UserNoLongerExists() throws Exception {
+        String token = jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_PLATFORM_ADMIN"), TOKEN_VERSION);
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/v1/equipment").header("Authorization", "Bearer " + token).header("BUSINESS_ID", BUSINESS_ID))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ------------------------------------------------------------------
+    // Role matrix: allowed (200) vs denied (403) for each role
+    // ------------------------------------------------------------------
+
+    @ParameterizedTest(name = "{0} -> {1} = {2}")
+    @CsvSource({
+            // PLATFORM_ADMIN: full access
+            "ROLE_PLATFORM_ADMIN,    /api/v1/admin/users/5/roles,           200",
+            "ROLE_PLATFORM_ADMIN,    /api/v1/equipment,                     200",
+            "ROLE_PLATFORM_ADMIN,    /api/v1/expenses/others,               200",
+            "ROLE_PLATFORM_ADMIN,    /api/inventory/categories?businessId=1, 200",
+            // BUSINESS_MANAGER: business data, not role management
+            "ROLE_BUSINESS_MANAGER,  /api/v1/admin/users/5/roles,           403",
+            "ROLE_BUSINESS_MANAGER,  /api/v1/equipment,                     200",
+            "ROLE_BUSINESS_MANAGER,  /api/v1/expenses/others,               200",
+            "ROLE_BUSINESS_MANAGER,  /api/inventory/categories?businessId=1, 200",
+            // INVENTORY_MANAGER: inventory only
+            "ROLE_INVENTORY_MANAGER, /api/v1/admin/users/5/roles,           403",
+            "ROLE_INVENTORY_MANAGER, /api/v1/equipment,                     403",
+            "ROLE_INVENTORY_MANAGER, /api/v1/expenses/others,               403",
+            "ROLE_INVENTORY_MANAGER, /api/inventory/categories?businessId=1, 200",
+            // Authenticated but no roles at all
+            "NONE,                   /api/v1/admin/users/5/roles,           403",
+            "NONE,                   /api/v1/equipment,                     403",
+            "NONE,                   /api/inventory/categories?businessId=1, 403",
+    })
+    void roleMatrix(String role, String path, int expectedStatus) throws Exception {
+        String[] roles = "NONE".equals(role) ? new String[0] : new String[]{role};
+        mvc.perform(withRoles(get(path), roles))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    @Test
+    void forbidden_Should_UseStandardErrorBody() throws Exception {
+        mvc.perform(withRoles(get("/api/v1/admin/users/5/roles"), "ROLE_BUSINESS_MANAGER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(403))
+                .andExpect(jsonPath("$.message").value("You do not have permission to perform this action"));
+    }
+
+    // ------------------------------------------------------------------
+    // Public auth endpoints + rate limiting
+    // ------------------------------------------------------------------
+
+    @Test
+    void login_Should_BePublic_And_Return401_ForBadCredentials() throws Exception {
+        when(authorizationService.login(any())).thenThrow(new BadCredentialsException("bad"));
+
+        mvc.perform(login("10.0.0.1"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+    }
+
+    @Test
+    void login_Should_Return429_AfterThresholdReached() throws Exception {
+        when(authorizationService.login(any())).thenThrow(new BadCredentialsException("bad"));
+
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(login("10.0.0.2")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(login("10.0.0.2"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.code").value(429));
+    }
+
+    // ------------------------------------------------------------------
+    // helpers
+    // ------------------------------------------------------------------
+
+    private MockHttpServletRequestBuilder withRoles(MockHttpServletRequestBuilder request, String... roles) {
+        String token = jwtService.generateAccessToken(EMAIL, BUSINESS_ID, Arrays.asList(roles), TOKEN_VERSION);
+        return request.header("Authorization", "Bearer " + token).header("BUSINESS_ID", BUSINESS_ID);
+    }
+
+    private MockHttpServletRequestBuilder login(String clientIp) {
+        return post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"alice@bizflow.com\",\"password\":\"Passw0rd!\"}")
+                .with(request -> {
+                    request.setRemoteAddr(clientIp);
+                    return request;
+                });
+    }
+}
