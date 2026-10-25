@@ -19,6 +19,10 @@ public interface AuthRepository extends JpaRepository<User, Long> {
     // Number of users holding the given role; used to protect the last platform admin.
     long countByRoles_Name(RoleName roleName);
 
+    // Current token version of an active user; empty if the user is gone or disabled.
+    @Query("SELECT u.tokenVersion FROM User u WHERE u.email = :email AND u.enabled = true")
+    Optional<Integer> findTokenVersionByEmail(@Param("email") String email);
+
     @Query("""
             SELECT s.businessId FROM User u
             INNER JOIN Staff s ON s.userId = u.id

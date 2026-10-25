@@ -37,6 +37,10 @@ public class User {
     @UpdateTimestamp
     private Timestamp updatedAt;
 
+    // Copied into issued JWTs; incrementing it invalidates every access/refresh token issued earlier.
+    @Builder.Default
+    private int tokenVersion = 0;
+
     // Roles are few per user and needed on every login, so load them eagerly.
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_roles",
