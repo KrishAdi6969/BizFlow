@@ -413,4 +413,65 @@
             <column name="created_at"/>
         </createIndex>
     </changeSet>
+
+    <!-- One row per stock movement; inventory.quantity is the running balance these rows explain -->
+    <changeSet id="create-inventory_transactions-table" author="flora.egwu">
+        <createTable tableName="inventory_transactions">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- User who recorded the movement -->
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Signed: positive adds stock, negative removes it -->
+            <column name="quantity_change" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_before" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_after" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Free text until suppliers are modelled -->
+            <column name="supplier" type="VARCHAR(100)"/>
+            <column name="unit_cost" type="DECIMAL(15,2)"/>
+            <!-- Business date entered by the user; created_at is when it was recorded -->
+            <column name="transaction_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="inventory_transactions"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_inventory_transactions_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="inventory_transactions"
+                                 baseColumnNames="item_id"
+                                 constraintName="fk_inventory_transactions_item"
+                                 referencedTableName="inventory"
+                                 referencedColumnNames="item_id"/>
+        <addForeignKeyConstraint baseTableName="inventory_transactions"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_inventory_transactions_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <rollback>
+            <dropTable tableName="inventory_transactions"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
