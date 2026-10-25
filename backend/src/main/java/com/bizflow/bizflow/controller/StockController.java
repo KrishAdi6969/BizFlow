@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
 import com.bizflow.bizflow.service.StockService;
 import jakarta.validation.Valid;
@@ -22,5 +23,12 @@ public class StockController {
     public StockTransactionResponse receive(Principal principal, @PathVariable Long itemId,
                                             @Valid @RequestBody ReceiveStockRequest request) {
         return stockService.receive(principal == null ? null : principal.getName(), itemId, request);
+    }
+
+    @PostMapping("/remove")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StockTransactionResponse remove(Principal principal, @PathVariable Long itemId,
+                                           @Valid @RequestBody RemoveStockRequest request) {
+        return stockService.remove(principal == null ? null : principal.getName(), itemId, request);
     }
 }
