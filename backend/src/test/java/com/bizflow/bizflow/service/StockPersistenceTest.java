@@ -1,11 +1,13 @@
 package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.entity.Business;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.InventoryCategory;
 import com.bizflow.bizflow.entity.Staff;
 import com.bizflow.bizflow.entity.auth.User;
+import com.bizflow.bizflow.enums.RemovalReason;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.BusinessRepository;
 import com.bizflow.bizflow.repository.InventoryCategoryRepository;
@@ -77,6 +79,26 @@ class StockPersistenceTest {
                 .isEqualByComparingTo("3");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM inventory_transactions WHERE item_id = ?",
                 Integer.class, othersItem.getId())).isZero();
+    }
+
+    @Test
+    void removingStockDeductsQuantityOnHandAndStoresTheReasonAndNote() {
+        User manager = createMember();
+        Inventory flour = createItem(authRepository.findBusinessIdByUserEmail(manager.getEmail()), "10");
+
+        var response = stockService.remove(manager.getEmail(), flour.getId(),
+                new RemoveStockRequest(new BigDecimal("4.25"), RemovalReason.WASTED, "Spilled"));
+
+        assertThat(jdbc.queryForObject("SELECT quantity FROM inventory WHERE item_id = ?", BigDecimal.class, flour.getId()))
+                .isEqualByComparingTo("5.75");
+        Map<String, Object> row = jdbc.queryForMap("SELECT * FROM inventory_transactions WHERE id = ?", response.id());
+        assertThat(row.get("type")).isEqualTo("REMOVE");
+        assertThat(row.get("user_id")).isEqualTo(manager.getId());
+        assertThat((BigDecimal) row.get("quantity_change")).isEqualByComparingTo("-4.25");
+        assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("5.75");
+        assertThat(row.get("reason")).isEqualTo("WASTED");
+        assertThat(row.get("note")).isEqualTo("Spilled");
+        assertThat(row.get("transaction_date")).isEqualTo(Date.valueOf(LocalDate.now()));
     }
 
     private User createMember() {

@@ -1,9 +1,11 @@
 package com.bizflow.bizflow.service.impl;
 
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.entity.auth.User;
+import com.bizflow.bizflow.enums.RemovalReason;
 import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
@@ -139,6 +141,78 @@ class StockServiceImplTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
         verifyNoInteractions(inventoryRepository, transactionRepository);
+    }
+
+    @Test
+    void removingStockDeductsTheQuantityAndRecordsTheTransaction() {
+        givenActiveMember();
+        Inventory flour = item("10");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(flour));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.remove(EMAIL, ITEM_ID,
+                new RemoveStockRequest(new BigDecimal("4"), RemovalReason.USED, " Morning bake "));
+
+        assertThat(flour.getQuantity()).isEqualByComparingTo("6");
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(transactionRepository).saveAndFlush(captor.capture());
+        StockTransaction recorded = captor.getValue();
+        assertThat(recorded.getType()).isEqualTo(StockTransactionType.REMOVE);
+        assertThat(recorded.getBusinessId()).isEqualTo(BUSINESS_ID);
+        assertThat(recorded.getUserId()).isEqualTo(USER_ID);
+        assertThat(recorded.getQuantityChange()).isEqualByComparingTo("-4");
+        assertThat(recorded.getQuantityBefore()).isEqualByComparingTo("10");
+        assertThat(recorded.getQuantityAfter()).isEqualByComparingTo("6");
+        assertThat(recorded.getReason()).isEqualTo("USED");
+        assertThat(recorded.getNote()).isEqualTo("Morning bake");
+        assertThat(recorded.getTransactionDate()).isEqualTo(LocalDate.now());
+        assertThat(recorded.getSupplier()).isNull();
+        assertThat(recorded.getUnitCost()).isNull();
+
+        assertThat(response.reason()).isEqualTo("USED");
+        assertThat(response.quantityAfter()).isEqualByComparingTo("6");
+    }
+
+    @Test
+    void removingAllAvailableStockLeavesZero() {
+        givenActiveMember();
+        Inventory flour = item("3");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(flour));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.remove(EMAIL, ITEM_ID, new RemoveStockRequest(new BigDecimal("3"), RemovalReason.SOLD, null));
+
+        assertThat(flour.getQuantity()).isEqualByComparingTo("0");
+        assertThat(response.note()).isNull();
+    }
+
+    @Test
+    void cannotRemoveMoreThanTheAvailableStock() {
+        givenActiveMember();
+        Inventory flour = item("3");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(flour));
+
+        assertThatThrownBy(() -> service.remove(EMAIL, ITEM_ID,
+                new RemoveStockRequest(new BigDecimal("3.001"), RemovalReason.WASTED, null)))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(ex.getReason()).contains("available (3)");
+                });
+        assertThat(flour.getQuantity()).isEqualByComparingTo("3");
+        verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void removingStockFromAnotherBusinessesItemIsNotFound() {
+        givenActiveMember();
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.remove(EMAIL, ITEM_ID,
+                new RemoveStockRequest(BigDecimal.ONE, RemovalReason.USED, null)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(transactionRepository, never()).saveAndFlush(any());
     }
 
     private void givenActiveMember() {
