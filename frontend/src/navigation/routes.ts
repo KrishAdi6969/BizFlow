@@ -46,6 +46,8 @@ export type RootStackParamList = {
   ReceiveStock: { itemId: number; itemName: string; unit: string };
   RemoveStock: { itemId: number; itemName: string; unit: string; available: number };
   AdjustStock: { itemId: number; itemName: string; unit: string; current: number };
+  /** Without an item, shows history for the whole business. */
+  InventoryHistory: { itemId: number; itemName: string } | undefined;
 };
 
 /**
