@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.service.impl;
 
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
@@ -47,6 +48,28 @@ public class StockServiceImpl implements StockService {
                 request.quantity(), before, request.transactionDate());
         transaction.setSupplier(normalize(request.supplier()));
         transaction.setUnitCost(request.unitCost().setScale(2, RoundingMode.UNNECESSARY));
+        return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
+    }
+
+    @Override
+    @Transactional
+    public StockTransactionResponse remove(String email, Long itemId, RemoveStockRequest request) {
+        Long businessId = requireBusinessId(email);
+        Long userId = requireUserId(email);
+        Inventory item = inventoryRepository.findForUpdate(itemId, businessId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+
+        BigDecimal before = item.getQuantity();
+        if (request.quantity().compareTo(before) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Quantity removed exceeds available (" + before.stripTrailingZeros().toPlainString() + ").");
+        }
+        item.setQuantity(before.subtract(request.quantity()));
+
+        StockTransaction transaction = newTransaction(StockTransactionType.REMOVE, businessId, userId, item,
+                request.quantity().negate(), before, LocalDate.now());
+        transaction.setReason(request.reason().name());
+        transaction.setNote(normalize(request.note()));
         return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
     }
 

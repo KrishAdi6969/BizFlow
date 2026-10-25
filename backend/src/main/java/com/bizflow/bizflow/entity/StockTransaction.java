@@ -34,5 +34,9 @@ public class StockTransaction extends BaseEntity {
 
     private BigDecimal unitCost;
 
+    private String reason;
+
+    private String note;
+
     private LocalDate transactionDate;
 }

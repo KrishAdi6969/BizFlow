@@ -79,6 +79,18 @@
     </changeSet>
 
     <!-- Reset links become emailed 6-digit codes: BCrypt hash (codes repeat, so no unique index) and a failed-attempt counter -->
+<!-- Why stock left (removal reason) and any free-text detail -->
+    <changeSet id="add-reason-and-note-to-inventory_transactions" author="flora.egwu">
+        <addColumn tableName="inventory_transactions">
+            <column name="reason" type="VARCHAR(30)"/>
+            <column name="note" type="VARCHAR(255)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="inventory_transactions" columnName="note"/>
+            <dropColumn tableName="inventory_transactions" columnName="reason"/>
+        </rollback>
+    </changeSet>
+
 <!--    <changeSet id="password_reset_tokens-use-otp" author="flora.egwu">-->
 <!--        &lt;!&ndash; Outstanding links can no longer be redeemed &ndash;&gt;-->
 <!--        <sql>UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE used_at IS NULL</sql>-->
