@@ -375,9 +375,42 @@
                                  constraintName="fk_role_audit_logs_target"
                                  referencedTableName="users"
                                  referencedColumnNames="id"/>
+    </changeSet>
 
-        <rollback>
-            <dropTable tableName="role_audit_logs"/>
-        </rollback>
+    <changeSet id="create-password_reset_tokens-table" author="flora.egwu">
+        <createTable tableName="password_reset_tokens">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- SHA-256 hex of the emailed token; the raw token is never stored -->
+            <column name="otp_hash" type="VARCHAR(100)">
+                <constraints nullable="false" unique="false"/>
+            </column>
+            <column name="failed_attempts" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Set when the token is redeemed or superseded by a newer one -->
+            <column name="used_at" type="DATETIME"/>
+            <column name="created_at" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="password_reset_tokens"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_password_reset_tokens_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="password_reset_tokens" indexName="idx_password_reset_tokens_user_created">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
     </changeSet>
 </databaseChangeLog>
