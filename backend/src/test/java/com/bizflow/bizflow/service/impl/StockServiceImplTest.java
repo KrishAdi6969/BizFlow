@@ -3,6 +3,7 @@ package com.bizflow.bizflow.service.impl;
 import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
+import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.entity.auth.User;
@@ -18,6 +19,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,6 +29,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -310,6 +315,58 @@ class StockServiceImplTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void itemHistoryIsReadFromTheUsersBusinessForTheRequestedPage() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        when(inventoryRepository.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item("3")));
+        List<StockHistoryEntry> entries = List.of(mock(StockHistoryEntry.class));
+        when(transactionRepository.findHistory(BUSINESS_ID, ITEM_ID, StockTransactionType.REMOVE, PageRequest.of(1, 20)))
+                .thenReturn(entries);
+
+        assertThat(service.history(EMAIL, ITEM_ID, StockTransactionType.REMOVE, 1, 20)).isSameAs(entries);
+    }
+
+    @Test
+    void businessWideHistoryDoesNotNeedAnItem() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        when(transactionRepository.findHistory(BUSINESS_ID, null, null, PageRequest.of(0, 50))).thenReturn(List.of());
+
+        assertThat(service.history(EMAIL, null, null, 0, 50)).isEmpty();
+        verifyNoInteractions(inventoryRepository);
+    }
+
+    @Test
+    void historyOfAnotherBusinessesItemIsNotFound() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        when(inventoryRepository.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.history(EMAIL, ITEM_ID, null, 0, 50))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @ParameterizedTest(name = "page={0}, size={1}")
+    @CsvSource({"-1, 50", "0, 0", "0, 101"})
+    void rejectsPagesOutsideTheAllowedRange(int page, int size) {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+
+        assertThatThrownBy(() -> service.history(EMAIL, null, null, page, size))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(transactionRepository);
+    }
+
+    @Test
+    void historyNeedsABusinessMembership() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(null);
+
+        assertThatThrownBy(() -> service.history(EMAIL, null, null, 0, 50))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verifyNoInteractions(transactionRepository);
     }
 
     private void givenActiveMember() {
