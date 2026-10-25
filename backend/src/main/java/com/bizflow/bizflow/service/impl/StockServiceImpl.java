@@ -3,6 +3,7 @@ package com.bizflow.bizflow.service.impl;
 import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
+import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
@@ -13,6 +14,7 @@ import com.bizflow.bizflow.repository.InventoryRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
 import com.bizflow.bizflow.service.StockService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,12 +23,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class StockServiceImpl implements StockService {
     // Largest value inventory.quantity (DECIMAL(12,3)) can hold
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999");
+    private static final int MAX_PAGE_SIZE = 100;
     private final InventoryRepository inventoryRepository;
     private final StockTransactionRepository transactionRepository;
     private final AuthRepository authRepository;
@@ -100,6 +104,20 @@ public class StockServiceImpl implements StockService {
         transaction.setReason(request.reason().name());
         transaction.setNote(note);
         return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StockHistoryEntry> history(String email, Long itemId, StockTransactionType type, int page, int size) {
+        Long businessId = requireBusinessId(email);
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".");
+        }
+        if (itemId != null && inventoryRepository.findByIdAndBusinessId(itemId, businessId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found");
+        }
+        return transactionRepository.findHistory(businessId, itemId, type, PageRequest.of(page, size));
     }
 
     private StockTransaction newTransaction(StockTransactionType type, Long businessId, Long userId, Inventory item,
