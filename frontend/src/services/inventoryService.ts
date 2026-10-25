@@ -35,6 +35,29 @@ export type ItemDetail = {
   low: boolean;
 };
 
+export type ReceiveStockInput = {
+  quantity: number;
+  supplier?: string;
+  transactionDate: string; // YYYY-MM-DD
+  unitCost: number;
+};
+
+export type StockTransaction = {
+  id: number;
+  itemId: number;
+  itemName: string;
+  unit: string;
+  type: 'RECEIVE';
+  quantityChange: number;
+  quantityBefore: number;
+  quantityAfter: number;
+  supplier: string | null;
+  unitCost: number | null;
+  transactionDate: string;
+  userId: number;
+  createdAt: string;
+};
+
 export class SessionExpiredError extends Error {
   constructor() {
     super('Your session has expired. Please log in again.');
@@ -102,3 +125,6 @@ export const createItem = (auth: Auth, input: ItemInput) =>
 
 export const updateItem = (auth: Auth, id: number, input: ItemInput) =>
   request<ItemDetail>('PUT', `/api/inventory/items/${id}`, auth, {}, input);
+
+export const receiveStock = (auth: Auth, itemId: number, input: ReceiveStockInput) =>
+  request<StockTransaction>('POST', `/api/inventory/items/${itemId}/receive`, auth, {}, input);
