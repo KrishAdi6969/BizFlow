@@ -3,11 +3,12 @@ package com.bizflow.bizflow.service;
 import com.bizflow.bizflow.dto.UserRolesResponse;
 import com.bizflow.bizflow.entity.auth.Role;
 import com.bizflow.bizflow.entity.auth.RoleAuditLog;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.RoleAuditLogRepository;
 import com.bizflow.bizflow.repository.RoleRepository;
+import com.bizflow.bizflow.service.impl.RoleServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +46,7 @@ class RoleServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RoleService(authRepository, roleRepository, roleAuditLogRepository);
+        service = new RoleServiceImpl(authRepository, roleRepository, roleAuditLogRepository);
     }
 
     @Test

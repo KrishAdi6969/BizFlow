@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.entity.auth;
 
+import com.bizflow.bizflow.enums.RoleName;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -19,8 +20,6 @@ import java.sql.Timestamp;
 @AllArgsConstructor
 public class RoleAuditLog {
 
-    public enum Action { ASSIGNED, REVOKED }
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -36,4 +35,7 @@ public class RoleAuditLog {
 
     @CreationTimestamp
     private Timestamp createdAt;
+
+
+    public enum Action { ASSIGNED, REVOKED }
 }

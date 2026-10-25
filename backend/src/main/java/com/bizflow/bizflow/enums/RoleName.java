@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.entity.auth;
+package com.bizflow.bizflow.enums;
 
 /**
  * Roles seeded by the {@code seed-roles} changeset. Names match {@code roles.name} exactly,

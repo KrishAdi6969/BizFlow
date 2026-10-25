@@ -2,7 +2,7 @@ package com.bizflow.bizflow.repository;
 
 import com.bizflow.bizflow.dto.CategoryDto;
 import com.bizflow.bizflow.entity.Expense;
-import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

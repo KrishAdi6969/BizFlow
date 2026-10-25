@@ -1,7 +1,7 @@
 package com.bizflow.bizflow.dto;
 
 import com.bizflow.bizflow.entity.Expense;
-import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;

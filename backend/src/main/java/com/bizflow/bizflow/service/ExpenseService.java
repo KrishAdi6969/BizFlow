@@ -5,7 +5,7 @@ import com.bizflow.bizflow.dto.ExpenseResponse;
 import com.bizflow.bizflow.dto.InventoryExpenseOption;
 import com.bizflow.bizflow.dto.EquipmentExpenseOption;
 import com.bizflow.bizflow.dto.CreateMaintenanceExpenseRequest;
-import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import java.util.List;
 
 public interface ExpenseService {

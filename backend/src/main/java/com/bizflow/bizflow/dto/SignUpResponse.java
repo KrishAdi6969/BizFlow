@@ -1,6 +1,6 @@
 package com.bizflow.bizflow.dto;
 
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 
 import java.util.Set;
 

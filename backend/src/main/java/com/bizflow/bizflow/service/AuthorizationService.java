@@ -2,7 +2,7 @@ package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.EmailAndPasswordLogin;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;

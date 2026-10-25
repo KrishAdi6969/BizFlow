@@ -2,7 +2,7 @@ package com.bizflow.bizflow.service.impl;
 
 import com.bizflow.bizflow.dto.*;
 import com.bizflow.bizflow.entity.Expense;
-import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.ExpenseRepository;
 import com.bizflow.bizflow.repository.InventoryItemRepository;

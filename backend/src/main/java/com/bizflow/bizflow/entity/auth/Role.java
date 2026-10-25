@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.entity.auth;
 
+import com.bizflow.bizflow.enums.RoleName;
 import jakarta.persistence.*;
 import lombok.*;
 

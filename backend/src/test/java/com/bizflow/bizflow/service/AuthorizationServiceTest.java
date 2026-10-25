@@ -2,7 +2,7 @@ package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.EmailAndPasswordLogin;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
