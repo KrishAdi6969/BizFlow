@@ -26,8 +26,7 @@ public record EmailAndPasswordSignUp(
         String email,
 
         @NotBlank(message = "Password can not be empty")
-        @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,72}$",
-                message = "Password must be 8-72 characters and include an uppercase letter, a lowercase letter, a number and a special character")
+        @Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.MESSAGE)
         String password,
 
         @NotBlank(message = "Password can not be empty")
