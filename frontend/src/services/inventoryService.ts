@@ -1,4 +1,6 @@
-export const API_URL = 'http://192.168.2.190:9090';
+import { API_BASE_URL } from './authService';
+
+export const API_URL = API_BASE_URL;
 
 export type Auth = { token: string; businessId: number };
 
