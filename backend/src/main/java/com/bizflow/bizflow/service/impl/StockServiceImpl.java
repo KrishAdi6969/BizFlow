@@ -1,0 +1,87 @@
+package com.bizflow.bizflow.service.impl;
+
+import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.dto.StockTransactionResponse;
+import com.bizflow.bizflow.entity.Inventory;
+import com.bizflow.bizflow.entity.StockTransaction;
+import com.bizflow.bizflow.enums.StockTransactionType;
+import com.bizflow.bizflow.repository.AuthRepository;
+import com.bizflow.bizflow.repository.InventoryRepository;
+import com.bizflow.bizflow.repository.StockTransactionRepository;
+import com.bizflow.bizflow.service.StockService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+
+@Service
+@RequiredArgsConstructor
+public class StockServiceImpl implements StockService {
+    // Largest value inventory.quantity (DECIMAL(12,3)) can hold
+    private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999");
+    private final InventoryRepository inventoryRepository;
+    private final StockTransactionRepository transactionRepository;
+    private final AuthRepository authRepository;
+
+    @Override
+    @Transactional
+    public StockTransactionResponse receive(String email, Long itemId, ReceiveStockRequest request) {
+        Long businessId = requireBusinessId(email);
+        Long userId = requireUserId(email);
+        Inventory item = inventoryRepository.findForUpdate(itemId, businessId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+
+        BigDecimal before = item.getQuantity();
+        BigDecimal after = before.add(request.quantity());
+        if (after.compareTo(MAX_QUANTITY) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity on hand cannot exceed " + MAX_QUANTITY + ".");
+        }
+        item.setQuantity(after);
+
+        StockTransaction transaction = newTransaction(StockTransactionType.RECEIVE, businessId, userId, item,
+                request.quantity(), before, request.transactionDate());
+        transaction.setSupplier(normalize(request.supplier()));
+        transaction.setUnitCost(request.unitCost().setScale(2, RoundingMode.UNNECESSARY));
+        return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
+    }
+
+    private StockTransaction newTransaction(StockTransactionType type, Long businessId, Long userId, Inventory item,
+                                            BigDecimal change, BigDecimal before, LocalDate date) {
+        StockTransaction transaction = new StockTransaction();
+        transaction.setType(type);
+        transaction.setBusinessId(businessId);
+        transaction.setUserId(userId);
+        transaction.setItem(item);
+        transaction.setQuantityChange(change);
+        transaction.setQuantityBefore(before);
+        transaction.setQuantityAfter(item.getQuantity());
+        transaction.setTransactionDate(date);
+        return transaction;
+    }
+
+    private Long requireBusinessId(String email) {
+        if (email == null || email.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
+        }
+        Long businessId = authRepository.findBusinessIdByUserEmail(email);
+        if (businessId == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No business membership was found.");
+        }
+        return businessId;
+    }
+
+    private Long requireUserId(String email) {
+        return authRepository.findUserByEmailAndEnabled(email, true)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
+                .getId();
+    }
+
+    private String normalize(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
+    }
+}

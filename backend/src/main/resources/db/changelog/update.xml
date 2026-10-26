@@ -79,6 +79,37 @@
     </changeSet>
 
     <!-- Reset links become emailed 6-digit codes: BCrypt hash (codes repeat, so no unique index) and a failed-attempt counter -->
+<!-- SKU is the pack size (e.g. 1 for a 1 kg bag), so different items share it.
+         What identifies an item is its name together with its pack size and unit. -->
+    <changeSet id="inventory-drop-unique-sku" author="flora.egwu">
+        <!-- The business foreign key used the unique index; give it its own before dropping that -->
+        <createIndex tableName="inventory" indexName="idx_inventory_business">
+            <column name="business_id"/>
+        </createIndex>
+        <dropUniqueConstraint tableName="inventory" constraintName="uq_items_business_sku"/>
+        <rollback>
+            <addUniqueConstraint tableName="inventory" columnNames="business_id, sku"
+                                 constraintName="uq_items_business_sku"/>
+            <dropIndex tableName="inventory" indexName="idx_inventory_business"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Skipped (and retried on the next start) while existing rows still contain duplicates -->
+    <changeSet id="inventory-unique-name-sku-unit" author="flora.egwu">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM (
+                    SELECT 1 FROM inventory
+                    GROUP BY business_id, item_name, sku, unit
+                    HAVING COUNT(*) > 1
+                ) duplicates
+            </sqlCheck>
+        </preConditions>
+        <addUniqueConstraint tableName="inventory"
+                             columnNames="business_id, item_name, sku, unit"
+                             constraintName="uq_items_business_name_sku_unit"/>
+    </changeSet>
+
 <!--    <changeSet id="password_reset_tokens-use-otp" author="flora.egwu">-->
 <!--        &lt;!&ndash; Outstanding links can no longer be redeemed &ndash;&gt;-->
 <!--        <sql>UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE used_at IS NULL</sql>-->

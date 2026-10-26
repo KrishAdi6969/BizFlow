@@ -7,6 +7,7 @@ export type Auth = { token: string; businessId: number };
 export type InventoryRow = {
   itemId: number;
   name: string;
+  sku: string | null;
   unit: string;
   quantity: number;
   low: boolean;
@@ -16,7 +17,7 @@ export type Option = { id: number; name: string };
 
 export type ItemInput = {
   name: string;
-  sku?: string;
+  sku: number; // pack size, e.g. 1 for a 1 kg bag
   categoryId: number;
   unit: string;
   quantity?: number; // used on create only
@@ -35,6 +36,29 @@ export type ItemDetail = {
   quantity: number;
   minLevel: number;
   low: boolean;
+};
+
+export type ReceiveStockInput = {
+  quantity: number;
+  supplier?: string;
+  transactionDate: string; // YYYY-MM-DD
+  unitCost: number;
+};
+
+export type StockTransaction = {
+  id: number;
+  itemId: number;
+  itemName: string;
+  unit: string;
+  type: 'RECEIVE';
+  quantityChange: number;
+  quantityBefore: number;
+  quantityAfter: number;
+  supplier: string | null;
+  unitCost: number | null;
+  transactionDate: string;
+  userId: number;
+  createdAt: string;
 };
 
 export class SessionExpiredError extends Error {
@@ -104,3 +128,6 @@ export const createItem = (auth: Auth, input: ItemInput) =>
 
 export const updateItem = (auth: Auth, id: number, input: ItemInput) =>
   request<ItemDetail>('PUT', `/api/inventory/items/${id}`, auth, {}, input);
+
+export const receiveStock = (auth: Auth, itemId: number, input: ReceiveStockInput) =>
+  request<StockTransaction>('POST', `/api/inventory/items/${itemId}/receive`, auth, {}, input);

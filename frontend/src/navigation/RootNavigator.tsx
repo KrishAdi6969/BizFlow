@@ -17,6 +17,7 @@ import { RootStackParamList } from './routes';
 import { InventoryList } from '../screens/Inventory/InventoryList';
 import { InventoryItemDetail } from '../screens/Inventory/InventoryItemDetail';
 import { AddEditItem } from '../screens/Inventory/AddEditItem';
+import { ReceiveStock } from '../screens/Inventory/ReceiveStock';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -76,6 +77,7 @@ export function RootNavigator() {
               <Stack.Screen name="InventoryList" component={InventoryList} />
               <Stack.Screen name="ItemDetail" component={InventoryItemDetail} />
               <Stack.Screen name="AddEditItem" component={AddEditItem} />
+              <Stack.Screen name="ReceiveStock" component={ReceiveStock} />
             </>
           ) : (
             <>

@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * against the real controllers, with services mocked out. No database needed.
  */
 @WebMvcTest(controllers = {AuthController.class, EquipmentController.class, OtherExpenseController.class,
-        InventoryController.class, UserRoleController.class})
+        InventoryController.class, StockController.class, UserRoleController.class})
 @Import({SecurityConfig.class, JwtService.class, RestSecurityErrorHandler.class})
 @TestPropertySource(properties = {"app.rate-limit.auth.max-requests=3", "app.rate-limit.auth.window-seconds=60"})
 class SecurityAuthorizationTest {
@@ -53,6 +53,7 @@ class SecurityAuthorizationTest {
     @MockitoBean private EquipmentService equipmentService;
     @MockitoBean private OtherExpenseService otherExpenseService;
     @MockitoBean private InventoryService inventoryService;
+    @MockitoBean private StockService stockService;
     @MockitoBean private InventoryRepository inventoryRepository;
     @MockitoBean private InventoryCategoryRepository inventoryCategoryRepository;
     @MockitoBean private RoleService roleService;
@@ -160,6 +161,21 @@ class SecurityAuthorizationTest {
     void roleMatrix(String role, String path, int expectedStatus) throws Exception {
         String[] roles = "NONE".equals(role) ? new String[0] : new String[]{role};
         mvc.perform(withRoles(get(path), roles))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    @ParameterizedTest(name = "{0} -> receive stock = {1}")
+    @CsvSource({
+            "ROLE_PLATFORM_ADMIN,    201",
+            "ROLE_BUSINESS_MANAGER,  201",
+            "ROLE_INVENTORY_MANAGER, 201",
+            "NONE,                   403",
+    })
+    void receiveStock_Should_BeLimitedToInventoryRoles(String role, int expectedStatus) throws Exception {
+        String[] roles = "NONE".equals(role) ? new String[0] : new String[]{role};
+        mvc.perform(withRoles(post("/api/inventory/items/1/receive"), roles)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":5,\"transactionDate\":\"2026-01-01\",\"unitCost\":1.00}"))
                 .andExpect(status().is(expectedStatus));
     }
 

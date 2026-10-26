@@ -1,0 +1,164 @@
+package com.bizflow.bizflow.service.impl;
+
+import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.entity.Inventory;
+import com.bizflow.bizflow.entity.StockTransaction;
+import com.bizflow.bizflow.entity.auth.User;
+import com.bizflow.bizflow.enums.StockTransactionType;
+import com.bizflow.bizflow.repository.AuthRepository;
+import com.bizflow.bizflow.repository.InventoryRepository;
+import com.bizflow.bizflow.repository.StockTransactionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class StockServiceImplTest {
+    private static final String EMAIL = "manager@example.com";
+    private static final long BUSINESS_ID = 7L;
+    private static final long USER_ID = 3L;
+    private static final long ITEM_ID = 42L;
+    private static final LocalDate RECEIVED_ON = LocalDate.of(2026, 10, 6);
+    private static final Instant CREATED_AT = Instant.parse("2026-10-06T14:00:00Z");
+
+    @Mock InventoryRepository inventoryRepository;
+    @Mock StockTransactionRepository transactionRepository;
+    @Mock AuthRepository authRepository;
+    private StockServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        service = new StockServiceImpl(inventoryRepository, transactionRepository, authRepository);
+    }
+
+    @Test
+    void receivingStockAddsTheQuantityAndRecordsTheDateAndUser() {
+        givenActiveMember();
+        Inventory flour = item("3");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(flour));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            StockTransaction saved = invocation.getArgument(0);
+            saved.setId(100L);
+            saved.setCreatedAt(Timestamp.from(CREATED_AT));
+            return saved;
+        });
+
+        var response = service.receive(EMAIL, ITEM_ID,
+                new ReceiveStockRequest(new BigDecimal("20"), " Supplier A ", RECEIVED_ON, new BigDecimal("2.5")));
+
+        assertThat(flour.getQuantity()).isEqualByComparingTo("23");
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(transactionRepository).saveAndFlush(captor.capture());
+        StockTransaction recorded = captor.getValue();
+        assertThat(recorded.getBusinessId()).isEqualTo(BUSINESS_ID);
+        assertThat(recorded.getItem()).isSameAs(flour);
+        assertThat(recorded.getUserId()).isEqualTo(USER_ID);
+        assertThat(recorded.getType()).isEqualTo(StockTransactionType.RECEIVE);
+        assertThat(recorded.getQuantityChange()).isEqualByComparingTo("20");
+        assertThat(recorded.getQuantityBefore()).isEqualByComparingTo("3");
+        assertThat(recorded.getQuantityAfter()).isEqualByComparingTo("23");
+        assertThat(recorded.getSupplier()).isEqualTo("Supplier A");
+        assertThat(recorded.getUnitCost()).isEqualTo(new BigDecimal("2.50"));
+        assertThat(recorded.getTransactionDate()).isEqualTo(RECEIVED_ON);
+
+        assertThat(response.id()).isEqualTo(100L);
+        assertThat(response.itemId()).isEqualTo(ITEM_ID);
+        assertThat(response.itemName()).isEqualTo("Flour");
+        assertThat(response.unit()).isEqualTo("kg");
+        assertThat(response.type()).isEqualTo(StockTransactionType.RECEIVE);
+        assertThat(response.quantityAfter()).isEqualByComparingTo("23");
+        assertThat(response.userId()).isEqualTo(USER_ID);
+        assertThat(response.createdAt()).isEqualTo(CREATED_AT);
+    }
+
+    @Test
+    void blankSupplierIsStoredAsNull() {
+        givenActiveMember();
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item("0")));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.receive(EMAIL, ITEM_ID,
+                new ReceiveStockRequest(new BigDecimal("1"), "   ", RECEIVED_ON, new BigDecimal("1.00")));
+
+        assertThat(response.supplier()).isNull();
+    }
+
+    @Test
+    void itemOutsideTheUsersBusinessIsNotFoundAndNothingIsRecorded() {
+        givenActiveMember();
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.receive(EMAIL, ITEM_ID, validRequest()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void rejectsAQuantityOnHandTheDatabaseCannotStore() {
+        givenActiveMember();
+        Inventory item = item("999999999");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item));
+
+        assertThatThrownBy(() -> service.receive(EMAIL, ITEM_ID, validRequest()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThat(item.getQuantity()).isEqualByComparingTo("999999999");
+        verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void userWithoutABusinessIsForbidden() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(null);
+
+        assertThatThrownBy(() -> service.receive(EMAIL, ITEM_ID, validRequest()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verifyNoInteractions(inventoryRepository, transactionRepository);
+    }
+
+    @Test
+    void missingPrincipalIsUnauthorized() {
+        assertThatThrownBy(() -> service.receive(null, ITEM_ID, validRequest()))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+        verifyNoInteractions(inventoryRepository, transactionRepository);
+    }
+
+    private void givenActiveMember() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        User user = new User();
+        user.setId(USER_ID);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, true)).thenReturn(Optional.of(user));
+    }
+
+    private Inventory item(String quantity) {
+        Inventory item = new Inventory();
+        item.setId(ITEM_ID);
+        item.setBusinessId(BUSINESS_ID);
+        item.setName("Flour");
+        item.setUnit("kg");
+        item.setQuantity(new BigDecimal(quantity));
+        return item;
+    }
+
+    private ReceiveStockRequest validRequest() {
+        return new ReceiveStockRequest(new BigDecimal("20"), "Supplier A", RECEIVED_ON, new BigDecimal("2.50"));
+    }
+}

@@ -29,9 +29,10 @@ public class InventoryService {
 
     @Transactional
     public InventoryItemResponse create(Long businessId, InventoryItemRequest req) {
-        String sku = normalize(req.sku());
-        if (sku != null && itemRepo.existsByBusinessIdAndSku(businessId, sku)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "SKU already exists");
+        String sku = skuOf(req);
+        if (itemRepo.existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(
+                businessId, req.name().trim(), sku, req.unit().trim())) {
+            throw duplicate();
         }
 
         Inventory item = new Inventory(); // Fixed: Ensured Entity type matches your naming 'Inventory'
@@ -45,9 +46,10 @@ public class InventoryService {
     @Transactional
     public InventoryItemResponse update(Long businessId, Long id, InventoryItemRequest req) {
         Inventory item = find(businessId, id); // Fixed: Bound to Inventory type
-        String sku = normalize(req.sku());
-        if (sku != null && itemRepo.existsByBusinessIdAndSkuAndIdNot(businessId, sku, id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "SKU already exists");
+        String sku = skuOf(req);
+        if (itemRepo.existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCaseAndIdNot(
+                businessId, req.name().trim(), sku, req.unit().trim(), id)) {
+            throw duplicate();
         }
         apply(item, req, sku, businessId);   // quantity is deliberately not changed here
         return InventoryItemResponse.from(item);
@@ -69,7 +71,12 @@ public class InventoryService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
     }
 
-    private String normalize(String s) {
-        return (s == null || s.isBlank()) ? null : s.trim();
+    // Plain form so equal pack sizes compare equal: 1.500 -> "1.5", 2.0 -> "2", 500 -> "500"
+    private String skuOf(InventoryItemRequest req) {
+        return req.sku().stripTrailingZeros().toPlainString();
+    }
+
+    private ResponseStatusException duplicate() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "An item with this name, SKU and unit already exists");
     }
 }

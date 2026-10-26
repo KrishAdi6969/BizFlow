@@ -1,7 +1,9 @@
 package com.bizflow.bizflow.repository;
 
 import com.bizflow.bizflow.entity.Inventory;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
@@ -26,7 +28,15 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
 
     Optional<Inventory> findByIdAndBusinessId(Long id, Long businessId);
 
-    boolean existsByBusinessIdAndSku(Long businessId, String sku);
+    /** Row-locks the item so concurrent stock movements apply one after another instead of overwriting each other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Inventory i WHERE i.id = :id AND i.businessId = :businessId")
+    Optional<Inventory> findForUpdate(@Param("id") Long id, @Param("businessId") Long businessId);
 
-    boolean existsByBusinessIdAndSkuAndIdNot(Long businessId, String sku, Long id);
+    // An item is identified by its name, pack size (SKU) and unit; the SKU alone repeats across items
+    boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(Long businessId, String name, String sku,
+                                                                       String unit);
+
+    boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCaseAndIdNot(Long businessId, String name, String sku,
+                                                                               String unit, Long id);
 }
