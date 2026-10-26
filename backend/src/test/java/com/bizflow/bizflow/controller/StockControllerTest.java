@@ -157,7 +157,7 @@ class StockControllerTest {
                 Arguments.of("quantity", "{\"quantity\":null,\"reason\":\"USED\"}"),
                 Arguments.of("quantity", "{\"quantity\":0,\"reason\":\"USED\"}"),
                 Arguments.of("quantity", "{\"quantity\":-2,\"reason\":\"USED\"}"),
-                Arguments.of("quantity", "{\"quantity\":1.0001,\"reason\":\"USED\"}"),
+                Arguments.of("quantity", "{\"quantity\":1.5,\"reason\":\"USED\"}"),
                 Arguments.of("reason", "{\"quantity\":1}"),
                 Arguments.of("note", "{\"quantity\":1,\"reason\":\"USED\",\"note\":\"" + "x".repeat(256) + "\"}"));
     }

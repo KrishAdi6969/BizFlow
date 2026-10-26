@@ -87,15 +87,15 @@ class StockPersistenceTest {
         Inventory flour = createItem(authRepository.findBusinessIdByUserEmail(manager.getEmail()), "10");
 
         var response = stockService.remove(manager.getEmail(), flour.getId(),
-                new RemoveStockRequest(new BigDecimal("4.25"), RemovalReason.WASTED, "Spilled"));
+                new RemoveStockRequest(new BigDecimal("4"), RemovalReason.WASTED, "Spilled"));
 
         assertThat(jdbc.queryForObject("SELECT quantity FROM inventory WHERE item_id = ?", BigDecimal.class, flour.getId()))
-                .isEqualByComparingTo("5.75");
+                .isEqualByComparingTo("6");
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM inventory_transactions WHERE id = ?", response.id());
         assertThat(row.get("type")).isEqualTo("REMOVE");
         assertThat(row.get("user_id")).isEqualTo(manager.getId());
-        assertThat((BigDecimal) row.get("quantity_change")).isEqualByComparingTo("-4.25");
-        assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("5.75");
+        assertThat((BigDecimal) row.get("quantity_change")).isEqualByComparingTo("-4");
+        assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("6");
         assertThat(row.get("reason")).isEqualTo("WASTED");
         assertThat(row.get("note")).isEqualTo("Spilled");
         assertThat(row.get("transaction_date")).isEqualTo(Date.valueOf(LocalDate.now()));
