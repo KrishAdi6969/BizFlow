@@ -1,7 +1,7 @@
 package com.bizflow.bizflow.repository;
 
 import com.bizflow.bizflow.entity.auth.Role;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;

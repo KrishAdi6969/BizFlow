@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.entity;
 
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

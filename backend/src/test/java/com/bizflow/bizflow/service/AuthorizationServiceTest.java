@@ -2,7 +2,7 @@ package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.EmailAndPasswordLogin;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +19,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,6 +34,7 @@ class AuthorizationServiceTest {
     private static final String ACCESS_TOKEN = "access.payload.signature";
     private static final String REFRESH_TOKEN = "refresh.payload.signature";
     private static final Long BUSINESS_ID = 20L;
+    private static final int TOKEN_VERSION = 3;
     private static final EmailAndPasswordLogin loginDetails = new EmailAndPasswordLogin(EMAIL, RAW_PASSWORD);
 
     @Mock private AuthenticationManager authenticationManager;
@@ -57,8 +59,9 @@ class AuthorizationServiceTest {
                 List.of(new SimpleGrantedAuthority("ROLE_BUSINESS_MANAGER")));
         when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authenticated);
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
-        when(jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_BUSINESS_MANAGER"))).thenReturn(ACCESS_TOKEN);
-        when(jwtService.generateRefreshToken(EMAIL, BUSINESS_ID)).thenReturn(REFRESH_TOKEN);
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.of(TOKEN_VERSION));
+        when(jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_BUSINESS_MANAGER"), TOKEN_VERSION)).thenReturn(ACCESS_TOKEN);
+        when(jwtService.generateRefreshToken(EMAIL, BUSINESS_ID, TOKEN_VERSION)).thenReturn(REFRESH_TOKEN);
         when(jwtService.getAccessTokenTtl()).thenReturn(Duration.ofMinutes(15));
 
         AuthTokenResponse response = service.login(loginDetails);
@@ -83,12 +86,13 @@ class AuthorizationServiceTest {
                 List.of(new SimpleGrantedAuthority("FACTOR_PASSWORD"), new SimpleGrantedAuthority("ROLE_INVENTORY_MANAGER")));
         when(authenticationManager.authenticate(any(Authentication.class))).thenReturn(authenticated);
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.of(TOKEN_VERSION));
         when(jwtService.getAccessTokenTtl()).thenReturn(Duration.ofMinutes(15));
 
         AuthTokenResponse response = service.login(loginDetails);
 
         assertThat(response.roles()).containsExactly(RoleName.ROLE_INVENTORY_MANAGER);
-        verify(jwtService).generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_INVENTORY_MANAGER"));
+        verify(jwtService).generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_INVENTORY_MANAGER"), TOKEN_VERSION);
     }
 
     @Test

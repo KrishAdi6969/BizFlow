@@ -2,7 +2,7 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.SignUpResponse;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
 import com.bizflow.bizflow.service.AuthenticationService;
 import com.bizflow.bizflow.service.AuthorizationService;

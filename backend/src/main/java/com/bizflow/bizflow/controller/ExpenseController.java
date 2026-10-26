@@ -1,7 +1,7 @@
 package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.*;
-import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import com.bizflow.bizflow.service.ExpenseService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

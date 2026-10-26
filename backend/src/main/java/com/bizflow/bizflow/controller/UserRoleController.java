@@ -2,7 +2,7 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.AssignRoleRequest;
 import com.bizflow.bizflow.dto.UserRolesResponse;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.service.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;

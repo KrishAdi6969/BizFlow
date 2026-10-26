@@ -1,6 +1,6 @@
 package com.bizflow.bizflow.dto;
 
-import com.bizflow.bizflow.entity.ExpenseCategory;
+import com.bizflow.bizflow.enums.ExpenseCategory;
 import lombok.Data;
 
 import java.math.BigDecimal;

@@ -2,7 +2,7 @@ package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.EmailAndPasswordLogin;
-import com.bizflow.bizflow.entity.auth.RoleName;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +36,8 @@ public class AuthorizationService {
     }
 
     /**
-     * Verifies the credentials and issues an access token (with the user's roles) and a refresh token.
+     * Verifies the credentials and issues an access token (with the user's roles) and a refresh token,
+     * both stamped with the user's current token version so a later password reset revokes them.
      * Wrong email/password surfaces as {@code BadCredentialsException}, which is mapped to a generic 401.
      */
     public AuthTokenResponse login(EmailAndPasswordLogin userLogin) {
@@ -47,10 +48,12 @@ public class AuthorizationService {
         }
 
         Long businessId = authRepository.findBusinessIdByUserEmail(auth.getName());
+        int tokenVersion = authRepository.findTokenVersionByEmail(auth.getName())
+                .orElseThrow(() -> new InternalAuthenticationServiceException("Authentication failed"));
         Set<RoleName> roles = toRoleNames(auth);
         return new AuthTokenResponse(
-                jwtService.generateAccessToken(auth.getName(), businessId, roles.stream().map(Enum::name).toList()),
-                jwtService.generateRefreshToken(auth.getName(), businessId),
+                jwtService.generateAccessToken(auth.getName(), businessId, roles.stream().map(Enum::name).toList(), tokenVersion),
+                jwtService.generateRefreshToken(auth.getName(), businessId, tokenVersion),
                 "Bearer",
                 jwtService.getAccessTokenTtl().toSeconds(),
                 businessId,

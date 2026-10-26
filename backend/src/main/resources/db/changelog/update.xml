@@ -65,4 +65,42 @@
         <addDefaultValue tableName="inventory" columnName="min_level"
                          columnDataType="DECIMAL(12,3)" defaultValueNumeric="0"/>
     </changeSet>
+
+    <!-- Embedded in every JWT; bumping it (e.g. on password reset) revokes all tokens issued before -->
+    <changeSet id="add-token_version-to-users-table" author="flora.egwu">
+        <addColumn tableName="users">
+            <column name="token_version" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="users" columnName="token_version"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Reset links become emailed 6-digit codes: BCrypt hash (codes repeat, so no unique index) and a failed-attempt counter -->
+<!--    <changeSet id="password_reset_tokens-use-otp" author="flora.egwu">-->
+<!--        &lt;!&ndash; Outstanding links can no longer be redeemed &ndash;&gt;-->
+<!--        <sql>UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE used_at IS NULL</sql>-->
+<!--        <dropUniqueConstraint tableName="password_reset_tokens" constraintName="uq_password_reset_tokens_hash"/>-->
+<!--        -->
+<!--        <renameColumn tableName="password_reset_tokens" oldColumnName="token_hash" newColumnName="otp_hash"-->
+<!--                      columnDataType="VARCHAR(100)"/>-->
+<!--        <addNotNullConstraint tableName="password_reset_tokens" columnName="otp_hash" columnDataType="VARCHAR(100)"/>-->
+<!--        -->
+<!--        <addColumn tableName="password_reset_tokens">-->
+<!--            <column name="failed_attempts" type="INT" defaultValueNumeric="0">-->
+<!--                <constraints nullable="false"/>-->
+<!--            </column>-->
+<!--        </addColumn>-->
+<!--        <rollback>-->
+<!--            <dropColumn tableName="password_reset_tokens" columnName="failed_attempts"/>-->
+<!--            <delete tableName="password_reset_tokens"/>-->
+<!--            <renameColumn tableName="password_reset_tokens" oldColumnName="otp_hash" newColumnName="token_hash"-->
+<!--                          columnDataType="CHAR(64)"/>-->
+<!--            <addNotNullConstraint tableName="password_reset_tokens" columnName="token_hash" columnDataType="CHAR(64)"/>-->
+<!--            <addUniqueConstraint tableName="password_reset_tokens" columnNames="token_hash"-->
+<!--                                 constraintName="uq_password_reset_tokens_hash"/>-->
+<!--        </rollback>-->
+<!--    </changeSet>-->
 </databaseChangeLog>
