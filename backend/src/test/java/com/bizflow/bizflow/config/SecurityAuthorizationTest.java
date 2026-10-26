@@ -179,6 +179,21 @@ class SecurityAuthorizationTest {
                 .andExpect(status().is(expectedStatus));
     }
 
+    @ParameterizedTest(name = "{0} -> remove stock = {1}")
+    @CsvSource({
+            "ROLE_PLATFORM_ADMIN,    201",
+            "ROLE_BUSINESS_MANAGER,  201",
+            "ROLE_INVENTORY_MANAGER, 201",
+            "NONE,                   403",
+    })
+    void removeStock_Should_BeLimitedToInventoryRoles(String role, int expectedStatus) throws Exception {
+        String[] roles = "NONE".equals(role) ? new String[0] : new String[]{role};
+        mvc.perform(withRoles(post("/api/inventory/items/1/remove"), roles)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":1,\"reason\":\"USED\"}"))
+                .andExpect(status().is(expectedStatus));
+    }
+
     @Test
     void forbidden_Should_UseStandardErrorBody() throws Exception {
         mvc.perform(withRoles(get("/api/v1/admin/users/5/roles"), "ROLE_BUSINESS_MANAGER"))

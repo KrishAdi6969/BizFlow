@@ -84,8 +84,23 @@ export function InventoryItemDetail() {
                   }
                 />
               </View>
+              {/* Stock out only applies when there is stock to remove */}
               <View style={styles.cell}>
-                <Button title="Stock out" variant="outline" onPress={() => {}} />
+                {item.quantity > 0 ? (
+                  <Button
+                    title="Stock out"
+                    variant="outline"
+                    onPress={() =>
+                      navigation.navigate('RemoveStock', {
+                        itemId: item.id,
+                        itemName: item.name,
+                        sku: item.sku,
+                        unit: item.unit,
+                        available: item.quantity,
+                      })
+                    }
+                  />
+                ) : null}
               </View>
             </View>
             <View style={styles.row}>

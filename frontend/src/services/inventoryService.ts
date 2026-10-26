@@ -45,17 +45,27 @@ export type ReceiveStockInput = {
   unitCost: number;
 };
 
+export type RemovalReason = 'USED' | 'WASTED' | 'SOLD';
+
+export type RemoveStockInput = {
+  quantity: number;
+  reason: RemovalReason;
+  note?: string;
+};
+
 export type StockTransaction = {
   id: number;
   itemId: number;
   itemName: string;
   unit: string;
-  type: 'RECEIVE';
+  type: 'RECEIVE' | 'REMOVE';
   quantityChange: number;
   quantityBefore: number;
   quantityAfter: number;
   supplier: string | null;
   unitCost: number | null;
+  reason: string | null;
+  note: string | null;
   transactionDate: string;
   userId: number;
   createdAt: string;
@@ -131,3 +141,6 @@ export const updateItem = (auth: Auth, id: number, input: ItemInput) =>
 
 export const receiveStock = (auth: Auth, itemId: number, input: ReceiveStockInput) =>
   request<StockTransaction>('POST', `/api/inventory/items/${itemId}/receive`, auth, {}, input);
+
+export const removeStock = (auth: Auth, itemId: number, input: RemoveStockInput) =>
+  request<StockTransaction>('POST', `/api/inventory/items/${itemId}/remove`, auth, {}, input);

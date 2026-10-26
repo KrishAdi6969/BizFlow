@@ -1,7 +1,9 @@
 package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
+import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
+import com.bizflow.bizflow.enums.RemovalReason;
 import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
 import com.bizflow.bizflow.service.StockService;
@@ -29,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class StockControllerTest {
     private static final String EMAIL = "manager@example.com";
     private static final String RECEIVE_URL = "/api/inventory/items/42/receive";
+    private static final String REMOVE_URL = "/api/inventory/items/42/remove";
     private StockService service;
     private MockMvc mvc;
 
@@ -124,6 +127,60 @@ class StockControllerTest {
                 .andExpect(jsonPath("$.message").value("Item not found"));
     }
 
+    @Test
+    void removesStockAndReturnsTheRecordedTransactionWith201() throws Exception {
+        when(service.remove(eq(EMAIL), eq(42L), any())).thenReturn(removal());
+
+        mvc.perform(post(REMOVE_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"quantity":4,"reason":"USED","note":"Morning bake"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("REMOVE"))
+                .andExpect(jsonPath("$.quantityChange").value(-4))
+                .andExpect(jsonPath("$.reason").value("USED"))
+                .andExpect(jsonPath("$.note").value("Morning bake"));
+        verify(service).remove(EMAIL, 42L, new RemoveStockRequest(new BigDecimal("4"), RemovalReason.USED, "Morning bake"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidRemovals")
+    void rejectsInvalidRemovalsWithoutRecordingAnything(String field, String body) throws Exception {
+        mvc.perform(post(REMOVE_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors." + field).exists());
+        verifyNoInteractions(service);
+    }
+
+    static Stream<Arguments> invalidRemovals() {
+        return Stream.of(
+                Arguments.of("quantity", "{\"quantity\":null,\"reason\":\"USED\"}"),
+                Arguments.of("quantity", "{\"quantity\":0,\"reason\":\"USED\"}"),
+                Arguments.of("quantity", "{\"quantity\":-2,\"reason\":\"USED\"}"),
+                Arguments.of("quantity", "{\"quantity\":1.5,\"reason\":\"USED\"}"),
+                Arguments.of("reason", "{\"quantity\":1}"),
+                Arguments.of("note", "{\"quantity\":1,\"reason\":\"USED\",\"note\":\"" + "x".repeat(256) + "\"}"));
+    }
+
+    @Test
+    void rejectsAnUnknownRemovalReason() throws Exception {
+        mvc.perform(post(REMOVE_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":1,\"reason\":\"STOLEN\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void removingMoreThanAvailableReturns400WithTheReason() throws Exception {
+        when(service.remove(eq(EMAIL), eq(42L), any())).thenThrow(new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Quantity removed exceeds available (3)."));
+
+        mvc.perform(post(REMOVE_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":5,\"reason\":\"SOLD\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Quantity removed exceeds available (3)."));
+    }
+
     private static String body(String quantity, String supplier, String date, String unitCost) {
         return """
                 {"quantity":%s,"supplier":%s,"transactionDate":%s,"unitCost":%s}
@@ -133,6 +190,12 @@ class StockControllerTest {
     private StockTransactionResponse response() {
         return new StockTransactionResponse(100L, 42L, "Flour", "kg", StockTransactionType.RECEIVE,
                 new BigDecimal("20"), new BigDecimal("3"), new BigDecimal("23"), "Supplier A",
-                new BigDecimal("2.50"), LocalDate.of(2026, 10, 6), 3L, Instant.parse("2026-10-06T14:00:00Z"));
+                new BigDecimal("2.50"), null, null, LocalDate.of(2026, 10, 6), 3L, Instant.parse("2026-10-06T14:00:00Z"));
+    }
+
+    private StockTransactionResponse removal() {
+        return new StockTransactionResponse(101L, 42L, "Flour", "kg", StockTransactionType.REMOVE,
+                new BigDecimal("-4"), new BigDecimal("23"), new BigDecimal("19"), null, null,
+                "USED", "Morning bake", LocalDate.of(2026, 10, 7), 3L, Instant.parse("2026-10-07T09:00:00Z"));
     }
 }

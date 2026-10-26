@@ -18,6 +18,8 @@ public record StockTransactionResponse(
         BigDecimal quantityAfter,
         String supplier,
         BigDecimal unitCost,
+        String reason,
+        String note,
         LocalDate transactionDate,
         Long userId,
         Instant createdAt
@@ -34,6 +36,8 @@ public record StockTransactionResponse(
                 t.getQuantityAfter(),
                 t.getSupplier(),
                 t.getUnitCost(),
+                t.getReason(),
+                t.getNote(),
                 t.getTransactionDate(),
                 t.getUserId(),
                 t.getCreatedAt() == null ? null : t.getCreatedAt().toInstant());
