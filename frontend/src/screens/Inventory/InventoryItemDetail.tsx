@@ -94,6 +94,7 @@ export function InventoryItemDetail() {
                       navigation.navigate('RemoveStock', {
                         itemId: item.id,
                         itemName: item.name,
+                        sku: item.sku,
                         unit: item.unit,
                         available: item.quantity,
                       })
