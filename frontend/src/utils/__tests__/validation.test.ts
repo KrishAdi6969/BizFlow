@@ -1,6 +1,7 @@
 import {
   validateEmail,
   validateNewPassword,
+  validateOtp,
   validatePasswordMatch,
   validateRequired,
 } from '../validation';
@@ -66,6 +67,23 @@ describe('Validation Utilities', () => {
 
     it('returns undefined when passwords match', () => {
       expect(validatePasswordMatch('password123', 'password123')).toBeUndefined();
+    });
+  });
+
+  describe('validateOtp', () => {
+    it('returns error when code is empty', () => {
+      expect(validateOtp('')).toBe('Reset code is required');
+      expect(validateOtp('   ')).toBe('Reset code is required');
+    });
+
+    it('returns error when code is not exactly 6 digits', () => {
+      expect(validateOtp('12345')).toBe('Reset code must be 6 digits');
+      expect(validateOtp('1234567')).toBe('Reset code must be 6 digits');
+      expect(validateOtp('12a456')).toBe('Reset code must be 6 digits');
+    });
+
+    it('returns undefined for a 6-digit code, including leading zeros', () => {
+      expect(validateOtp('012345')).toBeUndefined();
     });
   });
 });

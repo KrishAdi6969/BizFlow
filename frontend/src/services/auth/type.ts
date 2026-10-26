@@ -10,7 +10,12 @@ export type SignUpRequest = {
 
 export type PasswordResetRequest = { email: string };
 
-export type NewPasswordRequest = { password: string };
+export type NewPasswordRequest = {
+  email: string;
+  otp: string;
+  password: string;
+  confirmPassword: string;
+};
 
 export type AuthSession = {
   token: string;

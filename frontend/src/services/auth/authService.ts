@@ -201,14 +201,54 @@ export const authService = {
   signInWithGoogle: (): Promise<void> => notImplementedYet(),
 
   /**
-   * Request a password reset email link.
+   * Email a 6-digit reset code (POST /api/v1/auth/password/forgot).
+   * Backend answers 202 whether or not the account exists.
    */
-  requestPasswordReset: (request: PasswordResetRequest): Promise<void> =>
-    notImplementedYet(request),
+  requestPasswordReset: async (request: PasswordResetRequest): Promise<void> => {
+    const endpointUrl = `${API_BASE_URL}/api/v1/${ENDPOINTS.auth.forgotPassword.url}`;
+    const response = await fetch(endpointUrl, {
+      method: ENDPOINTS.auth.forgotPassword.method,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/plain, application/json, */*',
+      },
+      body: JSON.stringify({ email: request.email.trim() }),
+    });
+
+    if (!response.ok) {
+      const message = await parseErrorMessage(
+        response,
+        'Could not send a reset code. Please try again.',
+      );
+      throw new Error(message);
+    }
+  },
 
   /**
-   * Complete password reset with a new password.
+   * Set a new password using the emailed code (POST /api/v1/auth/password/reset).
    */
-  resetPassword: (request: NewPasswordRequest): Promise<void> =>
-    notImplementedYet(request),
+  resetPassword: async (request: NewPasswordRequest): Promise<void> => {
+    const endpointUrl = `${API_BASE_URL}/api/v1/${ENDPOINTS.auth.resetPassword.url}`;
+    const response = await fetch(endpointUrl, {
+      method: ENDPOINTS.auth.resetPassword.method,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/plain, application/json, */*',
+      },
+      body: JSON.stringify({
+        email: request.email.trim(),
+        otp: request.otp.trim(),
+        password: request.password,
+        confirmPassword: request.confirmPassword,
+      }),
+    });
+
+    if (!response.ok) {
+      const message = await parseErrorMessage(
+        response,
+        'Could not reset your password. Please try again.',
+      );
+      throw new Error(message);
+    }
+  },
 };

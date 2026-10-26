@@ -11,6 +11,14 @@ export const ENDPOINTS = {
         loginWithGoogle: {
             url: 'auth/google/login',
             method: 'POST',
+        },
+        forgotPassword: {
+            url: 'auth/password/forgot',
+            method: 'POST',
+        },
+        resetPassword: {
+            url: 'auth/password/reset',
+            method: 'POST',
         }
     }
 }

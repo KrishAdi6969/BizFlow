@@ -72,3 +72,16 @@ export function validatePasswordMatch(
   }
   return password === confirmation ? undefined : 'Passwords do not match';
 }
+
+/**
+ * Validates the 6-digit password reset code emailed by the backend.
+ *
+ * @param otp The code the user typed.
+ * @returns Error string or undefined if valid.
+ */
+export function validateOtp(otp: string): string | undefined {
+  if (!otp.trim()) {
+    return 'Reset code is required';
+  }
+  return /^\d{6}$/.test(otp.trim()) ? undefined : 'Reset code must be 6 digits';
+}

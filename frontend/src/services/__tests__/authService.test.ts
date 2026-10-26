@@ -109,6 +109,90 @@ describe('authService', () => {
     ).rejects.toThrow('Email already registered');
   });
 
+  it('requestPasswordReset posts the trimmed email to the forgot endpoint', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 202,
+      text: jest.fn().mockResolvedValue('If an account exists...'),
+    } as unknown as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
+
+    await authService.requestPasswordReset({ email: ' alice@bizflow.com ' });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/v1/auth/password/forgot`,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ email: 'alice@bizflow.com' }),
+      }),
+    );
+  });
+
+  it('requestPasswordReset surfaces the rate limit message', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      text: jest.fn().mockResolvedValue(
+        JSON.stringify({ errorCode: 429, errorMessage: 'Too many requests' }),
+      ),
+    } as unknown as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
+
+    await expect(
+      authService.requestPasswordReset({ email: 'alice@bizflow.com' }),
+    ).rejects.toThrow('Too many requests');
+  });
+
+  it('resetPassword posts email, code and both passwords to the reset endpoint', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      text: jest.fn().mockResolvedValue('Your password has been reset.'),
+    } as unknown as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
+
+    await authService.resetPassword({
+      email: 'alice@bizflow.com',
+      otp: ' 012345 ',
+      password: 'NewPassw0rd!',
+      confirmPassword: 'NewPassw0rd!',
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/v1/auth/password/reset`,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          email: 'alice@bizflow.com',
+          otp: '012345',
+          password: 'NewPassw0rd!',
+          confirmPassword: 'NewPassw0rd!',
+        }),
+      }),
+    );
+  });
+
+  it('resetPassword throws the backend message when the code is rejected', async () => {
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: jest.fn().mockResolvedValue(
+        JSON.stringify({ errorCode: 400, errorMessage: 'The reset code is incorrect or has expired.' }),
+      ),
+    } as unknown as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = mockFetch;
+
+    await expect(
+      authService.resetPassword({
+        email: 'alice@bizflow.com',
+        otp: '000000',
+        password: 'NewPassw0rd!',
+        confirmPassword: 'NewPassw0rd!',
+      }),
+    ).rejects.toThrow('The reset code is incorrect or has expired.');
+  });
+
   it('authenticatedFetch includes both Bearer token and BUSINESS_ID headers', async () => {
     (AsyncStorage.getItem as jest.Mock).mockImplementation(async (key: string) => {
       if (key === '@bizflow_token') {
