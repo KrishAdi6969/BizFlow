@@ -1,5 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { Image, ImageStyle, StyleProp, StyleSheet } from 'react-native';
+import { colors, spacing } from '../theme';
+
+const tealLogo = require('../assets/bizflow_teal.png');
+const blackLogo = require('../assets/bizflow_black.png');
+const whiteLogo = require('../assets/bizflow_white.png');
 
 type Props = {
   /**
@@ -8,49 +12,56 @@ type Props = {
    * @default 'auth'
    */
   variant?: 'auth' | 'header';
+  /**
+   * Color theme for the logo asset.
+   * - `'primary'`: Darker green/teal brand color (#0f766e) matching the app theme.
+   * - `'black'`: Black BizFlow logo.
+   * - `'white'`: White BizFlow logo for dark backgrounds.
+   * @default 'primary'
+   */
+  theme?: 'primary' | 'black' | 'white';
+  /**
+   * Optional custom style overrides.
+   */
+  style?: StyleProp<ImageStyle>;
 };
 
 /**
- * Brand logo component supporting full auth screen and compact header variants.
+ * BizFlow brand logo component supporting auth screen and compact header variants.
  */
-export function Logo({ variant = 'auth' }: Props) {
+export function Logo({ variant = 'auth', theme = 'primary', style }: Props) {
   const isHeader = variant === 'header';
+  const source =
+    theme === 'white' ? whiteLogo : theme === 'black' ? blackLogo : tealLogo;
 
   return (
-    <View style={[styles.box, isHeader ? styles.headerBox : styles.authBox]}>
-      <Text style={[styles.text, isHeader ? styles.headerText : styles.authText]}>
-        LOGO
-      </Text>
-    </View>
+    <Image
+      source={source}
+      accessibilityRole="image"
+      accessibilityLabel="BizFlow Logo"
+      resizeMode="contain"
+      style={[
+        isHeader ? styles.headerLogo : styles.authLogo,
+        theme === 'primary' && styles.primaryTint,
+        style,
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
-    borderRadius: radius,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  authBox: {
+  authLogo: {
     alignSelf: 'center',
-    width: 120,
-    height: 56,
+    width: 180,
+    height: 50,
     marginTop: spacing.xxl,
     marginBottom: spacing.xxl,
   },
-  headerBox: {
-    width: 78,
-    height: 40,
+  headerLogo: {
+    width: 116,
+    height: 32,
   },
-  text: {
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  authText: {
-    fontSize: 15,
-  },
-  headerText: {
-    fontSize: 13,
+  primaryTint: {
+    tintColor: colors.primary,
   },
 });
