@@ -13,6 +13,7 @@ import {
   StockTransactionType,
 } from '../../services/inventoryService';
 import { colors, fontSize, radius, spacing } from '../../theme';
+import { itemCount, packLabel } from '../../utils/inventoryFormat';
 
 const PAGE_SIZE = 50;
 
@@ -23,33 +24,43 @@ const FILTERS: { title: string; type?: StockTransactionType }[] = [
   { title: 'Adjust', type: 'ADJUST' },
 ];
 
-// COUNT_CORRECTION -> count correction
-const humanize = (value: string) => value.toLowerCase().replace(/_/g, ' ');
+const TITLES: Record<StockTransactionType, string> = {
+  RECEIVE: 'Stock received',
+  REMOVE: 'Stock removed',
+  ADJUST: 'Stock count adjusted',
+};
 
-function describe(entry: StockHistoryEntry): string {
-  switch (entry.type) {
-    case 'RECEIVE':
-      return entry.supplier ? `Received from ${entry.supplier}` : 'Received';
-    case 'REMOVE':
-      return entry.reason ? `Removed (${humanize(entry.reason)})` : 'Removed';
-    case 'ADJUST':
-      return entry.reason ? `Adjusted (${humanize(entry.reason)})` : 'Adjusted';
-  }
-}
+// COUNT_CORRECTION -> Count correction
+const humanize = (value: string) => {
+  const words = value.toLowerCase().replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+const formatMoney = (amount: number) =>
+  amount.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // YYYY-MM-DD -> DD/MM/YYYY
 const formatDate = (iso: string) => iso.split('-').reverse().join('/');
 
-const formatRecordedAt = (iso: string) => {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+/** The extra lines a card shows under the stock level, depending on what happened. */
+function details(entry: StockHistoryEntry): string[] {
+  const lines: string[] = [];
+  if (entry.type === 'RECEIVE') {
+    if (entry.supplier) lines.push(`From ${entry.supplier}`);
+    if (entry.unitCost !== null) lines.push(`Cost ${formatMoney(Number(entry.unitCost))} per item`);
+  } else if (entry.reason) {
+    lines.push(`Reason: ${humanize(entry.reason)}`);
+  }
+  if (entry.note) lines.push(`Note: ${entry.note}`);
+  return lines;
+}
 
 export function InventoryHistory() {
   const route = useRoute<any>();
   const itemId: number | undefined = route.params?.itemId;
   const itemName: string | undefined = route.params?.itemName;
+  const sku: string | null = route.params?.sku ?? null;
+  const unit: string = route.params?.unit ?? '';
   const { token, businessId, signOut } = useAuth();
 
   const [type, setType] = useState<StockTransactionType | undefined>();
@@ -98,7 +109,7 @@ export function InventoryHistory() {
   );
 
   return (
-    <Screen title={itemName ? `History - ${itemName}` : 'Inventory history'}>
+    <Screen title={itemName ? `History: ${packLabel(itemName, sku, unit)}` : 'Inventory history'}>
       <View style={styles.chips}>
         {FILTERS.map(filter => (
           <FilterChip
@@ -120,27 +131,41 @@ export function InventoryHistory() {
       ) : null}
 
       {entries.map((entry, index) => (
-        <View key={entry.id} style={[styles.row, index === 0 && styles.latest]}>
-          <View style={styles.details}>
-            <Text style={styles.title}>
-              {formatDate(entry.transactionDate)} {describe(entry)}
+        <View key={entry.id} style={[styles.card, index === 0 && styles.latest]}>
+          <View style={styles.header}>
+            <Text style={styles.title}>{TITLES[entry.type]}</Text>
+            <Text
+              style={[
+                styles.change,
+                { color: entry.quantityChange < 0 ? colors.error : colors.primary },
+              ]}
+            >
+              {entry.quantityChange > 0 ? '+' : ''}
+              {itemCount(entry.quantityChange)}
             </Text>
-            {itemId === undefined ? <Text style={styles.item}>{entry.itemName}</Text> : null}
-            <Text style={styles.meta}>
-              {entry.recordedBy} · {formatRecordedAt(entry.createdAt)}
-              {index === 0 ? ' · Latest' : ''}
-            </Text>
-            {entry.note ? <Text style={styles.meta}>{entry.note}</Text> : null}
           </View>
-          <Text
-            style={[
-              styles.quantity,
-              { color: entry.quantityChange < 0 ? colors.error : colors.primary },
-            ]}
-          >
-            {entry.quantityChange > 0 ? '+' : ''}
-            {entry.quantityChange} {entry.unit}
+
+          {/* On a single item's history the item is already in the title */}
+          {itemId === undefined ? (
+            <Text style={styles.item}>{packLabel(entry.itemName, entry.sku, entry.unit)}</Text>
+          ) : null}
+
+          <Text style={styles.stock}>
+            In stock: {entry.quantityBefore} → {itemCount(entry.quantityAfter)}
           </Text>
+
+          {details(entry).map(line => (
+            <Text key={line} style={styles.meta}>
+              {line}
+            </Text>
+          ))}
+
+          <View style={styles.footer}>
+            <Text style={styles.meta}>
+              {formatDate(entry.transactionDate)} · by {entry.recordedBy}
+            </Text>
+            {index === 0 ? <Text style={styles.badge}>Latest</Text> : null}
+          </View>
         </View>
       ))}
 
@@ -157,20 +182,32 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   loader: { marginVertical: spacing.lg },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  card: {
     padding: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius,
   },
-  latest: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
-  details: { flex: 1 },
-  title: { fontSize: fontSize.body, color: colors.text, fontWeight: '500' },
-  item: { fontSize: fontSize.small, color: colors.text },
+  latest: { borderColor: colors.primary },
+  header: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  title: { fontSize: fontSize.body, color: colors.text, fontWeight: '600', flexShrink: 1 },
+  change: { fontSize: fontSize.body, fontWeight: '600' },
+  item: { fontSize: fontSize.small, color: colors.text, marginTop: 2 },
+  stock: { fontSize: fontSize.small, color: colors.text, marginTop: spacing.xs },
   meta: { fontSize: fontSize.small, color: colors.muted, marginTop: 2 },
-  quantity: { fontSize: fontSize.body, fontWeight: '600' },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  badge: {
+    fontSize: fontSize.small,
+    color: colors.primary,
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius,
+    overflow: 'hidden',
+  },
 });

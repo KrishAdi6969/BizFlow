@@ -132,6 +132,8 @@ export function InventoryItemDetail() {
                     navigation.navigate('InventoryHistory', {
                       itemId: item.id,
                       itemName: item.name,
+                      sku: item.sku,
+                      unit: item.unit,
                     })
                   }
                 />

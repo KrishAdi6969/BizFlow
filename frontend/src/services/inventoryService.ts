@@ -91,6 +91,7 @@ export type StockHistoryEntry = {
   id: number;
   itemId: number;
   itemName: string;
+  sku: string | null;
   unit: string;
   type: StockTransactionType;
   quantityChange: number;
