@@ -105,6 +105,42 @@ describe('HomeScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('InventoryList');
   });
 
+  it('navigates to Analysis screen when Analysis card is pressed', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    const analysisCard = root.findByProps({ testID: 'analysis-module-card' });
+
+    await ReactTestRenderer.act(async () => {
+      analysisCard.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Analysis');
+  });
+
+  it('navigates to Audit screen when Audit card is pressed', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    const auditCard = root.findByProps({ testID: 'audit-module-card' });
+
+    await ReactTestRenderer.act(async () => {
+      auditCard.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Audit');
+  });
+
   it('navigates to Profile screen when profile icon U is pressed', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {

@@ -93,11 +93,10 @@ export function HomeScreen({
       navigation.navigate('Expenses');
     } else if (moduleName === 'Inventory') {
       navigation.navigate('InventoryList');
-    } else {
-      Alert.alert(
-        moduleName,
-        `${moduleName} section will be connected as backend endpoints are wired.`,
-      );
+    } else if (moduleName === 'Analysis') {
+      navigation.navigate('Analysis');
+    } else if (moduleName === 'Audit') {
+      navigation.navigate('Audit');
     }
   };
 
@@ -123,6 +122,7 @@ export function HomeScreen({
             <View style={styles.cardWrapper}>
               <ModuleCard
                 title="Analysis"
+                testID="analysis-module-card"
                 onPress={() => handleCardPress('Analysis')}
               />
             </View>
@@ -132,6 +132,7 @@ export function HomeScreen({
             <View style={styles.cardWrapper}>
               <ModuleCard
                 title="Audit"
+                testID="audit-module-card"
                 onPress={() => handleCardPress('Audit')}
               />
             </View>

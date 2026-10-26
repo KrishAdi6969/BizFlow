@@ -36,6 +36,8 @@ export type RootStackParamList = {
   Home: undefined;
   Profile: undefined;
   Settings: undefined;
+  Analysis: undefined;
+  Audit: undefined;
   Equipment: undefined;
   /** `previewDenied` forces the access denied view until role-based login exists. */
   Expenses: { previewDenied?: boolean } | undefined;
