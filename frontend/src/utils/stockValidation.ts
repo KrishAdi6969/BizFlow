@@ -25,11 +25,23 @@ export function validateStockDate(value: string): string | undefined {
     : undefined;
 }
 
-/** Greater than zero, up to 3 decimal places (matches the backend's DECIMAL(12,3)). */
+/** Quantities count items (packs), so they are whole numbers greater than zero. */
 export function validateStockQuantity(value: string): string | undefined {
+  return /^\d{1,9}$/.test(value.trim()) && Number(value) > 0
+    ? undefined
+    : 'Enter a whole number of items greater than 0.';
+}
+
+/** Whole number of items, 0 or more (opening quantity, min. level). */
+export function validateItemCount(value: string): string | undefined {
+  return /^\d{1,9}$/.test(value.trim()) ? undefined : 'Enter a whole number of items, 0 or more.';
+}
+
+/** SKU is the pack size: a number greater than 0, up to 3 decimal places (e.g. 1, 0.5, 500). */
+export function validateSku(value: string): string | undefined {
   return /^\d{1,9}(\.\d{1,3})?$/.test(value.trim()) && Number(value) > 0
     ? undefined
-    : 'Enter a quantity greater than 0 with up to 3 decimal places.';
+    : 'Enter the pack size as a number greater than 0, e.g. 1 or 0.5.';
 }
 
 /** 0 or more, up to 2 decimal places. */

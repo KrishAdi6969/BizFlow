@@ -7,6 +7,7 @@ export type Auth = { token: string; businessId: number };
 export type InventoryRow = {
   itemId: number;
   name: string;
+  sku: string | null;
   unit: string;
   quantity: number;
   low: boolean;
@@ -16,7 +17,7 @@ export type Option = { id: number; name: string };
 
 export type ItemInput = {
   name: string;
-  sku?: string;
+  sku: number; // pack size, e.g. 1 for a 1 kg bag
   categoryId: number;
   unit: string;
   quantity?: number; // used on create only
