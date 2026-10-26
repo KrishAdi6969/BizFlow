@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing } from '../theme';
 import { Logo } from './Logo';
 
 type Props = {
-  /** Callback fired when the user taps the Profile icon ('U'). */
+  /** Callback fired when the user taps the Profile icon. */
   onPressProfile?: () => void;
   /** Callback fired when the user taps the Settings icon ('G'). */
   onPressSettings?: () => void;
@@ -11,6 +11,10 @@ type Props = {
   onPressAlerts?: () => void;
   /** When true, displays an unread indicator dot on the alerts icon. */
   hasUnreadAlerts?: boolean;
+  /** Optional profile avatar image URL. */
+  avatarUrl?: string;
+  /** User name initial fallback displayed when no avatar image is available. */
+  avatarInitial?: string;
 };
 
 /**
@@ -22,6 +26,8 @@ export function HomeHeader({
   onPressSettings,
   onPressAlerts,
   hasUnreadAlerts = false,
+  avatarUrl,
+  avatarInitial = 'U',
 }: Props) {
   return (
     <View style={styles.container}>
@@ -35,7 +41,14 @@ export function HomeHeader({
           onPress={onPressProfile}
           style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
         >
-          <Text style={styles.iconLetter}>U</Text>
+          {avatarUrl ? (
+            <Image
+              source={{ uri: avatarUrl }}
+              style={styles.headerAvatarImage}
+            />
+          ) : (
+            <Text style={styles.iconLetter}>{avatarInitial}</Text>
+          )}
         </Pressable>
 
         <Pressable
@@ -88,6 +101,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'hidden',
+  },
+  headerAvatarImage: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
   },
   pressed: {
     opacity: 0.7,

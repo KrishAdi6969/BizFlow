@@ -19,6 +19,7 @@ const mockUser = {
   fullName: 'Alice Smith',
   email: 'alice@example.com',
   role: 'MANAGER' as const,
+  companyName: 'Acme Corp',
 };
 
 jest.mock('../../../context/AuthContext', () => ({
@@ -46,6 +47,7 @@ describe('ProfileScreen', () => {
 
     expect(texts).toContain('Alice Smith');
     expect(texts).toContain('alice@example.com');
+    expect(texts).toContain('Acme Corp');
     expect(texts).toContain('MANAGER');
     expect(texts).toContain('Photo');
   });

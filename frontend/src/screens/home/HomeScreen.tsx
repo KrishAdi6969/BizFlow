@@ -14,6 +14,7 @@ import {
   ModuleCard,
 } from '../../components';
 import { useAppNavigation } from '../../navigation/routes';
+import { useAuth } from '../../context/AuthContext';
 import { HomeSummary, homeService } from '../../services/homeService';
 import { colors, spacing } from '../../theme';
 
@@ -51,6 +52,7 @@ export function HomeScreen({
   initialLoading = true,
 }: Props) {
   const navigation = useAppNavigation();
+  const { user } = useAuth();
 
   const [loading, setLoading] = useState(initialLoading);
   const [summary, setSummary] = useState<HomeSummary | null>(null);
@@ -107,6 +109,8 @@ export function HomeScreen({
         onPressSettings={() => navigation.navigate('Settings')}
         onPressAlerts={() => setShowAlerts(true)}
         hasUnreadAlerts={(summary?.unreadAlertsCount ?? 0) > 0}
+        avatarUrl={user?.avatarUrl}
+        avatarInitial={user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : 'U'}
       />
 
       <View style={styles.content}>

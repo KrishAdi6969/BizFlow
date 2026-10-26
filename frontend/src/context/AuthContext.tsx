@@ -21,6 +21,8 @@ export type AuthUser = {
   fullName: string;
   role: UserRole;
   businessId?: string;
+  /** Organizational affiliation. Managed at the business tenant level. */
+  companyName?: string;
   avatarUrl?: string;
 };
 
@@ -90,6 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   email: 'user@example.com',
                   fullName: 'BizFlow User',
                   role: 'BUSINESS_OWNER',
+                  companyName: storedBusinessId
+                    ? `Business #${storedBusinessId}`
+                    : 'Assigned Business',
                   businessId: storedBusinessId ?? undefined,
                 });
               }
@@ -129,15 +134,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionToken?: string,
         sessionBusinessId?: string,
       ) => {
-        const effectiveUser: AuthUser = authenticatedUser ?? {
-          id: 'mock-user-1',
-          email: 'user@example.com',
-          fullName: 'Jane Doe',
-          role: 'BUSINESS_OWNER',
-        };
-        const effectiveToken = sessionToken ?? 'mock-token';
         const effectiveBusinessId =
-          sessionBusinessId ?? effectiveUser.businessId ?? '1';
+          sessionBusinessId ?? authenticatedUser?.businessId ?? '1';
+        const effectiveUser: AuthUser = authenticatedUser
+          ? {
+              ...authenticatedUser,
+              companyName:
+                authenticatedUser.companyName ??
+                (effectiveBusinessId
+                  ? `Business #${effectiveBusinessId}`
+                  : 'Assigned Business'),
+            }
+          : {
+              id: 'mock-user-1',
+              email: 'user@example.com',
+              fullName: 'Jane Doe',
+              role: 'BUSINESS_OWNER',
+              companyName: `Business #${effectiveBusinessId}`,
+            };
+        const effectiveToken = sessionToken ?? 'mock-token';
 
         setUser(effectiveUser);
         setToken(effectiveToken);

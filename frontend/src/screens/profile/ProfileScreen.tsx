@@ -19,6 +19,10 @@ import { validateEmail, validateRequired } from '../../utils/validation';
 export function ProfileScreen() {
   const { user, updateUser } = useAuth();
 
+  const companyName =
+    user?.companyName ??
+    (user?.businessId ? `Business #${user.businessId}` : 'Assigned Business');
+
   const [isEditing, setIsEditing] = useState(false);
   const [fullName, setFullName] = useState(user?.fullName ?? 'Example User');
   const [email, setEmail] = useState(user?.email ?? 'user@example.com');
@@ -116,6 +120,12 @@ export function ProfileScreen() {
           <View style={styles.divider} />
 
           <View style={styles.detailSection}>
+            <Text style={styles.label}>Company</Text>
+            <Text style={styles.value}>{companyName}</Text>
+          </View>
+          <View style={styles.divider} />
+
+          <View style={styles.detailSection}>
             <Text style={styles.label}>Role</Text>
             <Text style={styles.value}>
               {user?.role
@@ -155,6 +165,14 @@ export function ProfileScreen() {
             keyboardType="email-address"
             autoCapitalize="none"
           />
+
+          {/* Company affiliation is scoped to the business tenant and managed at the organization level */}
+          <View style={styles.detailSection}>
+            <Text style={styles.label}>Company</Text>
+            <Text style={styles.readOnlyRole}>
+              {companyName} (Organization)
+            </Text>
+          </View>
 
           <View style={styles.detailSection}>
             <Text style={styles.label}>Role</Text>

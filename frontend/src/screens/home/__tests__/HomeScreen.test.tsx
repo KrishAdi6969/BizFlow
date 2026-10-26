@@ -12,6 +12,21 @@ jest.mock('../../../navigation/routes', () => ({
   }),
 }));
 
+jest.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      id: '1',
+      fullName: 'Alice Smith',
+      email: 'alice@example.com',
+      role: 'BUSINESS_OWNER',
+      companyName: 'BizFlow Enterprise',
+    },
+    token: 'test-token',
+    businessId: '1',
+    isSignedIn: true,
+  }),
+}));
+
 describe('HomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -141,7 +156,7 @@ describe('HomeScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Audit');
   });
 
-  it('navigates to Profile screen when profile icon U is pressed', async () => {
+  it('renders user dynamic initial and navigates to Profile screen when pressed', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -151,6 +166,8 @@ describe('HomeScreen', () => {
 
     const root = renderer!.root;
     const profileButton = root.findByProps({ testID: 'home-profile-button' });
+    const profileTexts = profileButton.findAllByType(Text).map(t => t.props.children);
+    expect(profileTexts).toContain('A');
 
     await ReactTestRenderer.act(async () => {
       profileButton.props.onPress();
