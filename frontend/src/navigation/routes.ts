@@ -34,6 +34,10 @@ export type RootStackParamList = {
   /** `email` is carried over from ResetPassword so the user doesn't retype it. */
   NewPassword: { email: string };
   Home: undefined;
+  Profile: undefined;
+  Settings: undefined;
+  Analysis: undefined;
+  Audit: undefined;
   Equipment: undefined;
   /** `previewDenied` forces the access denied view until role-based login exists. */
   Expenses: { previewDenied?: boolean } | undefined;
@@ -43,9 +47,15 @@ export type RootStackParamList = {
   InventoryList: undefined;
   ItemDetail: { itemId: number };
   AddEditItem: { itemId?: number } | undefined;
-  ReceiveStock: { itemId: number; itemName: string; unit: string };
-  RemoveStock: { itemId: number; itemName: string; unit: string; available: number };
-  AdjustStock: { itemId: number; itemName: string; unit: string; current: number };
+  ReceiveStock: { itemId: number; itemName: string; sku: string | null; unit: string };
+  RemoveStock: {
+    itemId: number;
+    itemName: string;
+    sku: string | null;
+    unit: string;
+    available: number;
+  };
+  AdjustStock: { itemId: number; itemName: string; sku: string | null; unit: string; current: number };
   /** Without an item, shows history for the whole business. */
   InventoryHistory: { itemId: number; itemName: string } | undefined;
 };

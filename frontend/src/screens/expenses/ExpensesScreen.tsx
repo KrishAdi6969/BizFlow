@@ -1,3 +1,5 @@
+import { useApiResource } from '../../hooks/useApiResource';
+import { ApiLoadState } from '../../components/ApiLoadState';
 import { useCallback, useEffect, useState } from 'react';
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,8 +18,8 @@ import { colors, fontSize, radius, spacing } from '../../theme';
 type Category = ExpenseCategory;
 const categories: Category[] = ['Inventory', 'Maintenance', 'Others'];
 const months = Array.from({ length: 12 }, (_, month) => ({
-  value: `2026-${String(month + 1).padStart(2, '0')}`,
-  label: new Date(2026, month, 1).toLocaleDateString('en', {
+  value: `${new Date().getFullYear()}-${String(month + 1).padStart(2, '0')}`,
+  label: new Date(new Date().getFullYear(), month, 1).toLocaleDateString('en', {
     month: 'long',
     year: 'numeric',
   }),
@@ -25,25 +27,31 @@ const months = Array.from({ length: 12 }, (_, month) => ({
 
 export function ExpensesScreen() {
   const [category, setCategory] = useState<Category>('Inventory');
-  const { expenses, month, setMonth } = useExpenses();
+  const { month, setMonth } = useExpenses();
   const navigation = useAppNavigation();
   const [others, setOthers] = useState<Expense[]>([]);
   const [othersError, setOthersError] = useState<string>();
-  const visible =
-    category === 'Others'
-      ? others
-      : expenses.filter(
-          expense =>
-            expense.category === category &&
-            (category !== 'Inventory' || expense.month === month),
-        );
-  const total = visible.reduce((sum, expense) => sum + expense.amount, 0);
   const { user } = useAuth();
   const route = useRoute<RouteProp<RootStackParamList, 'Expenses'>>();
   // Story #30: only owners and managers can view expenses.
   const canViewExpenses =
     !route.params?.previewDenied &&
     (user?.role === 'BUSINESS_OWNER' || user?.role === 'MANAGER');
+
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      expenseService.list(
+        category === 'Maintenance' ? 'Maintenance' : 'Inventory',
+        category === 'Inventory' ? month : undefined,
+        signal,
+      ),
+    [category, month],
+  );
+  const resource = useApiResource(
+    category === 'Others' || !canViewExpenses ? null : load,
+  );
+  const visible = category === 'Others' ? others : resource.data ?? [];
+  const total = visible.reduce((sum, expense) => sum + expense.amount, 0);
 
   const loadOthers = useCallback(async () => {
     try {
@@ -80,6 +88,7 @@ export function ExpensesScreen() {
         <Pressable
           key={tab}
           accessibilityRole="tab"
+          accessibilityLabel={tab}
           accessibilityState={{ selected: category === tab }}
           onPress={() => {
             setCategory(tab);
@@ -126,8 +135,9 @@ export function ExpensesScreen() {
           value={month}
           options={[
             ...new Set([
+              month,
               ...months.map(option => option.value),
-              ...expenses.map(expense => expense.month),
+              ...visible.map(expense => expense.month),
             ]),
           ]
             .sort()
@@ -144,9 +154,13 @@ export function ExpensesScreen() {
           }}
         />
       )}
+      {category !== 'Others' && <ApiLoadState {...resource} />}
       {visible.map(expense => (
         <View key={expense.id} style={styles.row}>
           <View style={styles.details}>
+            {category === 'Maintenance' && (
+              <Text style={styles.description}>{expense.name}</Text>
+            )}
             <Text style={styles.description}>{expense.description}</Text>
             {expense.repairDate && (
               <Text style={styles.repairDate}>
@@ -160,25 +174,25 @@ export function ExpensesScreen() {
       {category === 'Others' && othersError && (
         <Banner message={othersError} variant="error" />
       )}
-      {visible.length === 0 && (
-        <Text style={styles.hint}>
-          {category === 'Inventory'
-            ? 'No expenses for this month.'
-            : 'No expenses yet.'}
-        </Text>
-      )}
+      {visible.length === 0 &&
+        (category === 'Others'
+          ? !othersError
+          : !resource.loading && !resource.error) && (
+          <Text style={styles.hint}>
+            {category === 'Inventory'
+              ? 'No expenses for this month.'
+              : 'No expenses yet.'}
+          </Text>
+        )}
       {category === 'Inventory' && (
         <Text style={styles.hint}>Qty from inventory (read-only)</Text>
       )}
-      {category === 'Inventory' && (
+      {category === 'Inventory' && !resource.loading && !resource.error && (
         <View style={styles.summary}>
           <Text style={styles.total}>Total: {total.toFixed(2)}</Text>
           <Text style={styles.hint}>DD/MM/YYYY</Text>
         </View>
       )}
-      <Text style={styles.notice}>
-        Preview data. Added expenses are kept for this signed-in session only.
-      </Text>
       {category === 'Others' ? (
         <OtherExpenseForm onAdded={loadOthers} />
       ) : (

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
@@ -15,9 +16,12 @@ import {
   SessionExpiredError,
   updateItem,
 } from '../../services/inventoryService';
+import { spacing } from '../../theme';
+import { validateItemCount, validateSku } from '../../utils/stockValidation';
 
 type Errors = {
   name?: string;
+  sku?: string;
   category?: string;
   unit?: string;
   quantity?: string;
@@ -90,26 +94,22 @@ export function AddEditItem() {
     if (!name.trim()) next.name = 'Required';
     if (!category) next.category = 'Please select a category';
     if (!unit.trim()) next.unit = 'Required';
+    next.sku = validateSku(sku.replace(',', '.'));
+    if (!isEdit) next.quantity = validateItemCount(quantity);
+    next.minLevel = validateItemCount(minLevel);
 
-    const qty = Number(quantity.replace(',', '.'));
-    if (!isEdit && (quantity.trim() === '' || Number.isNaN(qty) || qty < 0)) {
-      next.quantity = 'Must be 0 or more';
-    }
-
-    const min = Number(minLevel.replace(',', '.'));
-    if (minLevel.trim() === '' || Number.isNaN(min) || min < 0) {
-      next.minLevel = 'Must be 0 or more';
-    }
+    const qty = Number(quantity);
+    const min = Number(minLevel);
 
     setErrors(next);
     setFormError('');
-    if (Object.keys(next).length > 0) return;
+    if (Object.values(next).some(Boolean)) return;
 
     setSaving(true);
     try {
       const input = {
         name: name.trim(),
-        sku: sku.trim() || undefined,
+        sku: Number(sku.replace(',', '.')),
         categoryId: Number(category),
         unit: unit.trim(),
         minLevel: min,
@@ -141,13 +141,6 @@ export function AddEditItem() {
         error={errors.name}
       />
 
-      <TextField
-        label="SKU"
-        value={sku}
-        onChangeText={setSku}
-        autoCapitalize="characters"
-      />
-
       <SelectField
         label="Category"
         value={category}
@@ -155,30 +148,45 @@ export function AddEditItem() {
         onChange={setCategory}
       />
 
-      <TextField
-        label="Unit"
-        placeholder="e.g. kg, L, pc"
-        value={unit}
-        onChangeText={setUnit}
-        maxLength={10}
-        error={errors.unit}
-      />
+      {/* SKU and unit together describe one pack, e.g. 1 + kg = a 1 kg bag */}
+      <View style={styles.pack}>
+        <View style={styles.sku}>
+          <TextField
+            label="SKU (pack size)"
+            placeholder="e.g. 1"
+            value={sku}
+            onChangeText={setSku}
+            keyboardType="decimal-pad"
+            error={errors.sku}
+          />
+        </View>
+        <View style={styles.unit}>
+          <TextField
+            label="Unit"
+            placeholder="e.g. kg, L"
+            value={unit}
+            onChangeText={setUnit}
+            maxLength={10}
+            error={errors.unit}
+          />
+        </View>
+      </View>
 
       {!isEdit ? (
         <TextField
-          label="Opening quantity"
+          label="Opening quantity (items)"
           value={quantity}
           onChangeText={setQuantity}
-          keyboardType="decimal-pad"
+          keyboardType="number-pad"
           error={errors.quantity}
         />
       ) : null}
 
       <TextField
-        label="Min. level"
+        label="Min. level (items)"
         value={minLevel}
         onChangeText={setMinLevel}
-        keyboardType="decimal-pad"
+        keyboardType="number-pad"
         error={errors.minLevel}
       />
 
@@ -190,3 +198,9 @@ export function AddEditItem() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  pack: { flexDirection: 'row', gap: spacing.sm },
+  sku: { flex: 3 },
+  unit: { flex: 2 },
+});

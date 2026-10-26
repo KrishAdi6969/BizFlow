@@ -260,10 +260,10 @@ class StockServiceImplTest {
         when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = service.adjust(EMAIL, ITEM_ID,
-                new AdjustStockRequest(new BigDecimal("5.5"), AdjustmentReason.FOUND, null));
+                new AdjustStockRequest(new BigDecimal("5"), AdjustmentReason.FOUND, null));
 
-        assertThat(oil.getQuantity()).isEqualByComparingTo("5.5");
-        assertThat(response.quantityChange()).isEqualByComparingTo("3.5");
+        assertThat(oil.getQuantity()).isEqualByComparingTo("5");
+        assertThat(response.quantityChange()).isEqualByComparingTo("3");
     }
 
     @Test

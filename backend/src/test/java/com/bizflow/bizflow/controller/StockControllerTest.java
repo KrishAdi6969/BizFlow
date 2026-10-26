@@ -98,7 +98,7 @@ class StockControllerTest {
                 Arguments.of("quantity", body("null", "null", today, "2.50")),
                 Arguments.of("quantity", body("0", "null", today, "2.50")),
                 Arguments.of("quantity", body("-1", "null", today, "2.50")),
-                Arguments.of("quantity", body("1.0001", "null", today, "2.50")),
+                Arguments.of("quantity", body("1.5", "null", today, "2.50")),
                 Arguments.of("quantity", body("1000000000", "null", today, "2.50")),
                 Arguments.of("transactionDate", body("20", "null", "null", "2.50")),
                 Arguments.of("transactionDate", body("20", "null", tomorrow, "2.50")),
@@ -160,7 +160,7 @@ class StockControllerTest {
                 Arguments.of("quantity", "{\"quantity\":null,\"reason\":\"USED\"}"),
                 Arguments.of("quantity", "{\"quantity\":0,\"reason\":\"USED\"}"),
                 Arguments.of("quantity", "{\"quantity\":-2,\"reason\":\"USED\"}"),
-                Arguments.of("quantity", "{\"quantity\":1.0001,\"reason\":\"USED\"}"),
+                Arguments.of("quantity", "{\"quantity\":1.5,\"reason\":\"USED\"}"),
                 Arguments.of("reason", "{\"quantity\":1}"),
                 Arguments.of("note", "{\"quantity\":1,\"reason\":\"USED\",\"note\":\"" + "x".repeat(256) + "\"}"));
     }
@@ -223,7 +223,7 @@ class StockControllerTest {
         return Stream.of(
                 Arguments.of("countedQuantity", "{\"reason\":\"COUNT_CORRECTION\"}"),
                 Arguments.of("countedQuantity", "{\"countedQuantity\":-1,\"reason\":\"COUNT_CORRECTION\"}"),
-                Arguments.of("countedQuantity", "{\"countedQuantity\":1.0001,\"reason\":\"COUNT_CORRECTION\"}"),
+                Arguments.of("countedQuantity", "{\"countedQuantity\":1.5,\"reason\":\"COUNT_CORRECTION\"}"),
                 Arguments.of("countedQuantity", "{\"countedQuantity\":1000000000,\"reason\":\"COUNT_CORRECTION\"}"),
                 Arguments.of("reason", "{\"countedQuantity\":1}"),
                 Arguments.of("note", "{\"countedQuantity\":1,\"reason\":\"OTHER\",\"note\":\"" + "x".repeat(256) + "\"}"));

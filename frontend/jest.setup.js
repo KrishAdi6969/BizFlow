@@ -1,4 +1,6 @@
 /* eslint-env jest */
+jest.setTimeout(20000);
+
 require('react-native-safe-area-context/jest/mock');
 
 jest.mock(
@@ -36,4 +38,24 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     default: mockStorage,
     ...mockStorage,
   };
+});
+
+jest.mock('lucide-react-native', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return new Proxy(
+    {},
+    {
+      get: (_target, prop) => {
+        if (prop === '__esModule') return true;
+        const IconComponent = (props) =>
+          React.createElement(View, {
+            testID: `lucide-icon-${String(prop)}`,
+            ...props,
+          });
+        IconComponent.displayName = String(prop);
+        return IconComponent;
+      },
+    },
+  );
 });

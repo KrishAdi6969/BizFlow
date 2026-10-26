@@ -1,33 +1,46 @@
-﻿import { useState } from 'react';
+import {
+  equipmentService,
+  Equipment,
+  CreateEquipment,
+} from '../../services/equipmentService';
+import { useApiResource } from '../../hooks/useApiResource';
+import { ApiLoadState } from '../../components/ApiLoadState';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Screen, TextField } from '../../components';
+import { Banner, Button, Screen, TextField } from '../../components';
 import { useForm } from '../../hooks/useForm';
 import { colors, fontSize, radius, spacing } from '../../theme';
 import { validateRequired } from '../../utils/validation';
 
-type Equipment = { name: string; company: string; cost: number };
-
 export function EquipmentScreen() {
-  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const load = useCallback(
+    (signal: AbortSignal) => equipmentService.list(signal),
+    [],
+  );
+  const resource = useApiResource(load);
+  const equipment = resource.data ?? [];
   const [formVersion, setFormVersion] = useState(0);
 
   return (
     <Screen title="Equipment">
-      <EquipmentForm
-        key={formVersion}
-        onSave={entry => {
-          setEquipment(current => [...current, entry]);
-          setFormVersion(current => current + 1);
-        }}
-      />
-      <Text style={styles.notice}>
-        Equipment is kept only while this screen is open.
-      </Text>
-      {equipment.length > 0 && (
-        <Text style={styles.heading}>Added equipment</Text>
+      <ApiLoadState {...resource} />
+      {!resource.loading && !resource.error && (
+        <EquipmentForm
+          key={formVersion}
+          onSave={() => {
+            resource.retry();
+            setFormVersion(current => current + 1);
+          }}
+        />
       )}
-      {equipment.map((entry, index) => (
-        <View key={index} style={styles.card}>
+      {!resource.loading && !resource.error && equipment.length === 0 && (
+        <Text style={styles.notice}>
+          No equipment yet. Add your first item above.
+        </Text>
+      )}
+      {equipment.length > 0 && <Text style={styles.heading}>Equipment</Text>}
+      {equipment.map(entry => (
+        <View key={entry.id} style={styles.card}>
           <View style={styles.details}>
             <Text style={styles.name}>{entry.name}</Text>
             <Text style={styles.company}>{entry.company}</Text>
@@ -40,15 +53,24 @@ export function EquipmentScreen() {
 }
 
 function EquipmentForm({ onSave }: { onSave: (entry: Equipment) => void }) {
-  const { field, handleSubmit, submitting } = useForm(
+  const saving = useRef(false);
+  const { field, handleSubmit, submitting, submitError } = useForm(
     { name: '', company: '', cost: '' },
     values => ({
-      name: validateRequired(values.name, 'Name'),
-      company: validateRequired(values.company, 'Company'),
+      name:
+        validateRequired(values.name, 'Name') ||
+        (values.name.trim().length > 50
+          ? 'Name must be at most 50 characters.'
+          : undefined),
+      company:
+        validateRequired(values.company, 'Company') ||
+        (values.company.trim().length > 255
+          ? 'Company must be at most 255 characters.'
+          : undefined),
       cost:
         /^\d+(\.\d{1,2})?$/.test(values.cost) &&
         Number(values.cost) > 0 &&
-        Number(values.cost) <= Number.MAX_SAFE_INTEGER / 100
+        Number(values.cost) <= 9999999999999.99
           ? undefined
           : 'Enter a cost greater than 0 with up to two decimal places.',
     }),
@@ -73,15 +95,25 @@ function EquipmentForm({ onSave }: { onSave: (entry: Equipment) => void }) {
         keyboardType="decimal-pad"
         {...field('cost')}
       />
+      {submitError && <Banner variant="error" message={submitError} />}
       <Button
         title="Save equipment"
         loading={submitting}
         onPress={handleSubmit(async values => {
-          onSave({
+          if (saving.current) {
+            return;
+          }
+          saving.current = true;
+          const entry: CreateEquipment = {
             name: values.name.trim(),
             company: values.company.trim(),
             cost: Math.round(Number(values.cost) * 100) / 100,
-          });
+          };
+          try {
+            onSave(await equipmentService.create(entry));
+          } finally {
+            saving.current = false;
+          }
         })}
       />
     </View>

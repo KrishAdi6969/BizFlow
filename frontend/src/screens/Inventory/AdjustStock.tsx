@@ -14,7 +14,8 @@ import {
   SessionExpiredError,
 } from '../../services/inventoryService';
 import { colors, fontSize, spacing } from '../../theme';
-import { validateCountedQuantity } from '../../utils/stockValidation';
+import { itemCount, packLabel } from '../../utils/inventoryFormat';
+import { validateItemCount } from '../../utils/stockValidation';
 
 const REASONS: { label: string; value: AdjustmentReason }[] = [
   { label: 'Count correction', value: 'COUNT_CORRECTION' },
@@ -25,25 +26,29 @@ const REASONS: { label: string; value: AdjustmentReason }[] = [
   { label: 'Other', value: 'OTHER' },
 ];
 
-// Rounds away floating point noise (e.g. 0.1 + 0.2) to the 3 decimals the backend stores
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
 export function AdjustStock() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const {
     itemId,
     itemName,
+    sku,
     unit,
     current,
-  }: { itemId: number; itemName: string; unit: string; current: number } = route.params;
+  }: {
+    itemId: number;
+    itemName: string;
+    sku: string | null;
+    unit: string;
+    current: number;
+  } = route.params;
   const { token, businessId, signOut } = useAuth();
 
   const { field, handleSubmit, submitError, submitting } = useForm(
     { counted: '', reason: '', note: '' },
     values => ({
       counted:
-        validateCountedQuantity(values.counted) ??
+        validateItemCount(values.counted) ??
         (Number(values.counted) === current
           ? 'Matches the current quantity; nothing to adjust.'
           : undefined),
@@ -60,9 +65,7 @@ export function AdjustStock() {
   const reason = field('reason');
 
   const change =
-    validateCountedQuantity(counted.value) === undefined
-      ? round3(Number(counted.value) - current)
-      : null;
+    validateItemCount(counted.value) === undefined ? Number(counted.value) - current : null;
 
   const save = handleSubmit(async values => {
     if (!token || !businessId) return;
@@ -85,12 +88,12 @@ export function AdjustStock() {
       {submitError ? <Banner message={submitError} variant="error" /> : null}
       {reason.error ? <Banner message={reason.error} variant="error" /> : null}
 
-      <DetailRow label="Item" value={itemName} />
-      <DetailRow label="Current quantity" value={`${current} ${unit}`} />
+      <DetailRow label="Item" value={packLabel(itemName, sku, unit)} />
+      <DetailRow label="Current quantity" value={itemCount(current)} />
 
       <TextField
-        label={`Counted quantity (${unit})`}
-        keyboardType="decimal-pad"
+        label="Counted quantity (items)"
+        keyboardType="number-pad"
         {...counted}
       />
 
@@ -111,7 +114,7 @@ export function AdjustStock() {
       {change !== null && change !== 0 ? (
         <Text style={styles.change}>
           Change: {change > 0 ? '+' : ''}
-          {change} {unit}
+          {itemCount(change)}
         </Text>
       ) : null}
 

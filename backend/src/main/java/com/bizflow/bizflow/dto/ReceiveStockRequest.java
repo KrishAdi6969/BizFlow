@@ -8,7 +8,7 @@ import java.time.LocalDate;
 public record ReceiveStockRequest(
         @NotNull(message = "Quantity received is required.")
         @DecimalMin(value = "0", inclusive = false, message = "Quantity received must be greater than zero.")
-        @Digits(integer = 9, fraction = 3, message = "Quantity received must have at most 9 whole digits and 3 decimal places.")
+        @Digits(integer = 9, fraction = 0, message = "Quantity received must be a whole number of items.")
         BigDecimal quantity,
 
         @Size(max = 100, message = "Supplier must be at most 100 characters.")

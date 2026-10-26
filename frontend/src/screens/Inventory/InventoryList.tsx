@@ -17,6 +17,7 @@ import {
   SessionExpiredError,
 } from '../../services/inventoryService';
 import { colors, fontSize, radius, spacing } from '../../theme';
+import { itemCount, packLabel } from '../../utils/inventoryFormat';
 
 export function InventoryList() {
   const navigation = useNavigation<any>();
@@ -142,8 +143,8 @@ export function InventoryList() {
           {items.map(item => (
             <InventoryRow
               key={item.itemId}
-              name={item.name}
-              quantity={`${item.quantity} ${item.unit}`}
+              name={packLabel(item.name, item.sku, item.unit)}
+              quantity={itemCount(item.quantity)}
               low={item.low}
               onPress={() => navigation.navigate('ItemDetail', { itemId: item.itemId })}
             />
