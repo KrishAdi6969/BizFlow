@@ -35,3 +35,65 @@ export async function apiFetch(
   }
   return response;
 }
+
+export async function requestJson(
+  path: string,
+  options: RequestInit = {},
+): Promise<unknown> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  options.signal?.addEventListener('abort', abort);
+  if (options.signal?.aborted) {
+    abort();
+  }
+  const timeout = setTimeout(abort, 15000);
+  try {
+    let response: Response;
+    let responseText: string;
+    // Only transport errors belong here; HTTP errors are handled below.
+    try {
+      response = await authService.authenticatedFetch(path, {
+        ...options,
+        signal: controller.signal,
+      });
+      responseText = await response.text();
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error(
+          'The request was interrupted or timed out. Please try again.',
+        );
+      }
+      if (error instanceof TypeError) {
+        throw new Error(
+          'Cannot reach the server. Check your connection and try again.',
+        );
+      }
+      throw error;
+    }
+    let data: unknown;
+    try {
+      data = responseText ? JSON.parse(responseText) : null;
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      const message =
+        data &&
+        typeof data === 'object' &&
+        'errorMessage' in data &&
+        typeof data.errorMessage === 'string'
+          ? data.errorMessage
+          : undefined;
+      throw new Error(
+        message ||
+          (response.status === 401 || response.status === 403
+            ? 'Access denied. Sign out and log in again with a business account.'
+            : 'The server could not complete the request. Please try again.'),
+      );
+    }
+    return data;
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener('abort', abort);
+  }
+}

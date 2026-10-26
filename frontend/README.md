@@ -96,44 +96,61 @@ To learn more about React Native, take a look at the following resources:
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
 
-## Expenses screen
+## Expenses API integration
 
-After signing in, tap **Expenses** on Home. The screen reuses the shared `Screen`,
-`ScreenHeader`, `Button`, `TextField`, `ListOption`, `useForm`, and theme tokens.
-`SelectField` is a reusable modal selector exported from `src/components`.
+Inventory and Maintenance now load real business-scoped data using the existing
+`authService.authenticatedFetch` (JWT and BUSINESS_ID headers). Configure the
+backend host with the existing `BIZ_URL` environment value; the default port is
+9090 and Android emulator localhost is mapped to 10.0.2.2 by the auth service.
 
-The Inventory tab shows the October 2026 sample (Flour and Olive oil, total
-146.00), month filtering, and calculated totals. **+ Add expense** opens the
-inventory form with item selection, read-only quantity, cost, and purchase date.
+- Inventory: `GET /api/v1/expenses?category=INVENTORY&month=YYYY-MM`.
+- Maintenance: `GET /api/v1/expenses?category=MAINTENANCE` (all repair dates).
+- Item dropdown: `GET /api/v1/expenses/options/inventory` (ID, name, quantity).
+- Equipment dropdown: `GET /api/v1/expenses/options/equipment` (ID, name).
+- Save inventory: `POST /api/v1/expenses/inventory` with inventoryItemId,
+  unitCost, and purchaseDate.
+- Save maintenance: `POST /api/v1/expenses/maintenance` with equipmentId,
+  repairDate, amount, and description.
 
-The Maintenance tab shows repair descriptions, amounts, and read-only repair
-dates across all months. **+ Add maintenance expense** opens a separate form
-for equipment, repair date, amount, and description. The equipment list is
-provisional pending client confirmation. Saving returns to Maintenance.
+Forms display DD/MM/YYYY but send ISO YYYY-MM-DD dates. Inventory quantity is
+read-only; the backend reads current quantity again and calculates the stored
+total. The on-screen calculation is a preview. Successful inventory saves select
+the returned purchase month. Both forms return only after the server confirms
+saving; the list reloads when it regains focus. Failed saves preserve inputs.
+Dropdowns and lists include loading, retry, empty, and error states. List and
+dropdown requests are aborted when leaving screens; API requests time out after
+15 seconds.
 
-The Others tab shows sample Internet bill and Cleaning supplies entries, followed
-by an inline category, amount, and date form. Category options are provisional.
-**Add** appends an expense and clears the form. New entries use the selected
-category as their title. Dates must be valid DD/MM/YYYY calendar dates; amounts
-must be positive with no more than two decimal places.
+Local verification:
 
-To check the new flows locally, open Home > Expenses > Maintenance, add an entry,
-and verify its amount and read-only repair date. Switch to Others and add a
-category expense. Try zero/negative amounts and 31/02/2026 to check errors.
-Inventory month filtering and totals continue to work independently.
+1. Start the backend and database, then sign in with an existing business account.
+2. Open Home > Expenses. Compare Inventory's selected month and Maintenance's
+   all-date list against the API responses.
+3. Add inventory expense: verify the dropdown quantity is read-only, save a
+   positive cost and valid purchase date, and confirm the returned total.
+4. Add maintenance expense: select equipment, enter date, amount, and description,
+   save, and verify the new record and read-only repair date in the list.
+5. Leave and reopen Expenses to verify persistence. Test an empty inventory or
+   equipment list, network errors and Retry, invalid dates, and zero amounts.
 
-This is a frontend preview: the sample is not connected to inventory, and newly
-added entries are held in shared session state and reset on sign-out or app restart.
-Backend storage and inventory synchronization remain to be connected when those
-APIs are available. No additional dependencies are required.
+The existing Others API, History, and owner/manager access checks from development
+are preserved. Backend tests and files are not modified by this frontend change.
 
-## Equipment screen
+## Equipment API integration
 
-After signing in, open **Home > Equipment**. Enter Name, Company, and Cost,
-then tap **Save equipment**. Name and Company are required; Cost must be
-positive with at most two decimal places. Saved entries appear below the form,
-and the form clears for the next entry.
+Open Home > Equipment after logging in with a business account. The screen uses
+`GET /api/v1/equipment` on entry and after a successful save, and
+`POST /api/v1/equipment` with name, company, and cost. Both use the same existing
+JWT and BUSINESS_ID authentication helper as expenses.
 
-This screen uses local state: entries reset when leaving the screen or restarting
-the app. Backend storage and integration with the maintenance equipment selector
-are not yet connected.
+Name and Company are required and limited to 50 and 255 characters. Cost must
+be positive with at most 13 integer digits and two decimal places. Failed saves
+preserve entered values and display the server error; successful saves clear the
+form and refresh the saved list. Equipment remains in the backend database after
+leaving the screen or restarting the app. Empty/loading/error/retry states are
+provided, with the same 15-second timeout as expenses.
+
+To verify locally, save equipment, leave and reopen the screen, and confirm it
+remains. Then open Expenses > Maintenance > Add maintenance expense and confirm
+the equipment appears in the API-loaded dropdown. Test zero costs and overlong
+names, then stop the backend to verify errors and Retry.
