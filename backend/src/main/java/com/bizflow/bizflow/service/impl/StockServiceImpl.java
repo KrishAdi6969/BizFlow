@@ -1,10 +1,12 @@
 package com.bizflow.bizflow.service.impl;
 
+import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
+import com.bizflow.bizflow.enums.AdjustmentReason;
 import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
@@ -70,6 +72,33 @@ public class StockServiceImpl implements StockService {
                 request.quantity().negate(), before, LocalDate.now());
         transaction.setReason(request.reason().name());
         transaction.setNote(normalize(request.note()));
+        return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
+    }
+
+    @Override
+    @Transactional
+    public StockTransactionResponse adjust(String email, Long itemId, AdjustStockRequest request) {
+        Long businessId = requireBusinessId(email);
+        Long userId = requireUserId(email);
+        Inventory item = inventoryRepository.findForUpdate(itemId, businessId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+
+        BigDecimal before = item.getQuantity();
+        BigDecimal counted = request.countedQuantity();
+        if (counted.compareTo(before) == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Counted quantity matches the current quantity; there is nothing to adjust.");
+        }
+        String note = normalize(request.note());
+        if (request.reason() == AdjustmentReason.OTHER && note == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A note is required when the reason is Other.");
+        }
+        item.setQuantity(counted);
+
+        StockTransaction transaction = newTransaction(StockTransactionType.ADJUST, businessId, userId, item,
+                counted.subtract(before), before, LocalDate.now());
+        transaction.setReason(request.reason().name());
+        transaction.setNote(note);
         return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
     }
 

@@ -51,6 +51,7 @@ export type RootStackParamList = {
     unit: string;
     available: number;
   };
+  AdjustStock: { itemId: number; itemName: string; sku: string | null; unit: string; current: number };
 };
 
 /**

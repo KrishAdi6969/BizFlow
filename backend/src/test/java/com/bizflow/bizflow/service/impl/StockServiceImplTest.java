@@ -1,10 +1,12 @@
 package com.bizflow.bizflow.service.impl;
 
+import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.entity.auth.User;
+import com.bizflow.bizflow.enums.AdjustmentReason;
 import com.bizflow.bizflow.enums.RemovalReason;
 import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
@@ -210,6 +212,101 @@ class StockServiceImplTest {
 
         assertThatThrownBy(() -> service.remove(EMAIL, ITEM_ID,
                 new RemoveStockRequest(BigDecimal.ONE, RemovalReason.USED, null)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void adjustingStockSetsTheCountedQuantityAndRecordsPreviousAndNewQuantities() {
+        givenActiveMember();
+        Inventory oil = item("12");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(oil));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.adjust(EMAIL, ITEM_ID,
+                new AdjustStockRequest(new BigDecimal("11"), AdjustmentReason.COUNT_CORRECTION, " Shelf recount "));
+
+        assertThat(oil.getQuantity()).isEqualByComparingTo("11");
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(transactionRepository).saveAndFlush(captor.capture());
+        StockTransaction recorded = captor.getValue();
+        assertThat(recorded.getType()).isEqualTo(StockTransactionType.ADJUST);
+        assertThat(recorded.getBusinessId()).isEqualTo(BUSINESS_ID);
+        assertThat(recorded.getUserId()).isEqualTo(USER_ID);
+        assertThat(recorded.getQuantityBefore()).isEqualByComparingTo("12");
+        assertThat(recorded.getQuantityAfter()).isEqualByComparingTo("11");
+        assertThat(recorded.getQuantityChange()).isEqualByComparingTo("-1");
+        assertThat(recorded.getReason()).isEqualTo("COUNT_CORRECTION");
+        assertThat(recorded.getNote()).isEqualTo("Shelf recount");
+        assertThat(recorded.getTransactionDate()).isEqualTo(LocalDate.now());
+
+        assertThat(response.quantityBefore()).isEqualByComparingTo("12");
+        assertThat(response.quantityAfter()).isEqualByComparingTo("11");
+        assertThat(response.reason()).isEqualTo("COUNT_CORRECTION");
+    }
+
+    @Test
+    void adjustingUpwardsRecordsAPositiveChange() {
+        givenActiveMember();
+        Inventory oil = item("2");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(oil));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.adjust(EMAIL, ITEM_ID,
+                new AdjustStockRequest(new BigDecimal("5"), AdjustmentReason.FOUND, null));
+
+        assertThat(oil.getQuantity()).isEqualByComparingTo("5");
+        assertThat(response.quantityChange()).isEqualByComparingTo("3");
+    }
+
+    @Test
+    void countedQuantityCanBeZero() {
+        givenActiveMember();
+        Inventory oil = item("4");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(oil));
+        when(transactionRepository.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.adjust(EMAIL, ITEM_ID, new AdjustStockRequest(BigDecimal.ZERO, AdjustmentReason.EXPIRED, null));
+
+        assertThat(oil.getQuantity()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void countThatMatchesTheCurrentQuantityIsRejected() {
+        givenActiveMember();
+        Inventory oil = item("12");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(oil));
+
+        assertThatThrownBy(() -> service.adjust(EMAIL, ITEM_ID,
+                new AdjustStockRequest(new BigDecimal("12.000"), AdjustmentReason.COUNT_CORRECTION, null)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void otherReasonNeedsANote() {
+        givenActiveMember();
+        Inventory oil = item("12");
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(oil));
+
+        assertThatThrownBy(() -> service.adjust(EMAIL, ITEM_ID,
+                new AdjustStockRequest(new BigDecimal("10"), AdjustmentReason.OTHER, "  ")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThat(oil.getQuantity()).isEqualByComparingTo("12");
+        verify(transactionRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void adjustingAnotherBusinessesItemIsNotFound() {
+        givenActiveMember();
+        when(inventoryRepository.findForUpdate(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.adjust(EMAIL, ITEM_ID,
+                new AdjustStockRequest(BigDecimal.ONE, AdjustmentReason.COUNT_CORRECTION, null)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(transactionRepository, never()).saveAndFlush(any());

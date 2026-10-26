@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
@@ -30,5 +31,12 @@ public class StockController {
     public StockTransactionResponse remove(Principal principal, @PathVariable Long itemId,
                                            @Valid @RequestBody RemoveStockRequest request) {
         return stockService.remove(principal == null ? null : principal.getName(), itemId, request);
+    }
+
+    @PostMapping("/adjust")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StockTransactionResponse adjust(Principal principal, @PathVariable Long itemId,
+                                           @Valid @RequestBody AdjustStockRequest request) {
+        return stockService.adjust(principal == null ? null : principal.getName(), itemId, request);
     }
 }

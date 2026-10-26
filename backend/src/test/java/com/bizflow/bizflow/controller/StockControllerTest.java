@@ -1,8 +1,10 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
+import com.bizflow.bizflow.enums.AdjustmentReason;
 import com.bizflow.bizflow.enums.RemovalReason;
 import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
@@ -32,6 +34,7 @@ class StockControllerTest {
     private static final String EMAIL = "manager@example.com";
     private static final String RECEIVE_URL = "/api/inventory/items/42/receive";
     private static final String REMOVE_URL = "/api/inventory/items/42/remove";
+    private static final String ADJUST_URL = "/api/inventory/items/42/adjust";
     private StockService service;
     private MockMvc mvc;
 
@@ -181,6 +184,59 @@ class StockControllerTest {
                 .andExpect(jsonPath("$.message").value("Quantity removed exceeds available (3)."));
     }
 
+    @Test
+    void adjustsStockAndReturnsTheRecordedTransactionWith201() throws Exception {
+        when(service.adjust(eq(EMAIL), eq(42L), any())).thenReturn(adjustment());
+
+        mvc.perform(post(ADJUST_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"countedQuantity":11,"reason":"COUNT_CORRECTION","note":"Shelf recount"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("ADJUST"))
+                .andExpect(jsonPath("$.quantityBefore").value(12))
+                .andExpect(jsonPath("$.quantityAfter").value(11))
+                .andExpect(jsonPath("$.reason").value("COUNT_CORRECTION"));
+        verify(service).adjust(EMAIL, 42L,
+                new AdjustStockRequest(new BigDecimal("11"), AdjustmentReason.COUNT_CORRECTION, "Shelf recount"));
+    }
+
+    @Test
+    void countedQuantityOfZeroIsAccepted() throws Exception {
+        when(service.adjust(eq(EMAIL), eq(42L), any())).thenReturn(adjustment());
+
+        mvc.perform(post(ADJUST_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"countedQuantity\":0,\"reason\":\"EXPIRED\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidAdjustments")
+    void rejectsInvalidAdjustmentsWithoutRecordingAnything(String field, String body) throws Exception {
+        mvc.perform(post(ADJUST_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors." + field).exists());
+        verifyNoInteractions(service);
+    }
+
+    static Stream<Arguments> invalidAdjustments() {
+        return Stream.of(
+                Arguments.of("countedQuantity", "{\"reason\":\"COUNT_CORRECTION\"}"),
+                Arguments.of("countedQuantity", "{\"countedQuantity\":-1,\"reason\":\"COUNT_CORRECTION\"}"),
+                Arguments.of("countedQuantity", "{\"countedQuantity\":1.5,\"reason\":\"COUNT_CORRECTION\"}"),
+                Arguments.of("countedQuantity", "{\"countedQuantity\":1000000000,\"reason\":\"COUNT_CORRECTION\"}"),
+                Arguments.of("reason", "{\"countedQuantity\":1}"),
+                Arguments.of("note", "{\"countedQuantity\":1,\"reason\":\"OTHER\",\"note\":\"" + "x".repeat(256) + "\"}"));
+    }
+
+    @Test
+    void rejectsAnUnknownAdjustmentReason() throws Exception {
+        mvc.perform(post(ADJUST_URL).principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"countedQuantity\":1,\"reason\":\"USED\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
     private static String body(String quantity, String supplier, String date, String unitCost) {
         return """
                 {"quantity":%s,"supplier":%s,"transactionDate":%s,"unitCost":%s}
@@ -197,5 +253,11 @@ class StockControllerTest {
         return new StockTransactionResponse(101L, 42L, "Flour", "kg", StockTransactionType.REMOVE,
                 new BigDecimal("-4"), new BigDecimal("23"), new BigDecimal("19"), null, null,
                 "USED", "Morning bake", LocalDate.of(2026, 10, 7), 3L, Instant.parse("2026-10-07T09:00:00Z"));
+    }
+
+    private StockTransactionResponse adjustment() {
+        return new StockTransactionResponse(102L, 42L, "Olive oil", "L", StockTransactionType.ADJUST,
+                new BigDecimal("-1"), new BigDecimal("12"), new BigDecimal("11"), null, null,
+                "COUNT_CORRECTION", "Shelf recount", LocalDate.of(2026, 10, 8), 3L, Instant.parse("2026-10-08T09:00:00Z"));
     }
 }

@@ -19,6 +19,7 @@ import { InventoryItemDetail } from '../screens/Inventory/InventoryItemDetail';
 import { AddEditItem } from '../screens/Inventory/AddEditItem';
 import { ReceiveStock } from '../screens/Inventory/ReceiveStock';
 import { RemoveStock } from '../screens/Inventory/RemoveStock';
+import { AdjustStock } from '../screens/Inventory/AdjustStock';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -80,6 +81,7 @@ export function RootNavigator() {
               <Stack.Screen name="AddEditItem" component={AddEditItem} />
               <Stack.Screen name="ReceiveStock" component={ReceiveStock} />
               <Stack.Screen name="RemoveStock" component={RemoveStock} />
+              <Stack.Screen name="AdjustStock" component={AdjustStock} />
             </>
           ) : (
             <>

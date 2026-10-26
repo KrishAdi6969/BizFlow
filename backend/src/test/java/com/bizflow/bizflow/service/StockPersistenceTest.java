@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.entity.Business;
@@ -7,6 +8,7 @@ import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.InventoryCategory;
 import com.bizflow.bizflow.entity.Staff;
 import com.bizflow.bizflow.entity.auth.User;
+import com.bizflow.bizflow.enums.AdjustmentReason;
 import com.bizflow.bizflow.enums.RemovalReason;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.BusinessRepository;
@@ -98,6 +100,27 @@ class StockPersistenceTest {
         assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("6");
         assertThat(row.get("reason")).isEqualTo("WASTED");
         assertThat(row.get("note")).isEqualTo("Spilled");
+        assertThat(row.get("transaction_date")).isEqualTo(Date.valueOf(LocalDate.now()));
+    }
+
+    @Test
+    void adjustingStockStoresPreviousAndNewQuantityReasonDateAndUser() {
+        User manager = createMember();
+        Inventory oil = createItem(authRepository.findBusinessIdByUserEmail(manager.getEmail()), "12");
+
+        var response = stockService.adjust(manager.getEmail(), oil.getId(),
+                new AdjustStockRequest(new BigDecimal("11"), AdjustmentReason.DAMAGED, "Cracked bottle"));
+
+        assertThat(jdbc.queryForObject("SELECT quantity FROM inventory WHERE item_id = ?", BigDecimal.class, oil.getId()))
+                .isEqualByComparingTo("11");
+        Map<String, Object> row = jdbc.queryForMap("SELECT * FROM inventory_transactions WHERE id = ?", response.id());
+        assertThat(row.get("type")).isEqualTo("ADJUST");
+        assertThat((BigDecimal) row.get("quantity_before")).isEqualByComparingTo("12");
+        assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("11");
+        assertThat((BigDecimal) row.get("quantity_change")).isEqualByComparingTo("-1");
+        assertThat(row.get("reason")).isEqualTo("DAMAGED");
+        assertThat(row.get("note")).isEqualTo("Cracked bottle");
+        assertThat(row.get("user_id")).isEqualTo(manager.getId());
         assertThat(row.get("transaction_date")).isEqualTo(Date.valueOf(LocalDate.now()));
     }
 
