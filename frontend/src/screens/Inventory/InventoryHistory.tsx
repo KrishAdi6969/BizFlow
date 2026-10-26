@@ -25,6 +25,7 @@ const FILTERS: { title: string; type?: StockTransactionType }[] = [
 ];
 
 const TITLES: Record<StockTransactionType, string> = {
+  OPENING: 'Item added',
   RECEIVE: 'Stock received',
   REMOVE: 'Stock removed',
   ADJUST: 'Stock count adjusted',

@@ -85,7 +85,7 @@ export type StockTransaction = {
   createdAt: string;
 };
 
-export type StockTransactionType = 'RECEIVE' | 'REMOVE' | 'ADJUST';
+export type StockTransactionType = 'OPENING' | 'RECEIVE' | 'REMOVE' | 'ADJUST';
 
 export type StockHistoryEntry = {
   id: number;
