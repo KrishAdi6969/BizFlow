@@ -31,7 +31,7 @@ export type OtherExpense = {
   userId: number;
 };
 
-export const expenseService = {
+const legacyExpenseService = {
   /** Lists the business's "Others" expenses, newest first. */
   getOthers: async (): Promise<OtherExpense[]> => {
     const response = await apiFetch('/api/v1/expenses/others');
@@ -55,5 +55,140 @@ export const expenseService = {
       method: 'POST',
       body: JSON.stringify(request),
     });
+  },
+};
+
+import { requestJson } from './apiClient';
+import type { Expense } from '../context/ExpensesContext';
+
+export type LinkedCategory = 'Inventory' | 'Maintenance';
+export type InventoryOption = { id: number; name: string; quantity: number };
+export type EquipmentOption = { id: number; name: string };
+const root = '/api/v1/expenses';
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object') {
+    throw new Error('Invalid expense API response.');
+  }
+  return value as Record<string, unknown>;
+}
+function text(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new Error('Invalid expense API text.');
+  }
+  return value;
+}
+function number(value: unknown): number {
+  if (
+    (typeof value !== 'number' && typeof value !== 'string') ||
+    value === '' ||
+    !Number.isFinite(Number(value))
+  ) {
+    throw new Error('Invalid expense API number.');
+  }
+  return Number(value);
+}
+function array(value: unknown): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new Error('Invalid expense API list.');
+  }
+  return value;
+}
+export function displayDate(iso: string): string {
+  return iso.split('-').reverse().join('/');
+}
+export function apiDate(display: string): string {
+  return display.split('/').reverse().join('-');
+}
+function expense(value: unknown): Expense {
+  const item = record(value);
+  const category =
+    item.category === 'INVENTORY'
+      ? 'Inventory'
+      : item.category === 'MAINTENANCE'
+      ? 'Maintenance'
+      : undefined;
+  if (!category) {
+    throw new Error('Unexpected expense category.');
+  }
+  const name = text(item.name);
+  const date = displayDate(text(item.expenseDate));
+  return {
+    id: String(number(item.id)),
+    category,
+    name,
+    month: text(item.month),
+    amount: number(item.amount),
+    description:
+      category === 'Inventory'
+        ? `${name}   ${number(item.quantity)} x ${number(item.unitCost).toFixed(
+            2,
+          )}`
+        : text(item.description),
+    ...(category === 'Inventory'
+      ? { purchaseDate: date }
+      : { repairDate: date, equipmentId: String(number(item.equipmentId)) }),
+  };
+}
+export const expenseService = {
+  ...legacyExpenseService,
+  async list(
+    category: LinkedCategory,
+    month?: string,
+    signal?: AbortSignal,
+  ): Promise<Expense[]> {
+    return array(
+      await requestJson(
+        `${root}?category=${category.toUpperCase()}${
+          month ? `&month=${encodeURIComponent(month)}` : ''
+        }`,
+        { signal },
+      ),
+    ).map(expense);
+  },
+  async inventoryOptions(signal?: AbortSignal): Promise<InventoryOption[]> {
+    return array(
+      await requestJson(`${root}/options/inventory`, { signal }),
+    ).map(value => {
+      const item = record(value);
+      return {
+        id: number(item.id),
+        name: text(item.name),
+        quantity: number(item.quantity),
+      };
+    });
+  },
+  async equipmentOptions(signal?: AbortSignal): Promise<EquipmentOption[]> {
+    return array(
+      await requestJson(`${root}/options/equipment`, { signal }),
+    ).map(value => {
+      const item = record(value);
+      return { id: number(item.id), name: text(item.name) };
+    });
+  },
+  async createInventory(body: {
+    inventoryItemId: number;
+    unitCost: number;
+    purchaseDate: string;
+  }): Promise<Expense> {
+    return expense(
+      await requestJson(`${root}/inventory`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    );
+  },
+  async createMaintenance(body: {
+    equipmentId: number;
+    amount: number;
+    repairDate: string;
+    description: string;
+  }): Promise<Expense> {
+    return expense(
+      await requestJson(`${root}/maintenance`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    );
   },
 };

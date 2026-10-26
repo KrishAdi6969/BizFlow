@@ -20,7 +20,7 @@ export function validateUnitCost(value: string): string | undefined {
   return /^\d+(\.\d{1,2})?$/.test(value) &&
     Number.isFinite(Number(value)) &&
     Number(value) > 0 &&
-    Number(value) <= Number.MAX_SAFE_INTEGER / 100 / 20
+    Number(value) <= 9999999999999.99
     ? undefined
     : 'Enter an amount greater than 0 with up to two decimal places.';
 }
