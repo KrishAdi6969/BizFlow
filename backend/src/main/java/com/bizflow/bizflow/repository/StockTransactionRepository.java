@@ -15,7 +15,7 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
     /** Newest first; itemId and type are optional filters. */
     @Query("""
         SELECT new com.bizflow.bizflow.dto.StockHistoryEntry(
-                t.id, i.id, i.name, i.unit, t.type, t.quantityChange, t.quantityBefore, t.quantityAfter,
+                t.id, i.id, i.name, i.sku, i.unit, t.type, t.quantityChange, t.quantityBefore, t.quantityAfter,
                 t.supplier, t.unitCost, t.reason, t.note, t.transactionDate, t.createdAt,
                 s.firstName, s.lastName, u.email)
         FROM StockTransaction t
