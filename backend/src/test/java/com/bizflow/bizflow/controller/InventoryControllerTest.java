@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class InventoryControllerTest {
+    private static final String EMAIL = "manager@example.com";
     private InventoryService service;
     private MockMvc mvc;
 
@@ -35,10 +36,11 @@ class InventoryControllerTest {
 
     @Test
     void acceptsANumericSkuAndWholeQuantities() throws Exception {
-        mvc.perform(post("/api/inventory/items").param("businessId", "7").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/inventory/items").param("businessId", "7").principal(() -> EMAIL)
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content(body("1.5", "10", "2")))
                 .andExpect(status().isCreated());
-        verify(service).create(7L, new InventoryItemRequest("Rice", new BigDecimal("1.5"), 3L, "kg",
+        verify(service).create(7L, EMAIL, new InventoryItemRequest("Rice", new BigDecimal("1.5"), 3L, "kg",
                 new BigDecimal("10"), new BigDecimal("2"), null));
     }
 

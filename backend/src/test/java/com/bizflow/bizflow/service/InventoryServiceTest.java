@@ -19,21 +19,24 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** SKU is the pack size (a number, e.g. 1 for a 1 kg bag), unit is what it is measured in, quantity is how many packs. */
 @ExtendWith(MockitoExtension.class)
 class InventoryServiceTest {
+    private static final String EMAIL = "manager@example.com";
     private static final long BUSINESS_ID = 7L;
     private static final long CATEGORY_ID = 3L;
 
     @Mock InventoryRepository itemRepo;
     @Mock InventoryCategoryRepository categoryRepo;
+    @Mock StockService stockService;
     private InventoryService service;
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(itemRepo, categoryRepo);
+        service = new InventoryService(itemRepo, categoryRepo, stockService);
     }
 
     @Test
@@ -41,8 +44,8 @@ class InventoryServiceTest {
         givenCategory();
         when(itemRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.create(BUSINESS_ID, request("Rice", "1", "kg", "10"));
-        service.create(BUSINESS_ID, request("Beans", "1", "kg", "10"));
+        service.create(BUSINESS_ID, EMAIL, request("Rice", "1", "kg", "10"));
+        service.create(BUSINESS_ID, EMAIL, request("Beans", "1", "kg", "10"));
 
         verify(itemRepo, times(2)).save(any());
     }
@@ -52,8 +55,8 @@ class InventoryServiceTest {
         givenCategory();
         when(itemRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var oneKg = service.create(BUSINESS_ID, request("Rice", "1", "kg", "10"));
-        var twoKg = service.create(BUSINESS_ID, request("Rice", "2", "kg", "20"));
+        var oneKg = service.create(BUSINESS_ID, EMAIL, request("Rice", "1", "kg", "10"));
+        var twoKg = service.create(BUSINESS_ID, EMAIL, request("Rice", "2", "kg", "20"));
 
         assertThat(oneKg.sku()).isEqualTo("1");
         assertThat(oneKg.quantity()).isEqualByComparingTo("10");
@@ -66,9 +69,9 @@ class InventoryServiceTest {
         givenCategory();
         when(itemRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        assertThat(service.create(BUSINESS_ID, request("Rice", "1.500", "kg", "1")).sku()).isEqualTo("1.5");
-        assertThat(service.create(BUSINESS_ID, request("Oil", "2.0", "L", "1")).sku()).isEqualTo("2");
-        assertThat(service.create(BUSINESS_ID, request("Paste", "500", "g", "1")).sku()).isEqualTo("500");
+        assertThat(service.create(BUSINESS_ID, EMAIL, request("Rice", "1.500", "kg", "1")).sku()).isEqualTo("1.5");
+        assertThat(service.create(BUSINESS_ID, EMAIL, request("Oil", "2.0", "L", "1")).sku()).isEqualTo("2");
+        assertThat(service.create(BUSINESS_ID, EMAIL, request("Paste", "500", "g", "1")).sku()).isEqualTo("500");
     }
 
     @Test
@@ -76,10 +79,11 @@ class InventoryServiceTest {
         when(itemRepo.existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(BUSINESS_ID, "Rice", "1", "kg"))
                 .thenReturn(true);
 
-        assertThatThrownBy(() -> service.create(BUSINESS_ID, request(" Rice ", "1.0", "kg", "10")))
+        assertThatThrownBy(() -> service.create(BUSINESS_ID, EMAIL, request(" Rice ", "1.0", "kg", "10")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
         verify(itemRepo, never()).save(any());
+        verifyNoInteractions(stockService);
     }
 
     @Test
@@ -110,11 +114,34 @@ class InventoryServiceTest {
         givenCategory();
         when(itemRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.create(BUSINESS_ID, request("Rice", "1", "kg", null));
+        service.create(BUSINESS_ID, EMAIL, request("Rice", "1", "kg", null));
 
         ArgumentCaptor<Inventory> captor = ArgumentCaptor.forClass(Inventory.class);
         verify(itemRepo).save(captor.capture());
         assertThat(captor.getValue().getQuantity()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void addingAnItemStartsItsHistoryWithTheOpeningStock() {
+        givenCategory();
+        when(itemRepo.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.create(BUSINESS_ID, EMAIL, request("Rice", "1", "kg", "10"));
+
+        ArgumentCaptor<Inventory> captor = ArgumentCaptor.forClass(Inventory.class);
+        verify(stockService).recordNewItem(eq(EMAIL), captor.capture());
+        assertThat(captor.getValue().getName()).isEqualTo("Rice");
+        assertThat(captor.getValue().getQuantity()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void editingAnItemDoesNotAddToItsHistory() {
+        givenCategory();
+        when(itemRepo.findByIdAndBusinessId(5L, BUSINESS_ID)).thenReturn(Optional.of(existing("Rice", "2", "kg", "4")));
+
+        service.update(BUSINESS_ID, 5L, request("Rice", "5", "kg", null));
+
+        verifyNoInteractions(stockService);
     }
 
     private void givenCategory() {

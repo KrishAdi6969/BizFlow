@@ -56,6 +56,8 @@ export type RootStackParamList = {
     available: number;
   };
   AdjustStock: { itemId: number; itemName: string; sku: string | null; unit: string; current: number };
+  /** Without an item, shows history for the whole business. */
+  InventoryHistory: { itemId: number; itemName: string; sku: string | null; unit: string } | undefined;
 };
 
 /**

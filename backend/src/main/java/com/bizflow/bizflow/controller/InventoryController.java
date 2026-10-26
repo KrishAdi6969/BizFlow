@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.http.HttpStatus;
 
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -58,9 +59,9 @@ public class InventoryController {
 
     @PostMapping("/items")
     @ResponseStatus(HttpStatus.CREATED)
-    public InventoryItemResponse createItem(@RequestParam Long businessId,
+    public InventoryItemResponse createItem(Principal principal, @RequestParam Long businessId,
                                             @Valid @RequestBody InventoryItemRequest req) {
-        return inventoryService.create(businessId, req);
+        return inventoryService.create(businessId, principal == null ? null : principal.getName(), req);
     }
 
     @PutMapping("/items/{id}")

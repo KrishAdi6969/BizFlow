@@ -72,7 +72,7 @@ export type StockTransaction = {
   itemId: number;
   itemName: string;
   unit: string;
-  type: 'RECEIVE' | 'REMOVE' | 'ADJUST';
+  type: StockTransactionType;
   quantityChange: number;
   quantityBefore: number;
   quantityAfter: number;
@@ -83,6 +83,27 @@ export type StockTransaction = {
   transactionDate: string;
   userId: number;
   createdAt: string;
+};
+
+export type StockTransactionType = 'OPENING' | 'RECEIVE' | 'REMOVE' | 'ADJUST';
+
+export type StockHistoryEntry = {
+  id: number;
+  itemId: number;
+  itemName: string;
+  sku: string | null;
+  unit: string;
+  type: StockTransactionType;
+  quantityChange: number;
+  quantityBefore: number;
+  quantityAfter: number;
+  supplier: string | null;
+  unitCost: number | null;
+  reason: string | null;
+  note: string | null;
+  transactionDate: string; // YYYY-MM-DD
+  createdAt: string;
+  recordedBy: string;
 };
 
 export class SessionExpiredError extends Error {
@@ -161,3 +182,9 @@ export const removeStock = (auth: Auth, itemId: number, input: RemoveStockInput)
 
 export const adjustStock = (auth: Auth, itemId: number, input: AdjustStockInput) =>
   request<StockTransaction>('POST', `/api/inventory/items/${itemId}/adjust`, auth, {}, input);
+
+/** Newest first. Leave itemId out for the whole business's history. */
+export const fetchHistory = (
+  auth: Auth,
+  filters: { itemId?: number; type?: StockTransactionType; page: number; size: number },
+) => request<StockHistoryEntry[]>('GET', '/api/inventory/transactions', auth, filters);

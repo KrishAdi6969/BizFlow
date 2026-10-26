@@ -20,6 +20,7 @@ public class InventoryService {
 
     private final InventoryRepository itemRepo;
     private final InventoryCategoryRepository categoryRepo;
+    private final StockService stockService;
 
     @Transactional(readOnly = true)
     public InventoryItemResponse get(Long businessId, Long id) {
@@ -28,7 +29,7 @@ public class InventoryService {
     }
 
     @Transactional
-    public InventoryItemResponse create(Long businessId, InventoryItemRequest req) {
+    public InventoryItemResponse create(Long businessId, String email, InventoryItemRequest req) {
         String sku = skuOf(req);
         if (itemRepo.existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(
                 businessId, req.name().trim(), sku, req.unit().trim())) {
@@ -40,7 +41,10 @@ public class InventoryService {
         item.setQuantity(req.quantity() == null ? BigDecimal.ZERO : req.quantity());
         apply(item, req, sku, businessId);
 
-        return InventoryItemResponse.from(itemRepo.save(item));
+        Inventory saved = itemRepo.save(item);
+        // The item's history starts here, with its opening stock
+        stockService.recordNewItem(email, saved);
+        return InventoryItemResponse.from(saved);
     }
 
     @Transactional

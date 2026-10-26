@@ -125,7 +125,18 @@ export function InventoryItemDetail() {
                 />
               </View>
               <View style={styles.cell}>
-                <Button title="History" variant="outline" onPress={() => {}} />
+                <Button
+                  title="History"
+                  variant="outline"
+                  onPress={() =>
+                    navigation.navigate('InventoryHistory', {
+                      itemId: item.id,
+                      itemName: item.name,
+                      sku: item.sku,
+                      unit: item.unit,
+                    })
+                  }
+                />
               </View>
               <View style={styles.cell} />
             </View>

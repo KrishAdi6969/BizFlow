@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.AdjustStockRequest;
+import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.entity.Business;
@@ -10,6 +11,7 @@ import com.bizflow.bizflow.entity.Staff;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.enums.AdjustmentReason;
 import com.bizflow.bizflow.enums.RemovalReason;
+import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.BusinessRepository;
 import com.bizflow.bizflow.repository.InventoryCategoryRepository;
@@ -35,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 class StockPersistenceTest {
     @Autowired StockService stockService;
+    @Autowired InventoryService inventoryService;
     @Autowired AuthRepository authRepository;
     @Autowired BusinessRepository businessRepository;
     @Autowired StaffRepository staffRepository;
@@ -124,6 +127,74 @@ class StockPersistenceTest {
         assertThat(row.get("transaction_date")).isEqualTo(Date.valueOf(LocalDate.now()));
     }
 
+    @Test
+    void historyListsTheBusinessesTransactionsNewestFirstWithItemTypeQuantityDateAndUser() {
+        User manager = createMember();
+        Long businessId = authRepository.findBusinessIdByUserEmail(manager.getEmail());
+        Inventory flour = createItem(businessId, "3");
+        Inventory sugar = createItem(businessId, "1", "Sugar");
+        stockService.receive(manager.getEmail(), flour.getId(),
+                new ReceiveStockRequest(new BigDecimal("20"), "Supplier A", LocalDate.now(), new BigDecimal("2.50")));
+        stockService.remove(manager.getEmail(), flour.getId(), new RemoveStockRequest(new BigDecimal("4"), RemovalReason.USED, null));
+        stockService.adjust(manager.getEmail(), flour.getId(),
+                new AdjustStockRequest(new BigDecimal("18"), AdjustmentReason.COUNT_CORRECTION, null));
+        stockService.receive(manager.getEmail(), sugar.getId(),
+                new ReceiveStockRequest(new BigDecimal("5"), null, LocalDate.now(), new BigDecimal("1.00")));
+
+        User otherManager = createMember();
+        Inventory othersItem = createItem(authRepository.findBusinessIdByUserEmail(otherManager.getEmail()), "0");
+        stockService.receive(otherManager.getEmail(), othersItem.getId(),
+                new ReceiveStockRequest(new BigDecimal("9"), null, LocalDate.now(), new BigDecimal("1.00")));
+
+        var flourHistory = stockService.history(manager.getEmail(), flour.getId(), null, 0, 50);
+        assertThat(flourHistory).extracting("type").containsExactly(
+                StockTransactionType.ADJUST, StockTransactionType.REMOVE, StockTransactionType.RECEIVE);
+        var latest = flourHistory.getFirst();
+        assertThat(latest.itemName()).isEqualTo("Flour");
+        assertThat(latest.sku()).isEqualTo("1");
+        assertThat(latest.unit()).isEqualTo("kg");
+        assertThat(latest.quantityChange()).isEqualByComparingTo("-1");
+        assertThat(latest.quantityBefore()).isEqualByComparingTo("19");
+        assertThat(latest.quantityAfter()).isEqualByComparingTo("18");
+        assertThat(latest.reason()).isEqualTo("COUNT_CORRECTION");
+        assertThat(latest.transactionDate()).isEqualTo(LocalDate.now());
+        assertThat(latest.createdAt()).isNotNull();
+        assertThat(latest.recordedBy()).isEqualTo("Test User");
+
+        var removals = stockService.history(manager.getEmail(), flour.getId(), StockTransactionType.REMOVE, 0, 50);
+        assertThat(removals).hasSize(1);
+        assertThat(removals.getFirst().quantityChange()).isEqualByComparingTo("-4");
+        assertThat(stockService.history(manager.getEmail(), null, null, 0, 50))
+                .extracting("itemName").containsExactly("Sugar", "Flour", "Flour", "Flour");
+        assertThat(stockService.history(manager.getEmail(), null, null, 1, 3)).extracting("itemName").containsExactly("Flour");
+    }
+
+    @Test
+    void anItemsHistoryStartsWhenItIsAdded() {
+        User manager = createMember();
+        Long businessId = authRepository.findBusinessIdByUserEmail(manager.getEmail());
+        InventoryCategory category = new InventoryCategory();
+        category.setName("Grains " + UUID.randomUUID());
+        category.setBusinessId(businessId);
+        Long categoryId = categoryRepository.saveAndFlush(category).getId();
+
+        var rice = inventoryService.create(businessId, manager.getEmail(), new InventoryItemRequest(
+                "Rice", new BigDecimal("1"), categoryId, "kg", new BigDecimal("10"), new BigDecimal("2"), null));
+        stockService.receive(manager.getEmail(), rice.id(),
+                new ReceiveStockRequest(new BigDecimal("5"), null, LocalDate.now(), new BigDecimal("1.00")));
+
+        var history = stockService.history(manager.getEmail(), rice.id(), null, 0, 50);
+        assertThat(history).extracting("type")
+                .containsExactly(StockTransactionType.RECEIVE, StockTransactionType.OPENING);
+        var opening = history.getLast();
+        assertThat(opening.sku()).isEqualTo("1");
+        assertThat(opening.quantityBefore()).isEqualByComparingTo("0");
+        assertThat(opening.quantityChange()).isEqualByComparingTo("10");
+        assertThat(opening.quantityAfter()).isEqualByComparingTo("10");
+        assertThat(opening.transactionDate()).isEqualTo(LocalDate.now());
+        assertThat(opening.recordedBy()).isEqualTo("Test User");
+    }
+
     private User createMember() {
         User user = new User();
         user.setEmail("stock-" + UUID.randomUUID() + "@example.com");
@@ -139,14 +210,20 @@ class StockPersistenceTest {
     }
 
     private Inventory createItem(Long businessId, String quantity) {
+        return createItem(businessId, quantity, "Flour");
+    }
+
+    private Inventory createItem(Long businessId, String quantity, String name) {
         InventoryCategory category = new InventoryCategory();
-        category.setName("Dry goods");
+        // Category names are unique per business, so give each test item its own
+        category.setName("Dry goods " + UUID.randomUUID());
         category.setBusinessId(businessId);
         category = categoryRepository.saveAndFlush(category);
 
         Inventory item = new Inventory();
         item.setBusinessId(businessId);
-        item.setName("Flour");
+        item.setName(name);
+        item.setSku("1");
         item.setUnit("kg");
         item.setMinLevel(new BigDecimal("10"));
         item.setQuantity(new BigDecimal(quantity));
