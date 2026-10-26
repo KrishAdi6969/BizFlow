@@ -20,6 +20,16 @@ export function SettingsScreen() {
         />
 
         <ListOption
+          title="Change avatar"
+          onPress={() =>
+            Alert.alert(
+              'Profile Picture',
+              'Avatar change flow: needs client confirmation.',
+            )
+          }
+        />
+
+        <ListOption
           title="Change password"
           onPress={() =>
             Alert.alert(
