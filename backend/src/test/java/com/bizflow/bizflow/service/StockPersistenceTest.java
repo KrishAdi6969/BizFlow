@@ -149,6 +149,8 @@ class StockPersistenceTest {
                 StockTransactionType.ADJUST, StockTransactionType.REMOVE, StockTransactionType.RECEIVE);
         var latest = flourHistory.getFirst();
         assertThat(latest.itemName()).isEqualTo("Flour");
+        assertThat(latest.sku()).isEqualTo("1");
+        assertThat(latest.unit()).isEqualTo("kg");
         assertThat(latest.quantityChange()).isEqualByComparingTo("-1");
         assertThat(latest.quantityBefore()).isEqualByComparingTo("19");
         assertThat(latest.quantityAfter()).isEqualByComparingTo("18");
@@ -193,6 +195,7 @@ class StockPersistenceTest {
         Inventory item = new Inventory();
         item.setBusinessId(businessId);
         item.setName(name);
+        item.setSku("1");
         item.setUnit("kg");
         item.setMinLevel(new BigDecimal("10"));
         item.setQuantity(new BigDecimal(quantity));

@@ -35,7 +35,7 @@ class StockHistoryEntryTest {
     }
 
     private StockHistoryEntry entry(String firstName, String lastName, String email) {
-        return new StockHistoryEntry(1L, 42L, "Flour", "kg", StockTransactionType.RECEIVE,
+        return new StockHistoryEntry(1L, 42L, "Flour", "1", "kg", StockTransactionType.RECEIVE,
                 new BigDecimal("20"), new BigDecimal("3"), new BigDecimal("23"), "Supplier A", new BigDecimal("2.50"),
                 null, null, LocalDate.of(2026, 10, 6), Timestamp.from(CREATED_AT), firstName, lastName, email);
     }

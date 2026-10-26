@@ -36,9 +36,9 @@ class StockHistoryControllerTest {
     }
 
     @Test
-    void returnsTransactionsWithItemQuantityTypeDateAndUser() throws Exception {
+    void returnsTransactionsWithItemSkuQuantityTypeDateAndUser() throws Exception {
         when(service.history(EMAIL, null, null, 0, 50)).thenReturn(List.of(new StockHistoryEntry(
-                5L, 42L, "Flour", "kg", StockTransactionType.REMOVE, new BigDecimal("-4"), new BigDecimal("23"),
+                5L, 42L, "Flour", "1", "kg", StockTransactionType.REMOVE, new BigDecimal("-4"), new BigDecimal("23"),
                 new BigDecimal("19"), null, null, "USED", "Morning bake", LocalDate.of(2026, 10, 5),
                 Timestamp.from(Instant.parse("2026-10-05T09:30:00Z")), "Jane", "Doe", "jane@example.com")));
 
@@ -46,6 +46,8 @@ class StockHistoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].itemId").value(42))
                 .andExpect(jsonPath("$[0].itemName").value("Flour"))
+                .andExpect(jsonPath("$[0].sku").value("1"))
+                .andExpect(jsonPath("$[0].unit").value("kg"))
                 .andExpect(jsonPath("$[0].type").value("REMOVE"))
                 .andExpect(jsonPath("$[0].quantityChange").value(-4))
                 .andExpect(jsonPath("$[0].reason").value("USED"))
