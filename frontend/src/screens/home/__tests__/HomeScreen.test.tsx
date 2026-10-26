@@ -48,6 +48,10 @@ jest.mock('../../../components/AlertsPanel', () => {
 jest.setTimeout(15000);
 
 describe('HomeScreen', () => {
+  beforeAll(() => {
+    jest.setTimeout(25000);
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});

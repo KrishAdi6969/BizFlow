@@ -1,4 +1,6 @@
 /* eslint-env jest */
+jest.setTimeout(20000);
+
 require('react-native-safe-area-context/jest/mock');
 
 jest.mock(

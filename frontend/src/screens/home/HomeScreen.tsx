@@ -6,12 +6,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  AlertItem,
-  AlertsPanel,
-  HomeHeader,
-  ModuleCard,
-} from '../../components';
+import { AlertItem, AlertsPanel } from '../../components/AlertsPanel';
+import { HomeHeader } from '../../components/HomeHeader';
+import { ModuleCard } from '../../components/ModuleCard';
 import { useAppNavigation } from '../../navigation/routes';
 import { useAuth } from '../../context/AuthContext';
 import { HomeSummary, homeService } from '../../services/homeService';
