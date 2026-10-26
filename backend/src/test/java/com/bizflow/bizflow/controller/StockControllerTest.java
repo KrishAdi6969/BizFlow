@@ -223,7 +223,7 @@ class StockControllerTest {
         return Stream.of(
                 Arguments.of("countedQuantity", "{\"reason\":\"COUNT_CORRECTION\"}"),
                 Arguments.of("countedQuantity", "{\"countedQuantity\":-1,\"reason\":\"COUNT_CORRECTION\"}"),
-                Arguments.of("countedQuantity", "{\"countedQuantity\":1.0001,\"reason\":\"COUNT_CORRECTION\"}"),
+                Arguments.of("countedQuantity", "{\"countedQuantity\":1.5,\"reason\":\"COUNT_CORRECTION\"}"),
                 Arguments.of("countedQuantity", "{\"countedQuantity\":1000000000,\"reason\":\"COUNT_CORRECTION\"}"),
                 Arguments.of("reason", "{\"countedQuantity\":1}"),
                 Arguments.of("note", "{\"countedQuantity\":1,\"reason\":\"OTHER\",\"note\":\"" + "x".repeat(256) + "\"}"));
