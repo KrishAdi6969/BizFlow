@@ -1,0 +1,130 @@
+﻿import AsyncStorage from '@react-native-async-storage/async-storage';
+import { expenseService } from '../expenseService';
+import { API_BASE_URL } from '../authService';
+const originalFetch = globalThis.fetch;
+const mockFetch = jest.fn();
+const inventory = {
+  id: 1,
+  category: 'INVENTORY',
+  name: 'Flour',
+  quantity: '20',
+  unitCost: '2.50',
+  amount: '50.00',
+  month: '2026-10',
+  expenseDate: '2026-10-16',
+};
+function respond(data: unknown, status = 200) {
+  mockFetch.mockResolvedValueOnce({
+    ok: status < 300,
+    status,
+    text: async () => JSON.stringify(data),
+  });
+}
+beforeEach(async () => {
+  mockFetch.mockReset();
+  globalThis.fetch = mockFetch;
+  await AsyncStorage.setItem('@bizflow_token', 'token');
+  await AsyncStorage.setItem('@bizflow_business_id', '7');
+});
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+test('lists inventory with category/month and existing authentication headers', async () => {
+  respond([inventory]);
+  await expect(expenseService.list('Inventory', '2026-10')).resolves.toEqual([
+    expect.objectContaining({
+      category: 'Inventory',
+      amount: 50,
+      description: 'Flour   20 x 2.50',
+      purchaseDate: '16/10/2026',
+    }),
+  ]);
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/expenses?category=INVENTORY&month=2026-10`,
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        Authorization: 'Bearer token',
+        BUSINESS_ID: '7',
+      }),
+    }),
+  );
+});
+test('maintenance category maps repair date and server description without a month filter', async () => {
+  respond([
+    {
+      ...inventory,
+      category: 'MAINTENANCE',
+      equipmentId: 9,
+      description: 'Repair',
+    },
+  ]);
+  await expect(expenseService.list('Maintenance')).resolves.toEqual([
+    expect.objectContaining({
+      category: 'Maintenance',
+      equipmentId: '9',
+      repairDate: '16/10/2026',
+      description: 'Repair',
+    }),
+  ]);
+  expect(mockFetch.mock.calls[0][0]).toBe(
+    `${API_BASE_URL}/api/v1/expenses?category=MAINTENANCE`,
+  );
+});
+test('fetches inventory and equipment dropdowns', async () => {
+  respond([{ id: 3, name: 'Flour', quantity: '12.5' }]);
+  await expect(expenseService.inventoryOptions()).resolves.toEqual([
+    { id: 3, name: 'Flour', quantity: 12.5 },
+  ]);
+  respond([{ id: 4, name: 'Oven' }]);
+  await expect(expenseService.equipmentOptions()).resolves.toEqual([
+    { id: 4, name: 'Oven' },
+  ]);
+});
+test('creates inventory with server-computed total', async () => {
+  respond(inventory, 201);
+  const body = {
+    inventoryItemId: 3,
+    unitCost: 2.5,
+    purchaseDate: '2026-10-16',
+  };
+  await expect(expenseService.createInventory(body)).resolves.toMatchObject({
+    amount: 50,
+  });
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/expenses/inventory`,
+    expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+  );
+});
+test('creates maintenance with the backend request contract', async () => {
+  respond(
+    {
+      ...inventory,
+      category: 'MAINTENANCE',
+      equipmentId: 4,
+      description: 'Repair',
+    },
+    201,
+  );
+  const body = {
+    equipmentId: 4,
+    amount: 80,
+    repairDate: '2026-10-16',
+    description: 'Repair',
+  };
+  await expenseService.createMaintenance(body);
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/expenses/maintenance`,
+    expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
+  );
+});
+test('displays backend validation errors and rejects network failures', async () => {
+  respond({ errorMessage: 'Equipment was not found.' }, 404);
+  await expect(expenseService.equipmentOptions()).rejects.toThrow(
+    'Equipment was not found.',
+  );
+  mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  await expect(expenseService.inventoryOptions()).rejects.toThrow(
+    'Cannot reach the server',
+  );
+});

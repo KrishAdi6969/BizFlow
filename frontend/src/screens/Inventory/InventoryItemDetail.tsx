@@ -8,6 +8,7 @@ import { Screen } from '../../components/Screen';
 import { useAuth } from '../../context/AuthContext';
 import { fetchItem, ItemDetail, SessionExpiredError } from '../../services/inventoryService';
 import { colors, spacing } from '../../theme';
+import { itemCount, skuLabel } from '../../utils/inventoryFormat';
 
 export function InventoryItemDetail() {
   const navigation = useNavigation<any>();
@@ -52,10 +53,10 @@ export function InventoryItemDetail() {
 
       {item && (
         <>
-          <DetailRow label="SKU" value={item.sku || '-'} />
+          <DetailRow label="SKU" value={skuLabel(item.sku, item.unit) ?? '-'} />
           <DetailRow label="Category" value={item.categoryName} />
-          <DetailRow label="Quantity" value={`${item.quantity} ${item.unit}`} warning={item.low} />
-          <DetailRow label="Min. level" value={`${item.minLevel} ${item.unit}`} />
+          <DetailRow label="Quantity" value={itemCount(item.quantity)} warning={item.low} />
+          <DetailRow label="Min. level" value={itemCount(item.minLevel)} />
           {/* Location is out of scope for now
           <DetailRow label="Location" value={item.location} />
           */}
@@ -77,6 +78,7 @@ export function InventoryItemDetail() {
                     navigation.navigate('ReceiveStock', {
                       itemId: item.id,
                       itemName: item.name,
+                      sku: item.sku,
                       unit: item.unit,
                     })
                   }
@@ -92,6 +94,7 @@ export function InventoryItemDetail() {
                       navigation.navigate('RemoveStock', {
                         itemId: item.id,
                         itemName: item.name,
+                        sku: item.sku,
                         unit: item.unit,
                         available: item.quantity,
                       })

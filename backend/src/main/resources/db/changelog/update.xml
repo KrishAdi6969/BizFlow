@@ -79,7 +79,37 @@
     </changeSet>
 
     <!-- Reset links become emailed 6-digit codes: BCrypt hash (codes repeat, so no unique index) and a failed-attempt counter -->
-<!-- Why stock left (removal reason) and any free-text detail -->
+<!-- SKU is the pack size (e.g. 1 for a 1 kg bag), so different items share it.
+         What identifies an item is its name together with its pack size and unit. -->
+    <changeSet id="inventory-drop-unique-sku" author="flora.egwu">
+        <!-- The business foreign key used the unique index; give it its own before dropping that -->
+        <createIndex tableName="inventory" indexName="idx_inventory_business">
+            <column name="business_id"/>
+        </createIndex>
+        <dropUniqueConstraint tableName="inventory" constraintName="uq_items_business_sku"/>
+        <rollback>
+            <addUniqueConstraint tableName="inventory" columnNames="business_id, sku"
+                                 constraintName="uq_items_business_sku"/>
+            <dropIndex tableName="inventory" indexName="idx_inventory_business"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="inventory-unique-name-sku-unit" author="flora.egwu">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM (
+                    SELECT 1 FROM inventory
+                    GROUP BY business_id, item_name, sku, unit
+                    HAVING COUNT(*) > 1
+                ) duplicates
+            </sqlCheck>
+        </preConditions>
+        <addUniqueConstraint tableName="inventory"
+                             columnNames="business_id, item_name, sku, unit"
+                             constraintName="uq_items_business_name_sku_unit"/>
+    </changeSet>
+
+    <!-- Why stock left (removal reason) and any free-text detail -->
     <changeSet id="add-reason-and-note-to-inventory_transactions" author="flora.egwu">
         <addColumn tableName="inventory_transactions">
             <column name="reason" type="VARCHAR(30)"/>
@@ -90,29 +120,4 @@
             <dropColumn tableName="inventory_transactions" columnName="reason"/>
         </rollback>
     </changeSet>
-
-<!--    <changeSet id="password_reset_tokens-use-otp" author="flora.egwu">-->
-<!--        &lt;!&ndash; Outstanding links can no longer be redeemed &ndash;&gt;-->
-<!--        <sql>UPDATE password_reset_tokens SET used_at = UTC_TIMESTAMP() WHERE used_at IS NULL</sql>-->
-<!--        <dropUniqueConstraint tableName="password_reset_tokens" constraintName="uq_password_reset_tokens_hash"/>-->
-<!--        -->
-<!--        <renameColumn tableName="password_reset_tokens" oldColumnName="token_hash" newColumnName="otp_hash"-->
-<!--                      columnDataType="VARCHAR(100)"/>-->
-<!--        <addNotNullConstraint tableName="password_reset_tokens" columnName="otp_hash" columnDataType="VARCHAR(100)"/>-->
-<!--        -->
-<!--        <addColumn tableName="password_reset_tokens">-->
-<!--            <column name="failed_attempts" type="INT" defaultValueNumeric="0">-->
-<!--                <constraints nullable="false"/>-->
-<!--            </column>-->
-<!--        </addColumn>-->
-<!--        <rollback>-->
-<!--            <dropColumn tableName="password_reset_tokens" columnName="failed_attempts"/>-->
-<!--            <delete tableName="password_reset_tokens"/>-->
-<!--            <renameColumn tableName="password_reset_tokens" oldColumnName="otp_hash" newColumnName="token_hash"-->
-<!--                          columnDataType="CHAR(64)"/>-->
-<!--            <addNotNullConstraint tableName="password_reset_tokens" columnName="token_hash" columnDataType="CHAR(64)"/>-->
-<!--            <addUniqueConstraint tableName="password_reset_tokens" columnNames="token_hash"-->
-<!--                                 constraintName="uq_password_reset_tokens_hash"/>-->
-<!--        </rollback>-->
-<!--    </changeSet>-->
 </databaseChangeLog>

@@ -12,6 +12,7 @@ import {
   removeStock,
   SessionExpiredError,
 } from '../../services/inventoryService';
+import { itemCount, packLabel } from '../../utils/inventoryFormat';
 import { validateStockQuantity } from '../../utils/stockValidation';
 
 const REASONS: { label: string; value: RemovalReason }[] = [
@@ -26,9 +27,16 @@ export function RemoveStock() {
   const {
     itemId,
     itemName,
+    sku,
     unit,
     available,
-  }: { itemId: number; itemName: string; unit: string; available: number } = route.params;
+  }: {
+    itemId: number;
+    itemName: string;
+    sku: string | null;
+    unit: string;
+    available: number;
+  } = route.params;
   const { token, businessId, signOut } = useAuth();
 
   const { field, handleSubmit, submitError, submitting } = useForm(
@@ -64,12 +72,12 @@ export function RemoveStock() {
       {submitError ? <Banner message={submitError} variant="error" /> : null}
       {reason.error ? <Banner message={reason.error} variant="error" /> : null}
 
-      <DetailRow label="Item" value={itemName} />
-      <DetailRow label="Available" value={`${available} ${unit}`} />
+      <DetailRow label="Item" value={packLabel(itemName, sku, unit)} />
+      <DetailRow label="Available" value={itemCount(available)} />
 
       <TextField
-        label={`Quantity removed (${unit})`}
-        keyboardType="decimal-pad"
+        label="Quantity removed (items)"
+        keyboardType="number-pad"
         {...field('quantity')}
       />
 

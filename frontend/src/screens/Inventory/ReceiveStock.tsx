@@ -14,12 +14,17 @@ import {
   validateStockDate,
   validateStockQuantity,
 } from '../../utils/stockValidation';
+import { packLabel } from '../../utils/inventoryFormat';
 
 export function ReceiveStock() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const { itemId, itemName, unit }: { itemId: number; itemName: string; unit: string } =
-    route.params;
+  const {
+    itemId,
+    itemName,
+    sku,
+    unit,
+  }: { itemId: number; itemName: string; sku: string | null; unit: string } = route.params;
   const { token, businessId, signOut } = useAuth();
 
   const { field, handleSubmit, submitError, submitting } = useForm(
@@ -53,11 +58,12 @@ export function ReceiveStock() {
     <Screen title="Receive stock">
       {submitError ? <Banner message={submitError} variant="error" /> : null}
 
-      <DetailRow label="Item" value={itemName} />
+      {/* The item is one pack size, e.g. "Rice - 1 kg"; receiving adds to how many of those packs there are */}
+      <DetailRow label="Item" value={packLabel(itemName, sku, unit)} />
 
       <TextField
-        label={`Quantity received (${unit})`}
-        keyboardType="decimal-pad"
+        label="Quantity received (items)"
+        keyboardType="number-pad"
         {...field('quantity')}
       />
 
