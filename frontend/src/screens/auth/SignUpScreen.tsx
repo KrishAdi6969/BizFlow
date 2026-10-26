@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   Banner,
   Button,
@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
 import { authService } from '../../services/auth/authService';
-import { colors, spacing } from '../../theme';
+import { spacing } from '../../theme';
 import {
   validateEmail,
   validateNewPassword,
@@ -132,14 +132,6 @@ export function SignUpScreen() {
           onPress={handleSubmit(onSignUp)}
           loading={submitting}
         />
-
-        <Text style={styles.orText}>or</Text>
-
-        <Button
-          title="Sign up with Google"
-          variant="outline"
-          onPress={() => navigation.navigate('GoogleSignUp')}
-        />
       </View>
 
       <View style={styles.footer}>
@@ -156,12 +148,6 @@ const styles = StyleSheet.create({
   buttonGroup: {
     marginTop: spacing.sm,
     gap: spacing.sm,
-  },
-  orText: {
-    textAlign: 'center',
-    color: colors.muted,
-    fontSize: 13,
-    marginVertical: 4,
   },
   footer: {
     marginTop: spacing.xl,

@@ -93,12 +93,6 @@ export function LoginScreen() {
           onPress={handleSubmit(onLogin)}
           loading={submitting}
         />
-
-        <Button
-          title="Continue with Google"
-          variant="outline"
-          onPress={() => navigation.navigate('GoogleSignUp')}
-        />
       </View>
 
       <View style={styles.footer}>
