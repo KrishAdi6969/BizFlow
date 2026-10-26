@@ -107,6 +107,14 @@ public class StockServiceImpl implements StockService {
     }
 
     @Override
+    @Transactional
+    public void recordNewItem(String email, Inventory item) {
+        Long userId = requireUserId(email);
+        transactionRepository.saveAndFlush(newTransaction(StockTransactionType.OPENING, item.getBusinessId(), userId,
+                item, item.getQuantity(), BigDecimal.ZERO, LocalDate.now()));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<StockHistoryEntry> history(String email, Long itemId, StockTransactionType type, int page, int size) {
         Long businessId = requireBusinessId(email);
