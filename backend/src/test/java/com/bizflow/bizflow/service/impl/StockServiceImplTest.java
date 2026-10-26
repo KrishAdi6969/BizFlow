@@ -369,6 +369,48 @@ class StockServiceImplTest {
         verifyNoInteractions(transactionRepository);
     }
 
+    @Test
+    void addingANewItemStartsItsHistoryWithTheOpeningQuantity() {
+        givenActiveUser();
+        Inventory rice = item("10");
+
+        service.recordNewItem(EMAIL, rice);
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(transactionRepository).saveAndFlush(captor.capture());
+        StockTransaction opening = captor.getValue();
+        assertThat(opening.getType()).isEqualTo(StockTransactionType.OPENING);
+        assertThat(opening.getBusinessId()).isEqualTo(BUSINESS_ID);
+        assertThat(opening.getUserId()).isEqualTo(USER_ID);
+        assertThat(opening.getItem()).isSameAs(rice);
+        assertThat(opening.getQuantityBefore()).isEqualByComparingTo("0");
+        assertThat(opening.getQuantityChange()).isEqualByComparingTo("10");
+        assertThat(opening.getQuantityAfter()).isEqualByComparingTo("10");
+        assertThat(opening.getTransactionDate()).isEqualTo(LocalDate.now());
+        assertThat(opening.getSupplier()).isNull();
+        assertThat(opening.getUnitCost()).isNull();
+        assertThat(opening.getReason()).isNull();
+        assertThat(rice.getQuantity()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void anItemAddedWithNoStockStillStartsItsHistory() {
+        givenActiveUser();
+
+        service.recordNewItem(EMAIL, item("0"));
+
+        ArgumentCaptor<StockTransaction> captor = ArgumentCaptor.forClass(StockTransaction.class);
+        verify(transactionRepository).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getQuantityChange()).isEqualByComparingTo("0");
+        assertThat(captor.getValue().getQuantityAfter()).isEqualByComparingTo("0");
+    }
+
+    private void givenActiveUser() {
+        User user = new User();
+        user.setId(USER_ID);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, true)).thenReturn(Optional.of(user));
+    }
+
     private void givenActiveMember() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
         User user = new User();

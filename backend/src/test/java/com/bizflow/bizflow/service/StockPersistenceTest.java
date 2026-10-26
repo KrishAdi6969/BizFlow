@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.dto.AdjustStockRequest;
+import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.entity.Business;
@@ -36,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 class StockPersistenceTest {
     @Autowired StockService stockService;
+    @Autowired InventoryService inventoryService;
     @Autowired AuthRepository authRepository;
     @Autowired BusinessRepository businessRepository;
     @Autowired StaffRepository staffRepository;
@@ -165,6 +167,32 @@ class StockPersistenceTest {
         assertThat(stockService.history(manager.getEmail(), null, null, 0, 50))
                 .extracting("itemName").containsExactly("Sugar", "Flour", "Flour", "Flour");
         assertThat(stockService.history(manager.getEmail(), null, null, 1, 3)).extracting("itemName").containsExactly("Flour");
+    }
+
+    @Test
+    void anItemsHistoryStartsWhenItIsAdded() {
+        User manager = createMember();
+        Long businessId = authRepository.findBusinessIdByUserEmail(manager.getEmail());
+        InventoryCategory category = new InventoryCategory();
+        category.setName("Grains " + UUID.randomUUID());
+        category.setBusinessId(businessId);
+        Long categoryId = categoryRepository.saveAndFlush(category).getId();
+
+        var rice = inventoryService.create(businessId, manager.getEmail(), new InventoryItemRequest(
+                "Rice", new BigDecimal("1"), categoryId, "kg", new BigDecimal("10"), new BigDecimal("2"), null));
+        stockService.receive(manager.getEmail(), rice.id(),
+                new ReceiveStockRequest(new BigDecimal("5"), null, LocalDate.now(), new BigDecimal("1.00")));
+
+        var history = stockService.history(manager.getEmail(), rice.id(), null, 0, 50);
+        assertThat(history).extracting("type")
+                .containsExactly(StockTransactionType.RECEIVE, StockTransactionType.OPENING);
+        var opening = history.getLast();
+        assertThat(opening.sku()).isEqualTo("1");
+        assertThat(opening.quantityBefore()).isEqualByComparingTo("0");
+        assertThat(opening.quantityChange()).isEqualByComparingTo("10");
+        assertThat(opening.quantityAfter()).isEqualByComparingTo("10");
+        assertThat(opening.transactionDate()).isEqualTo(LocalDate.now());
+        assertThat(opening.recordedBy()).isEqualTo("Test User");
     }
 
     private User createMember() {

@@ -4,6 +4,8 @@ import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.entity.Business;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.InventoryCategory;
+import com.bizflow.bizflow.entity.auth.User;
+import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.BusinessRepository;
 import com.bizflow.bizflow.repository.InventoryCategoryRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
@@ -28,9 +30,11 @@ class InventoryPersistenceTest {
     @Autowired InventoryRepository inventoryRepository;
     @Autowired BusinessRepository businessRepository;
     @Autowired InventoryCategoryRepository categoryRepository;
+    @Autowired AuthRepository authRepository;
 
     private Long businessId;
     private Long categoryId;
+    private String email;
 
     @BeforeEach
     void setUp() {
@@ -39,13 +43,21 @@ class InventoryPersistenceTest {
         category.setName("Grains " + UUID.randomUUID());
         category.setBusinessId(businessId);
         categoryId = categoryRepository.saveAndFlush(category).getId();
+
+        // Adding an item records who added it in the item's history
+        User user = new User();
+        user.setEmail("inventory-" + UUID.randomUUID() + "@example.com");
+        user.setPassword("unused-test-password");
+        user.setEnabled(true);
+        user.setAccountLocked(false);
+        email = authRepository.saveAndFlush(user).getEmail();
     }
 
     @Test
     void skusCanRepeatAcrossItemsAndPackSizesOfOneItem() {
-        var rice1kg = inventoryService.create(businessId, request("Rice", "1", "kg", "10"));
-        var beans1kg = inventoryService.create(businessId, request("Beans", "1", "kg", "10"));
-        var rice2kg = inventoryService.create(businessId, request("Rice", "2", "kg", "20"));
+        var rice1kg = inventoryService.create(businessId, email, request("Rice", "1", "kg", "10"));
+        var beans1kg = inventoryService.create(businessId, email, request("Beans", "1", "kg", "10"));
+        var rice2kg = inventoryService.create(businessId, email, request("Rice", "2", "kg", "20"));
         inventoryRepository.flush();
 
         assertThat(rice1kg.sku()).isEqualTo("1");
@@ -55,16 +67,16 @@ class InventoryPersistenceTest {
 
     @Test
     void theSameNameSkuAndUnitCannotBeAddedTwice() {
-        inventoryService.create(businessId, request("Rice", "1", "kg", "10"));
+        inventoryService.create(businessId, email, request("Rice", "1", "kg", "10"));
         inventoryRepository.flush();
 
-        assertThatThrownBy(() -> inventoryService.create(businessId, request("rice", "1.000", "KG", "5")))
+        assertThatThrownBy(() -> inventoryService.create(businessId, email, request("rice", "1.000", "KG", "5")))
                 .isInstanceOf(ResponseStatusException.class);
     }
 
     @Test
     void theDatabaseAlsoRejectsADuplicateNameSkuAndUnit() {
-        inventoryService.create(businessId, request("Rice", "1", "kg", "10"));
+        inventoryService.create(businessId, email, request("Rice", "1", "kg", "10"));
         inventoryRepository.flush();
 
         Inventory duplicate = new Inventory();
