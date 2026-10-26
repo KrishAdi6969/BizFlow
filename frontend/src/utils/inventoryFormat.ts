@@ -14,7 +14,7 @@ export function packLabel(name: string, sku: string | null, unit: string): strin
   return pack ? `${name} - ${pack}` : `${name} (${unit})`;
 }
 
-/** "1 item", "10 items". */
+/** "1 item", "10 items"; signed changes too, e.g. "-1 item". */
 export function itemCount(quantity: number): string {
-  return `${quantity} ${Number(quantity) === 1 ? 'item' : 'items'}`;
+  return `${quantity} ${Math.abs(Number(quantity)) === 1 ? 'item' : 'items'}`;
 }

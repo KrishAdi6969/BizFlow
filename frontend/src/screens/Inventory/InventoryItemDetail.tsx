@@ -117,6 +117,7 @@ export function InventoryItemDetail() {
                     navigation.navigate('AdjustStock', {
                       itemId: item.id,
                       itemName: item.name,
+                      sku: item.sku,
                       unit: item.unit,
                       current: item.quantity,
                     })
