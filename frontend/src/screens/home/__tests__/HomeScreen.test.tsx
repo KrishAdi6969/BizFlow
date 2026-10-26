@@ -77,6 +77,16 @@ describe('HomeScreen', () => {
     expect(texts).toContain('Analysis');
     expect(texts).toContain('Audit');
     expect(texts).toContain('Expenses');
+
+    expect(root.findByProps({ testID: 'inventory-module-card' })).toBeDefined();
+    expect(root.findByProps({ testID: 'analysis-module-card' })).toBeDefined();
+    expect(root.findByProps({ testID: 'audit-module-card' })).toBeDefined();
+    expect(root.findByProps({ testID: 'expenses-module-card' })).toBeDefined();
+
+    expect(root.findByProps({ testID: 'lucide-icon-Package' })).toBeDefined();
+    expect(root.findByProps({ testID: 'lucide-icon-TrendingUp' })).toBeDefined();
+    expect(root.findByProps({ testID: 'lucide-icon-ClipboardCheck' })).toBeDefined();
+    expect(root.findByProps({ testID: 'lucide-icon-CreditCard' })).toBeDefined();
   });
 
   it('renders loading variation when waiting for backend results', async () => {
@@ -200,7 +210,7 @@ describe('HomeScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Profile');
   });
 
-  it('navigates to Settings screen when settings icon G is pressed', async () => {
+  it('navigates to Settings screen when settings button is pressed', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -210,6 +220,7 @@ describe('HomeScreen', () => {
 
     const root = renderer!.root;
     const settingsButton = root.findByProps({ testID: 'home-settings-button' });
+    expect(settingsButton.findByProps({ testID: 'lucide-icon-Settings' })).toBeDefined();
 
     await ReactTestRenderer.act(async () => {
       settingsButton.props.onPress();
@@ -218,7 +229,7 @@ describe('HomeScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Settings');
   });
 
-  it('opens alerts drawer when alert icon B is pressed', async () => {
+  it('opens alerts drawer when alert button is pressed', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -228,6 +239,7 @@ describe('HomeScreen', () => {
 
     const root = renderer!.root;
     const alertsButton = root.findByProps({ testID: 'home-alerts-button' });
+    expect(alertsButton.findByProps({ testID: 'lucide-icon-Bell' })).toBeDefined();
 
     await ReactTestRenderer.act(async () => {
       alertsButton.props.onPress();

@@ -1,9 +1,12 @@
-import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import { ReactNode } from 'react';
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { colors } from '../theme';
 
 type Props = {
   /** The title of the module. */
   title: string;
+  /** Optional icon displayed above the module title. */
+  icon?: ReactNode;
   /** Action executed when the card is pressed. */
   onPress: () => void;
   /** Whether the card is currently disabled. */
@@ -19,6 +22,7 @@ type Props = {
  */
 export function ModuleCard({
   title,
+  icon,
   onPress,
   disabled = false,
   style,
@@ -39,6 +43,13 @@ export function ModuleCard({
         disabled && styles.disabled,
       ]}
     >
+      {icon ? (
+        typeof icon === 'string' ? (
+          <Text style={styles.icon}>{icon}</Text>
+        ) : (
+          <View style={styles.iconContainer}>{icon}</View>
+        )
+      ) : null}
       <Text style={styles.title}>{title}</Text>
     </Pressable>
   );
@@ -60,6 +71,15 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.6,
+  },
+  iconContainer: {
+    marginBottom: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  icon: {
+    fontSize: 28,
+    marginBottom: 6,
   },
   title: {
     fontSize: 16,

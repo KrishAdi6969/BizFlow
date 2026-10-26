@@ -6,6 +6,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ClipboardCheck,
+  CreditCard,
+  Package,
+  TrendingUp,
+} from 'lucide-react-native';
 import { AlertItem, AlertsPanel } from '../../components/AlertsPanel';
 import { HomeHeader } from '../../components/HomeHeader';
 import { ModuleCard } from '../../components/ModuleCard';
@@ -106,7 +112,7 @@ export function HomeScreen({
         onPressAlerts={() => setShowAlerts(true)}
         hasUnreadAlerts={(summary?.unreadAlertsCount ?? 0) > 0}
         avatarUrl={user?.avatarUrl}
-        avatarInitial={user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : 'U'}
+        avatarInitial={user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : undefined}
       />
 
       <View style={styles.content}>
@@ -115,6 +121,7 @@ export function HomeScreen({
             <View style={styles.cardWrapper}>
               <ModuleCard
                 title="Inventory"
+                icon={<Package size={28} color={colors.primary} />}
                 testID="inventory-module-card"
                 onPress={() => handleCardPress('Inventory')}
               />
@@ -122,6 +129,7 @@ export function HomeScreen({
             <View style={styles.cardWrapper}>
               <ModuleCard
                 title="Analysis"
+                icon={<TrendingUp size={28} color={colors.primary} />}
                 testID="analysis-module-card"
                 onPress={() => handleCardPress('Analysis')}
               />
@@ -132,6 +140,7 @@ export function HomeScreen({
             <View style={styles.cardWrapper}>
               <ModuleCard
                 title="Audit"
+                icon={<ClipboardCheck size={28} color={colors.primary} />}
                 testID="audit-module-card"
                 onPress={() => handleCardPress('Audit')}
               />
@@ -139,6 +148,7 @@ export function HomeScreen({
             <View style={styles.cardWrapper}>
               <ModuleCard
                 title="Expenses"
+                icon={<CreditCard size={28} color={colors.primary} />}
                 testID="expenses-module-card"
                 onPress={() => handleCardPress('Expenses')}
               />

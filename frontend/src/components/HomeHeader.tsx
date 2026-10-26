@@ -1,3 +1,4 @@
+import { Bell, Settings, User } from 'lucide-react-native';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, spacing } from '../theme';
 import { Logo } from './Logo';
@@ -5,9 +6,9 @@ import { Logo } from './Logo';
 type Props = {
   /** Callback fired when the user taps the Profile icon. */
   onPressProfile?: () => void;
-  /** Callback fired when the user taps the Settings icon ('G'). */
+  /** Callback fired when the user taps the Settings icon. */
   onPressSettings?: () => void;
-  /** Callback fired when the user taps the Alerts icon ('B'). */
+  /** Callback fired when the user taps the Alerts icon. */
   onPressAlerts?: () => void;
   /** When true, displays an unread indicator dot on the alerts icon. */
   hasUnreadAlerts?: boolean;
@@ -27,7 +28,7 @@ export function HomeHeader({
   onPressAlerts,
   hasUnreadAlerts = false,
   avatarUrl,
-  avatarInitial = 'U',
+  avatarInitial,
 }: Props) {
   return (
     <View style={styles.container}>
@@ -46,8 +47,10 @@ export function HomeHeader({
               source={{ uri: avatarUrl }}
               style={styles.headerAvatarImage}
             />
-          ) : (
+          ) : avatarInitial ? (
             <Text style={styles.iconLetter}>{avatarInitial}</Text>
+          ) : (
+            <User size={18} color={colors.muted} />
           )}
         </Pressable>
 
@@ -58,7 +61,7 @@ export function HomeHeader({
           onPress={onPressSettings}
           style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
         >
-          <Text style={styles.iconLetter}>G</Text>
+          <Settings size={18} color={colors.muted} />
         </Pressable>
 
         <Pressable
@@ -68,7 +71,7 @@ export function HomeHeader({
           onPress={onPressAlerts}
           style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
         >
-          <Text style={styles.iconLetter}>B</Text>
+          <Bell size={18} color={colors.muted} />
           {hasUnreadAlerts && <View style={styles.unreadDot} />}
         </Pressable>
       </View>
@@ -112,7 +115,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   iconLetter: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.muted,
   },
