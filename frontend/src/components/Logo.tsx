@@ -1,31 +1,67 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { Image, ImageStyle, StyleProp, StyleSheet } from 'react-native';
+import { colors, spacing } from '../theme';
+
+const tealLogo = require('../assets/bizflow_teal.png');
+const blackLogo = require('../assets/bizflow_black.png');
+const whiteLogo = require('../assets/bizflow_white.png');
+
+type Props = {
+  /**
+   * - `'auth'`: Full-size logo used on login and registration screens.
+   * - `'header'`: Compact logo badge used in navigation headers.
+   * @default 'auth'
+   */
+  variant?: 'auth' | 'header';
+  /**
+   * Color theme for the logo asset.
+   * - `'primary'`: Darker green/teal brand color (#0f766e) matching the app theme.
+   * - `'black'`: Black BizFlow logo.
+   * - `'white'`: White BizFlow logo for dark backgrounds.
+   * @default 'primary'
+   */
+  theme?: 'primary' | 'black' | 'white';
+  /**
+   * Optional custom style overrides.
+   */
+  style?: StyleProp<ImageStyle>;
+};
 
 /**
- * Centered placeholder brand logo matching the Figma export specs (120x56px, #ccfbf1).
- *
- * Designed to be replaced with an `<Image source={require('...')}>` once final
- * graphic branding/SVGs for BizFlow are added to the assets folder.
+ * BizFlow brand logo component supporting auth screen and compact header variants.
  */
-export function Logo() {
+export function Logo({ variant = 'auth', theme = 'primary', style }: Props) {
+  const isHeader = variant === 'header';
+  const source =
+    theme === 'white' ? whiteLogo : theme === 'black' ? blackLogo : tealLogo;
+
   return (
-    <View style={styles.box}>
-      <Text style={styles.text}>LOGO</Text>
-    </View>
+    <Image
+      source={source}
+      accessibilityRole="image"
+      accessibilityLabel="BizFlow Logo"
+      resizeMode="contain"
+      style={[
+        isHeader ? styles.headerLogo : styles.authLogo,
+        theme === 'primary' && styles.primaryTint,
+        style,
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  box: {
+  authLogo: {
     alignSelf: 'center',
-    width: 120,
-    height: 56,
-    borderRadius: radius,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 180,
+    height: 50,
     marginTop: spacing.xxl,
     marginBottom: spacing.xxl,
   },
-  text: { fontSize: 15, fontWeight: '700', color: colors.primary },
+  headerLogo: {
+    width: 116,
+    height: 32,
+  },
+  primaryTint: {
+    tintColor: colors.primary,
+  },
 });
