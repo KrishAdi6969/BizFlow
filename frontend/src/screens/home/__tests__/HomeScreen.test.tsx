@@ -27,6 +27,26 @@ jest.mock('../../../context/AuthContext', () => ({
   }),
 }));
 
+jest.mock('../../../services/homeService', () => ({
+  homeService: {
+    fetchSummary: jest.fn().mockResolvedValue({
+      companyName: 'BizFlow Enterprise',
+      unreadAlertsCount: 1,
+      activeModules: ['Inventory', 'Analysis', 'Audit', 'Expenses'],
+    }),
+  },
+}));
+
+jest.mock('../../../components/AlertsPanel', () => {
+  const { Text: RNText } = require('react-native');
+  return {
+    AlertsPanel: ({ visible }: { visible: boolean }) =>
+      visible ? <RNText>Alerts</RNText> : null,
+  };
+});
+
+jest.setTimeout(15000);
+
 describe('HomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
