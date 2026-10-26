@@ -33,7 +33,10 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @Query("SELECT i FROM Inventory i WHERE i.id = :id AND i.businessId = :businessId")
     Optional<Inventory> findForUpdate(@Param("id") Long id, @Param("businessId") Long businessId);
 
-    boolean existsByBusinessIdAndSku(Long businessId, String sku);
+    // An item is identified by its name, pack size (SKU) and unit; the SKU alone repeats across items
+    boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(Long businessId, String name, String sku,
+                                                                       String unit);
 
-    boolean existsByBusinessIdAndSkuAndIdNot(Long businessId, String sku, Long id);
+    boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCaseAndIdNot(Long businessId, String name, String sku,
+                                                                               String unit, Long id);
 }

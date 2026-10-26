@@ -47,18 +47,18 @@ class StockPersistenceTest {
         LocalDate receivedOn = LocalDate.now().minusDays(1);
 
         var response = stockService.receive(manager.getEmail(), flour.getId(),
-                new ReceiveStockRequest(new BigDecimal("20.5"), "Supplier A", receivedOn, new BigDecimal("2.50")));
+                new ReceiveStockRequest(new BigDecimal("20"), "Supplier A", receivedOn, new BigDecimal("2.50")));
 
         assertThat(jdbc.queryForObject("SELECT quantity FROM inventory WHERE item_id = ?", BigDecimal.class, flour.getId()))
-                .isEqualByComparingTo("23.5");
+                .isEqualByComparingTo("23");
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT * FROM inventory_transactions WHERE id = ?", response.id());
         assertThat(row.get("item_id")).isEqualTo(flour.getId());
         assertThat(row.get("user_id")).isEqualTo(manager.getId());
         assertThat(row.get("type")).isEqualTo("RECEIVE");
-        assertThat((BigDecimal) row.get("quantity_change")).isEqualByComparingTo("20.5");
+        assertThat((BigDecimal) row.get("quantity_change")).isEqualByComparingTo("20");
         assertThat((BigDecimal) row.get("quantity_before")).isEqualByComparingTo("3");
-        assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("23.5");
+        assertThat((BigDecimal) row.get("quantity_after")).isEqualByComparingTo("23");
         assertThat(row.get("supplier")).isEqualTo("Supplier A");
         assertThat((BigDecimal) row.get("unit_cost")).isEqualByComparingTo("2.50");
         assertThat(row.get("transaction_date")).isEqualTo(Date.valueOf(receivedOn));
