@@ -137,7 +137,7 @@ of an account you signed up with. The email shows up at **http://localhost:8025*
 
 ## Deploying with Docker Compose
 
-From the repository root, create `.env.dev` and `.env.prod` from `.env.example` with the corresponding database credentials and a Base64-encoded `JWT_SECRET`:
+On the server (`~/bizflow`), create `.env.dev` and `.env.prod` from `.env.example` with the corresponding database credentials and a Base64-encoded `JWT_SECRET`:
 
 ```bash
 cp .env.example .env.dev
@@ -145,13 +145,15 @@ cp .env.example .env.prod
 chmod 600 .env.dev .env.prod
 ```
 
-Build and start both the production (`:9090`) and development (`:9091`) containers:
+From your machine (connected to the Dalhousie VPN), build the `.jar` and deploy to `dev` (`:9091`), `prod` (`:9090`), or `both`:
 
 ```bash
-docker compose up -d --build
+./deploy.sh dev
+./deploy.sh prod
+./deploy.sh both
 ```
 
-Check container status and logs:
+Check container status and logs on the VM:
 
 ```bash
 docker compose ps
