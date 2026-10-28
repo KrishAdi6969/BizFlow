@@ -145,12 +145,11 @@ cp .env.example .env.prod
 chmod 600 .env.dev .env.prod
 ```
 
-From your machine (connected to the Dalhousie VPN), build the `.jar` and deploy to `dev` (`:9091`), `prod` (`:9090`), or `both`:
+From your machine (connected to the Dalhousie VPN), build the `.jar` and deploy to `dev` (`:9091`, default) or `prod` (`:9090`):
 
 ```bash
-./deploy.sh dev
-./deploy.sh prod
-./deploy.sh both
+./deploy.sh        # deploys to dev (:9091) by default
+./deploy.sh prod   # deploys to prod (:9090)
 ```
 
 Check container status and logs on the VM:
