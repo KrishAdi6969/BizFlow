@@ -8,6 +8,7 @@ The endpoints are documented with OpenAPI: once the app is running, open
 
 - [Running the application](#running-the-application)
 - [Receiving emails locally with Mailpit](#receiving-emails-locally-with-mailpit)
+- [Deploying with Docker Compose](#deploying-with-docker-compose)
 
 ## Running the application
 
@@ -133,3 +134,26 @@ If `spring.mail.host` is not set, the app still works but sends no email. It log
 
 Trigger anything that sends an email, for example the forgotten-password request in Swagger UI, using the email
 of an account you signed up with. The email shows up at **http://localhost:8025** within a few seconds.
+
+## Deploying with Docker Compose
+
+From the repository root, create `.env.dev` and `.env.prod` from `.env.example` with the corresponding database credentials and a Base64-encoded `JWT_SECRET`:
+
+```bash
+cp .env.example .env.dev
+cp .env.example .env.prod
+chmod 600 .env.dev .env.prod
+```
+
+Build and start both the production (`:9090`) and development (`:9091`) containers:
+
+```bash
+docker compose up -d --build
+```
+
+Check container status and logs:
+
+```bash
+docker compose ps
+docker compose logs -f
+```

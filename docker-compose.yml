@@ -1,0 +1,26 @@
+services:
+  bizflow-prod:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bizflow-prod
+    ports:
+      - "9090:9090"
+    env_file:
+      - .env.prod
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    restart: unless-stopped
+
+  bizflow-dev:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bizflow-dev
+    ports:
+      - "9091:9090"
+    env_file:
+      - .env.dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    restart: unless-stopped
