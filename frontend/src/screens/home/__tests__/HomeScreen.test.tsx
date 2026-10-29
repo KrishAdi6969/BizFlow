@@ -78,18 +78,21 @@ describe('HomeScreen', () => {
     expect(texts).toContain('Audit');
     expect(texts).toContain('Expenses');
     expect(texts).toContain('Equipment');
+    expect(texts).toContain('Access Denied');
 
     expect(root.findByProps({ testID: 'inventory-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'analysis-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'audit-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'expenses-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'equipment-module-card' })).toBeDefined();
+    expect(root.findByProps({ testID: 'access-denied-module-card' })).toBeDefined();
 
     expect(root.findByProps({ testID: 'lucide-icon-Package' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-TrendingUp' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-ClipboardCheck' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-CreditCard' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-Wrench' })).toBeDefined();
+    expect(root.findByProps({ testID: 'lucide-icon-Lock' })).toBeDefined();
   });
 
   it('renders loading variation when waiting for backend results', async () => {
@@ -209,6 +212,28 @@ describe('HomeScreen', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith('Equipment');
+  });
+
+  it('navigates to Expenses access denied preview when Access Denied card is pressed', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    const accessDeniedCard = root.findByProps({
+      testID: 'access-denied-module-card',
+    });
+
+    await ReactTestRenderer.act(async () => {
+      accessDeniedCard.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Expenses', {
+      previewDenied: true,
+    });
   });
 
   it('renders user dynamic initial and navigates to Profile screen when pressed', async () => {

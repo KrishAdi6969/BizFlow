@@ -7,6 +7,8 @@ type Props = {
   title: string;
   /** Optional icon displayed above the module title. */
   icon?: ReactNode;
+  /** Visual color variant of the card. */
+  variant?: 'default' | 'danger' | 'muted';
   /** Action executed when the card is pressed. */
   onPress: () => void;
   /** Whether the card is currently disabled. */
@@ -23,6 +25,7 @@ type Props = {
 export function ModuleCard({
   title,
   icon,
+  variant = 'default',
   onPress,
   disabled = false,
   style,
@@ -38,6 +41,8 @@ export function ModuleCard({
       disabled={disabled}
       style={({ pressed }) => [
         styles.card,
+        variant === 'danger' && styles.cardDanger,
+        variant === 'muted' && styles.cardMuted,
         style,
         pressed && styles.pressed,
         disabled && styles.disabled,
@@ -50,7 +55,15 @@ export function ModuleCard({
           <View style={styles.iconContainer}>{icon}</View>
         )
       ) : null}
-      <Text style={styles.title}>{title}</Text>
+      <Text
+        style={[
+          styles.title,
+          variant === 'danger' && styles.titleDanger,
+          variant === 'muted' && styles.titleMuted,
+        ]}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -65,6 +78,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+  },
+  cardDanger: {
+    backgroundColor: colors.errorLight,
+    borderColor: colors.error,
+  },
+  cardMuted: {
+    backgroundColor: colors.inputBackground,
+    borderColor: colors.border,
   },
   pressed: {
     opacity: 0.75,
@@ -86,5 +107,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.primary,
     textAlign: 'center',
+  },
+  titleDanger: {
+    color: colors.error,
+  },
+  titleMuted: {
+    color: colors.muted,
   },
 });
