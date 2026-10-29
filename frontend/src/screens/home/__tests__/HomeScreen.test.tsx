@@ -61,7 +61,7 @@ describe('HomeScreen', () => {
     jest.restoreAllMocks();
   });
 
-  it('renders all 4 module cards', async () => {
+  it('renders all module cards', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -77,16 +77,19 @@ describe('HomeScreen', () => {
     expect(texts).toContain('Analysis');
     expect(texts).toContain('Audit');
     expect(texts).toContain('Expenses');
+    expect(texts).toContain('Equipment');
 
     expect(root.findByProps({ testID: 'inventory-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'analysis-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'audit-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'expenses-module-card' })).toBeDefined();
+    expect(root.findByProps({ testID: 'equipment-module-card' })).toBeDefined();
 
     expect(root.findByProps({ testID: 'lucide-icon-Package' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-TrendingUp' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-ClipboardCheck' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-CreditCard' })).toBeDefined();
+    expect(root.findByProps({ testID: 'lucide-icon-Wrench' })).toBeDefined();
   });
 
   it('renders loading variation when waiting for backend results', async () => {
@@ -188,6 +191,24 @@ describe('HomeScreen', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith('Audit');
+  });
+
+  it('navigates to Equipment screen when Equipment card is pressed', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    const equipmentCard = root.findByProps({ testID: 'equipment-module-card' });
+
+    await ReactTestRenderer.act(async () => {
+      equipmentCard.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Equipment');
   });
 
   it('renders user dynamic initial and navigates to Profile screen when pressed', async () => {

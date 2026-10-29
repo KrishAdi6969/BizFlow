@@ -11,6 +11,7 @@ import {
   CreditCard,
   Package,
   TrendingUp,
+  Wrench,
 } from 'lucide-react-native';
 import { AlertItem, AlertsPanel } from '../../components/AlertsPanel';
 import { HomeHeader } from '../../components/HomeHeader';
@@ -101,6 +102,8 @@ export function HomeScreen({
       navigation.navigate('Analysis');
     } else if (moduleName === 'Audit') {
       navigation.navigate('Audit');
+    } else if (moduleName === 'Equipment') {
+      navigation.navigate('Equipment');
     }
   };
 
@@ -151,6 +154,17 @@ export function HomeScreen({
                 icon={<CreditCard size={28} color={colors.primary} />}
                 testID="expenses-module-card"
                 onPress={() => handleCardPress('Expenses')}
+              />
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Equipment"
+                icon={<Wrench size={28} color={colors.primary} />}
+                testID="equipment-module-card"
+                onPress={() => handleCardPress('Equipment')}
               />
             </View>
           </View>
