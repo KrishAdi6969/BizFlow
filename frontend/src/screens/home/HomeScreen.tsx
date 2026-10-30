@@ -9,8 +9,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ClipboardCheck,
   CreditCard,
+  Lock,
   Package,
   TrendingUp,
+  Wrench,
 } from 'lucide-react-native';
 import { AlertItem, AlertsPanel } from '../../components/AlertsPanel';
 import { HomeHeader } from '../../components/HomeHeader';
@@ -101,6 +103,10 @@ export function HomeScreen({
       navigation.navigate('Analysis');
     } else if (moduleName === 'Audit') {
       navigation.navigate('Audit');
+    } else if (moduleName === 'Equipment') {
+      navigation.navigate('Equipment');
+    } else if (moduleName === 'AccessDenied') {
+      navigation.navigate('Expenses', { previewDenied: true });
     }
   };
 
@@ -151,6 +157,26 @@ export function HomeScreen({
                 icon={<CreditCard size={28} color={colors.primary} />}
                 testID="expenses-module-card"
                 onPress={() => handleCardPress('Expenses')}
+              />
+            </View>
+          </View>
+
+          <View style={styles.row}>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Equipment"
+                icon={<Wrench size={28} color={colors.primary} />}
+                testID="equipment-module-card"
+                onPress={() => handleCardPress('Equipment')}
+              />
+            </View>
+            <View style={styles.cardWrapper}>
+              <ModuleCard
+                title="Access Denied"
+                variant="danger"
+                icon={<Lock size={28} color={colors.error} />}
+                testID="access-denied-module-card"
+                onPress={() => handleCardPress('AccessDenied')}
               />
             </View>
           </View>
