@@ -70,7 +70,7 @@ backend-pipeline:
 
 
 # ==========================================================
-# 🔵 FRONTEND PIPELINE (React Native)
+# 2. FRONTEND PIPELINE (React Native)
 # ==========================================================
 frontend-pipeline:
   stage: frontend
