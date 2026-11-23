@@ -15,7 +15,6 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,14 +24,15 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Global exception handler for all RestController classes.
- * {@code @ControllerAdvice(annotations = RestController.class)} applies the handlers in this class to every
- * controller annotated with {@code @RestController}
+ * Global exception handler.
+ * {@code @ControllerAdvice} without selectors applies the handlers in this class to every controller, and also
+ * to errors raised before a controller is chosen (e.g. 405 for a wrong HTTP method, 404 for an unknown path),
+ * so those get the same {@link ErrorResponse} body.
  *
  * {@code @ExceptionHandler} marks a method that runs when the given exception is thrown from a controller.
  */
 @Slf4j
-@ControllerAdvice(annotations = RestController.class)
+@ControllerAdvice
 public class BizFlowExceptionHandler {
 
     // ResponseEntity<ErrorResponse> can be any object you want e.g String
@@ -116,11 +116,26 @@ public class BizFlowExceptionHandler {
         return new ResponseEntity<>(response, ex.getStatusCode());
     }
 
-    /** Anything unexpected: logged in full, but only a generic message goes to the client. */
+    /**
+     * Spring MVC client errors (wrong method, unsupported Content-Type, missing parameter...) carry their own
+     * 4xx status, detail and headers (e.g. {@code Allow}); they are passed through in our body format.
+     * Anything else is unexpected: logged in full, but only a generic message goes to the client.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception ex) {
+        if (ex instanceof org.springframework.web.ErrorResponse springError
+                && springError.getStatusCode().is4xxClientError()) {
+            return handleSpringClientError(springError);
+        }
         log.error("Unhandled exception", ex);
         ErrorResponse response = new ErrorResponse(500, "An unexpected error occurred", Instant.now());
         return new ResponseEntity<>(response, HttpStatusCode.valueOf(500));
+    }
+
+    private ResponseEntity<ErrorResponse> handleSpringClientError(org.springframework.web.ErrorResponse springError) {
+        HttpStatusCode status = springError.getStatusCode();
+        String detail = springError.getBody().getDetail();
+        ErrorResponse response = new ErrorResponse(status.value(), detail, Instant.now());
+        return ResponseEntity.status(status).headers(springError.getHeaders()).body(response);
     }
 }
