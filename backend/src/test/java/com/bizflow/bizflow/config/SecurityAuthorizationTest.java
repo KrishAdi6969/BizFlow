@@ -1,6 +1,8 @@
 package com.bizflow.bizflow.config;
 
 import com.bizflow.bizflow.controller.*;
+import com.bizflow.bizflow.dto.AuthTokenResponse;
+import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryCategoryRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -246,6 +249,18 @@ class SecurityAuthorizationTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"))
                 .andExpect(jsonPath("$.code").value(429));
+    }
+
+    @Test
+    void googleLogin_Should_BePublic() throws Exception {
+        when(googleAuthService.loginWithGoogle("google-id-token")).thenReturn(new AuthTokenResponse(
+                "access", "refresh", "Bearer", 900, BUSINESS_ID, Set.of(RoleName.ROLE_BUSINESS_MANAGER)));
+
+        mvc.perform(post("/api/v1/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"google-id-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access"));
     }
 
     // ------------------------------------------------------------------
