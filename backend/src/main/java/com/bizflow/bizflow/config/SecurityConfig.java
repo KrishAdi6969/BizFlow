@@ -33,7 +33,8 @@ public class SecurityConfig {
     private RestSecurityErrorHandler restSecurityErrorHandler;
 
     /**
-     * Route-level authorization. Keep in sync with the "Roles per endpoint" table in README.md.
+     * Route-level authorization. Keep in sync with SecurityAuthorizationTest (one case per rule) and with the
+     * "Roles required" column of the endpoint table in README.md, section "Google sign-in".
      * Thanks to {@link #roleHierarchy()}, a rule for a lower role also admits every higher role.
      */
     @Bean
