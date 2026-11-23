@@ -52,7 +52,7 @@ export function ResetPasswordScreen() {
   };
 
   return (
-    <Screen title="Reset password">
+    <Screen title="Reset password" variant="form">
       <Description>
         Enter your email and we will send a reset code.
       </Description>

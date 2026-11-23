@@ -90,7 +90,7 @@ export function LoginScreen() {
   const errorMessage = lastFlow === 'google' ? google.error : submitError;
 
   return (
-    <Screen>
+    <Screen variant="form">
       <Logo />
 
       <EmailField {...field('email')} />
