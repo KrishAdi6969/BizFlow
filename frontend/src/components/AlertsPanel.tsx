@@ -17,6 +17,7 @@ export type AlertItem = {
   id: string;
   title: string;
   message?: string;
+  category?: string;
   type?: 'critical' | 'warning' | 'info';
   createdAt?: string;
   read?: boolean;
@@ -46,7 +47,7 @@ const PANEL_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 320);
 
 /**
  * Slide-in notification drawer that animates from the right side of the screen
- * with a synchronized backdrop fade and per-alert manual dismissal controls.
+ * with a synchronized backdrop fade and separate New vs. Earlier alert sections.
  */
 export function AlertsPanel({
   visible,
@@ -100,7 +101,11 @@ export function AlertsPanel({
     return null;
   }
 
-  const hasUnread = alerts.some(item => item.read === false);
+  // Split alerts into active (unread) and historical (read) while preserving
+  // each group's newest-first ordering from the backend.
+  const unreadAlerts = alerts.filter(item => item.read !== true);
+  const readAlerts = alerts.filter(item => item.read === true);
+  const hasUnread = unreadAlerts.length > 0;
 
   return (
     <Modal
@@ -187,13 +192,46 @@ export function AlertsPanel({
                 )}
               </View>
             ) : alerts.length > 0 ? (
-              alerts.map(item => (
-                <AlertCard
-                  key={item.id}
-                  item={item}
-                  onMarkRead={onMarkRead}
-                />
-              ))
+              <>
+                {unreadAlerts.length > 0 && (
+                  <View testID="alerts-section-new" style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitle}>NEW</Text>
+                      <View style={styles.sectionBadge}>
+                        <Text style={styles.sectionBadgeText}>
+                          {unreadAlerts.length}
+                        </Text>
+                      </View>
+                    </View>
+                    {unreadAlerts.map(item => (
+                      <AlertCard
+                        key={item.id}
+                        item={item}
+                        onMarkRead={onMarkRead}
+                      />
+                    ))}
+                  </View>
+                )}
+
+                {unreadAlerts.length > 0 && readAlerts.length > 0 && (
+                  <View style={styles.sectionDivider} />
+                )}
+
+                {readAlerts.length > 0 && (
+                  <View testID="alerts-section-earlier" style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitleMuted}>EARLIER</Text>
+                    </View>
+                    {readAlerts.map(item => (
+                      <AlertCard
+                        key={item.id}
+                        item={item}
+                        onMarkRead={onMarkRead}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
             ) : (
               <Text style={styles.emptyText}>No alerts right now.</Text>
             )}
@@ -204,7 +242,11 @@ export function AlertsPanel({
   );
 }
 
-/** Renders a single alert card with severity colors, timestamp, and optional dismiss action. */
+/**
+ * Renders a single alert card. Unread cards use vivid severity backgrounds and
+ * a left accent bar; read cards use a neutral muted surface so history stays
+ * clearly distinct from active notifications.
+ */
 function AlertCard({
   item,
   onMarkRead,
@@ -214,51 +256,55 @@ function AlertCard({
 }) {
   const isCritical = item.type === 'critical';
   const isWarning = item.type === 'warning';
+  const isRead = item.read === true;
   const isUnread = item.read === false;
   const formattedTime = item.createdAt
     ? formatAlertTimestamp(item.createdAt)
     : '';
 
+  const cardSurfaceStyle = isRead
+    ? styles.readCard
+    : isCritical
+      ? styles.criticalCard
+      : isWarning
+        ? styles.warningCard
+        : styles.infoCard;
+
+  const titleStyle = isRead
+    ? styles.readTitleText
+    : isCritical
+      ? styles.criticalText
+      : isWarning
+        ? styles.warningText
+        : styles.infoText;
+
   return (
-    <View
-      style={[
-        styles.alertCard,
-        isCritical
-          ? styles.criticalCard
-          : isWarning
-            ? styles.warningCard
-            : styles.infoCard,
-        // Keep read alerts visible as history, but visually softer than unread alerts.
-        !isUnread && item.read === true && styles.readCard,
-      ]}
-    >
+    <View style={[styles.alertCard, cardSurfaceStyle]}>
       <View style={styles.cardHeader}>
-        <Text
-          style={[
-            styles.alertText,
-            isCritical
-              ? styles.criticalText
-              : isWarning
-                ? styles.warningText
-                : styles.infoText,
-          ]}
-        >
-          {item.title}
-        </Text>
+        <Text style={[styles.alertText, titleStyle]}>{item.title}</Text>
         {isUnread && <View style={styles.cardUnreadDot} />}
       </View>
 
       {item.message ? (
-        <Text style={styles.alertSubtext}>{item.message}</Text>
+        <Text
+          style={[styles.alertSubtext, isRead && styles.readSubtext]}
+        >
+          {item.message}
+        </Text>
       ) : null}
 
       <View style={styles.cardFooter}>
-        {formattedTime ? (
-          <Text style={styles.timestampText}>{formattedTime}</Text>
-        ) : (
-          <View />
-        )}
-        {isUnread && onMarkRead && (
+        <View style={styles.metaRow}>
+          {item.category ? (
+            <Text style={[styles.categoryTag, isRead && styles.readCategoryTag]}>
+              {item.category}
+            </Text>
+          ) : null}
+          {formattedTime ? (
+            <Text style={styles.timestampText}>{formattedTime}</Text>
+          ) : null}
+        </View>
+        {isUnread && onMarkRead ? (
           <Pressable
             testID={`dismiss-alert-${item.id}`}
             accessibilityRole="button"
@@ -268,7 +314,9 @@ function AlertCard({
           >
             <Text style={styles.dismissText}>Mark read</Text>
           </Pressable>
-        )}
+        ) : isRead ? (
+          <Text style={styles.readLabel}>Read</Text>
+        ) : null}
       </View>
     </View>
   );
@@ -336,7 +384,44 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
+    gap: spacing.md,
+  },
+  section: {
     gap: spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: 2,
+  },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: colors.text,
+  },
+  sectionTitleMuted: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: colors.muted,
+  },
+  sectionBadge: {
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  sectionBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.white,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.xs,
   },
   alertCard: {
     padding: spacing.md,
@@ -346,15 +431,23 @@ const styles = StyleSheet.create({
   },
   criticalCard: {
     backgroundColor: '#fee2e2',
+    borderLeftWidth: 3,
+    borderLeftColor: '#dc2626',
   },
   warningCard: {
     backgroundColor: '#fef3c7',
+    borderLeftWidth: 3,
+    borderLeftColor: '#d97706',
   },
   infoCard: {
-    backgroundColor: colors.inputBackground,
+    backgroundColor: '#e6f4f1',
+    borderLeftWidth: 3,
+    borderLeftColor: colors.primary,
   },
   readCard: {
-    opacity: 0.72,
+    backgroundColor: '#f9fafb',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -374,24 +467,45 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   criticalText: {
-    color: '#b91c1c',
+    color: '#991b1b',
   },
   warningText: {
-    color: '#d97706',
+    color: '#b45309',
   },
   infoText: {
     color: colors.text,
   },
+  readTitleText: {
+    color: colors.muted,
+    fontWeight: '500',
+  },
   alertSubtext: {
     fontSize: 12,
-    color: colors.muted,
+    color: '#4b5563',
     marginTop: 3,
+  },
+  readSubtext: {
+    color: '#9ca3af',
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: spacing.xs,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  categoryTag: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.text,
+    opacity: 0.7,
+  },
+  readCategoryTag: {
+    color: '#9ca3af',
   },
   timestampText: {
     fontSize: 11,
@@ -401,6 +515,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.primary,
+  },
+  readLabel: {
+    fontSize: 11,
+    color: '#9ca3af',
   },
   centeredState: {
     alignItems: 'center',

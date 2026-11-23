@@ -4,12 +4,25 @@ import ReactTestRenderer from 'react-test-renderer';
 import { HomeScreen } from '../HomeScreen';
 
 const mockNavigate = jest.fn();
+const mockGetUnreadCount = jest.fn();
+const mockListAlerts = jest.fn();
+const mockMarkAsRead = jest.fn();
+const mockMarkAllAsRead = jest.fn();
 
 jest.mock('../../../navigation/routes', () => ({
   useAppNavigation: () => ({
     navigate: mockNavigate,
     goBack: jest.fn(),
   }),
+}));
+
+jest.mock('../../../services/alertService', () => ({
+  alertService: {
+    getUnreadCount: (...args: unknown[]) => mockGetUnreadCount(...args),
+    list: (...args: unknown[]) => mockListAlerts(...args),
+    markAsRead: (...args: unknown[]) => mockMarkAsRead(...args),
+    markAllAsRead: (...args: unknown[]) => mockMarkAllAsRead(...args),
+  },
 }));
 
 jest.mock('../../../context/AuthContext', () => ({
@@ -38,10 +51,38 @@ jest.mock('../../../services/homeService', () => ({
 }));
 
 jest.mock('../../../components/AlertsPanel', () => {
-  const { Text: RNText } = require('react-native');
+  const { Pressable, Text: RNText, View } = require('react-native');
   return {
-    AlertsPanel: ({ visible }: { visible: boolean }) =>
-      visible ? <RNText>Alerts</RNText> : null,
+    AlertsPanel: ({
+      visible,
+      alerts = [],
+      onMarkRead,
+      onMarkAllRead,
+    }: {
+      visible: boolean;
+      alerts?: Array<{ id: string; title: string; read?: boolean }>;
+      onMarkRead?: (id: string) => void;
+      onMarkAllRead?: () => void;
+    }) =>
+      visible ? (
+        <View>
+          <RNText>Alerts</RNText>
+          {alerts.map(a => (
+            <View key={a.id}>
+              <RNText>{a.title}</RNText>
+              {!a.read && onMarkRead && (
+                <Pressable
+                  testID={`mock-dismiss-${a.id}`}
+                  onPress={() => onMarkRead(a.id)}
+                />
+              )}
+            </View>
+          ))}
+          {onMarkAllRead && (
+            <Pressable testID="mock-mark-all" onPress={onMarkAllRead} />
+          )}
+        </View>
+      ) : null,
   };
 });
 
@@ -54,6 +95,10 @@ describe('HomeScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetUnreadCount.mockResolvedValue(0);
+    mockListAlerts.mockResolvedValue([]);
+    mockMarkAsRead.mockResolvedValue(undefined);
+    mockMarkAllAsRead.mockResolvedValue(undefined);
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
 
@@ -295,5 +340,93 @@ describe('HomeScreen', () => {
       .findAllByType(Text)
       .find(t => t.props.children === 'Alerts');
     expect(alertsTitle).toBeDefined();
+  });
+
+  // Checks that HomeScreen fetches live unread count and shows the pulsating bell dot.
+  it('displays the unread bell indicator when backend reports unread alerts', async () => {
+    mockGetUnreadCount.mockResolvedValue(2);
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={true} initialLoading={false} />,
+      );
+    });
+
+    expect(mockGetUnreadCount).toHaveBeenCalled();
+    expect(
+      renderer!.root.findByProps({ testID: 'home-alerts-unread-dot' }),
+    ).toBeDefined();
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.unmount();
+    });
+  });
+
+  // Checks that opening the drawer loads live alerts and supports single & bulk dismissal.
+  it('loads live alerts when drawer opens and updates state on manual dismissal', async () => {
+    mockGetUnreadCount.mockResolvedValue(2);
+    mockListAlerts.mockResolvedValue([
+      {
+        id: 10,
+        category: 'INVENTORY',
+        severity: 'WARNING',
+        title: 'Low stock: Flour',
+        message: 'Flour is down to 2 (minimum: 5).',
+        referenceType: 'INVENTORY_ITEM',
+        referenceId: 42,
+        createdAt: '2026-11-22T18:00:00Z',
+        read: false,
+      },
+      {
+        id: 11,
+        category: 'COMPLIANCE',
+        severity: 'CRITICAL',
+        title: 'Pending audit fix',
+        message: 'Resolve finding #4.',
+        referenceType: null,
+        referenceId: null,
+        createdAt: '2026-11-22T17:00:00Z',
+        read: false,
+      },
+    ]);
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={true} initialLoading={false} />,
+      );
+    });
+
+    const alertsButton = renderer!.root.findByProps({ testID: 'home-alerts-button' });
+    await ReactTestRenderer.act(async () => {
+      alertsButton.props.onPress();
+    });
+
+    expect(mockListAlerts).toHaveBeenCalledTimes(1);
+    const texts = renderer!.root.findAllByType(Text).map(t => t.props.children);
+    expect(texts).toContain('Low stock: Flour');
+    expect(texts).toContain('Pending audit fix');
+
+    // Dismiss one alert individually
+    const dismissOne = renderer!.root.findByProps({ testID: 'mock-dismiss-10' });
+    await ReactTestRenderer.act(async () => {
+      dismissOne.props.onPress();
+    });
+    expect(mockMarkAsRead).toHaveBeenCalledWith(10);
+
+    // Dismiss all remaining alerts and confirm the bell dot disappears
+    const markAll = renderer!.root.findByProps({ testID: 'mock-mark-all' });
+    await ReactTestRenderer.act(async () => {
+      markAll.props.onPress();
+    });
+    expect(mockMarkAllAsRead).toHaveBeenCalledTimes(1);
+    expect(
+      renderer!.root.findAllByProps({ testID: 'home-alerts-unread-dot' }),
+    ).toHaveLength(0);
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.unmount();
+    });
   });
 });

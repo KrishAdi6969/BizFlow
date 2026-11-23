@@ -78,6 +78,32 @@ describe('AlertsPanel', () => {
     expect(texts.some(t => typeof t === 'string' && t.includes('Nov 20'))).toBe(true);
   });
 
+  // Verifies unread (New) and read (Earlier) alerts are separated into distinct sections.
+  it('separates unread alerts under New and read alerts under Earlier', async () => {
+    const testAlerts: AlertItem[] = [
+      { id: '1', title: 'Low stock: Flour', type: 'warning', read: false },
+      { id: '2', title: 'Low stock: Flour (old)', type: 'warning', read: true },
+    ];
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AlertsPanel visible={true} onClose={mockOnClose} alerts={testAlerts} />,
+      );
+    });
+
+    const newSection = renderer!.root.findByProps({ testID: 'alerts-section-new' });
+    const earlierSection = renderer!.root.findByProps({ testID: 'alerts-section-earlier' });
+
+    const newTexts = newSection.findAllByType(Text).map(t => t.props.children);
+    const earlierTexts = earlierSection.findAllByType(Text).map(t => t.props.children);
+
+    expect(newTexts).toContain('Low stock: Flour');
+    expect(newTexts).not.toContain('Low stock: Flour (old)');
+    expect(earlierTexts).toContain('Low stock: Flour (old)');
+    expect(earlierTexts).not.toContain('Low stock: Flour');
+  });
+
   // Verifies manual dismissal for a single unread alert and hides the button on already-read alerts.
   it('calls onMarkRead when dismissing an individual unread alert', async () => {
     const onMarkRead = jest.fn();
