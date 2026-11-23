@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -64,6 +65,19 @@ class GoogleAuthServiceTest {
     }
 
     @Test
+    void loginWithGoogle_Should_KeepPasswordAndTokenVersion_When_GoogleAccountAlreadyLinked() {
+        User linked = user(SUB, true, false);
+        linked.setTokenVersion(3);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.of(linked));
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(linked.getPassword()).isEqualTo("$2a$10$hash");
+        assertThat(linked.getTokenVersion()).isEqualTo(3);
+    }
+
+    @Test
     void loginWithGoogle_Should_Throw_When_LinkedAccountDisabled() {
         when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
         when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.of(user(SUB, false, false)));
@@ -113,9 +127,42 @@ class GoogleAuthServiceTest {
 
         assertThat(response).isEqualTo(TOKENS);
         assertThat(existing.getGoogleSub()).isEqualTo(SUB);
-        assertThat(existing.getPassword()).isEqualTo("$2a$10$hash"); // password login keeps working
         verify(authRepository).save(existing);
         verifyNoInteractions(authenticationService);
+    }
+
+    // Whoever registered the email before its owner signed in with Google must lose access (pre-account takeover).
+    @Test
+    void loginWithGoogle_Should_ClearPasswordAndBumpTokenVersion_When_LinkingExistingAccount() {
+        User existing = user(null, true, false);
+        existing.setTokenVersion(3);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(existing));
+        when(authRepository.save(existing)).thenReturn(existing);
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(existing.getPassword()).isNull();
+        assertThat(existing.getTokenVersion()).isEqualTo(4);
+    }
+
+    @Test
+    void loginWithGoogle_Should_SaveLinkBeforeIssuingTokens_When_LinkingExistingAccount() {
+        User existing = user(null, true, false);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(existing));
+        when(authRepository.save(existing)).thenAnswer(invocation -> {
+            assertThat(existing.getTokenVersion()).isEqualTo(1);
+            return existing;
+        });
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        InOrder inOrder = inOrder(authRepository, authorizationService);
+        inOrder.verify(authRepository).save(existing);
+        inOrder.verify(authorizationService).issueTokens(EMAIL, MANAGER);
     }
 
     @Test

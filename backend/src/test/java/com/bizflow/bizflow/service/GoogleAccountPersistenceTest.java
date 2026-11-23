@@ -1,17 +1,23 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.dto.AuthTokenResponse;
+import com.bizflow.bizflow.dto.EmailAndPasswordSignUp;
+import com.bizflow.bizflow.dto.SignUpResponse;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
+import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 /** Runs against the real MySQL schema built by Liquibase. */
 @SpringBootTest
@@ -19,6 +25,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class GoogleAccountPersistenceTest {
 
     @Autowired AuthRepository authRepository;
+    @Autowired AuthenticationService authenticationService;
+    @Autowired AuthorizationService authorizationService;
+    @Autowired GoogleAuthService googleAuthService;
+    @Autowired JwtService jwtService;
+
+    // Never contacts Google; the service trusts whatever identity this returns.
+    @MockitoBean GoogleIdTokenVerifier googleIdTokenVerifier;
 
     @Test
     void save_Should_StoreUserWithoutPassword_And_FindByGoogleSub() {
@@ -49,6 +62,28 @@ class GoogleAccountPersistenceTest {
 
         assertThatThrownBy(() -> authRepository.saveAndFlush(googleUser(uniqueEmail(), sub)))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void loginWithGoogle_Should_RevokeEarlierTokensAndIssueCurrentOnes_When_LinkingPasswordAccount() {
+        String email = uniqueEmail();
+        SignUpResponse signUp = authenticationService.createUser(
+                new EmailAndPasswordSignUp("Alice", "Smith", email, "Passw0rd!", "Passw0rd!"));
+        AuthTokenResponse earlier = authorizationService.issueTokens(email, signUp.roles());
+        String businessId = String.valueOf(earlier.businessId());
+        when(googleIdTokenVerifier.verify("id-token"))
+                .thenReturn(new GoogleUser("sub-" + UUID.randomUUID(), email, "Alice", "Smith"));
+
+        AuthTokenResponse linked = googleAuthService.loginWithGoogle("id-token");
+
+        assertThat(jwtService.authenticate(linked.accessToken(), businessId).getName()).isEqualTo(email);
+        assertThat(jwtService.verifyRefreshToken(linked.refreshToken(), businessId)).isEqualTo(email);
+        assertThatThrownBy(() -> jwtService.authenticate(earlier.accessToken(), businessId))
+                .isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> jwtService.verifyRefreshToken(earlier.refreshToken(), businessId))
+                .isInstanceOf(JwtException.class);
+        assertThat(authRepository.findById(signUp.id())).get()
+                .satisfies(user -> assertThat(user.getPassword()).isNull());
     }
 
     private static User googleUser(String email, String sub) {
