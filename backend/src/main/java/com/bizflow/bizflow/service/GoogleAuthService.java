@@ -6,6 +6,7 @@ import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import com.bizflow.bizflow.repository.AuthRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
@@ -21,6 +22,7 @@ public class GoogleAuthService {
     private final AuthRepository authRepository;
     private final AuthenticationService authenticationService;
     private final AuthorizationService authorizationService;
+    private final PlatformTransactionManager transactionManager;
 
     /**
      * Verifies the ID token, finds the BizFlow account for that Google account and issues BizFlow tokens.

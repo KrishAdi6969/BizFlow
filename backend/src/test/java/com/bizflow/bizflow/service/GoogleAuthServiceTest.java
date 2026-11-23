@@ -13,6 +13,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -39,12 +41,15 @@ class GoogleAuthServiceTest {
     @Mock private AuthRepository authRepository;
     @Mock private AuthenticationService authenticationService;
     @Mock private AuthorizationService authorizationService;
+    @Mock private PlatformTransactionManager transactionManager;
 
     private GoogleAuthService service;
 
     @BeforeEach
     void setUp() {
-        service = new GoogleAuthService(googleIdTokenVerifier, authRepository, authenticationService, authorizationService);
+        lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        service = new GoogleAuthService(googleIdTokenVerifier, authRepository, authenticationService,
+                authorizationService, transactionManager);
     }
 
     // ------------------------------------------------------------------
@@ -106,7 +111,24 @@ class GoogleAuthServiceTest {
         assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
                 .isInstanceOf(GoogleAuthenticationException.class);
 
-        verifyNoInteractions(authRepository, authenticationService, authorizationService);
+        verifyNoInteractions(authRepository, authenticationService, authorizationService, transactionManager);
+    }
+
+    // Fetching Google's keys can be slow; no database connection may be held while it happens.
+    @Test
+    void loginWithGoogle_Should_VerifyTokenBeforeStartingTransaction() {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.of(user(SUB, true, false)));
+        when(authorizationService.issueTokens(EMAIL, MANAGER)).thenReturn(TOKENS);
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        InOrder inOrder = inOrder(googleIdTokenVerifier, transactionManager, authRepository, authorizationService);
+        inOrder.verify(googleIdTokenVerifier).verify(ID_TOKEN);
+        inOrder.verify(transactionManager).getTransaction(any());
+        inOrder.verify(authRepository).findByGoogleSub(SUB);
+        inOrder.verify(authorizationService).issueTokens(EMAIL, MANAGER);
+        inOrder.verify(transactionManager).commit(any());
     }
 
     // ------------------------------------------------------------------
