@@ -61,3 +61,16 @@ export function useResponsive(): ResponsiveInfo {
   const { width, height } = useWindowDimensions();
   return getResponsiveInfo(width, height);
 }
+
+/**
+ * Splits a flat list into evenly sized rows for the active breakpoint's column
+ * count, avoiding brittle percentage-width math across phone and tablet grids.
+ */
+export function chunkIntoRows<T>(items: T[], columns: number): T[][] {
+  const safeColumns = Math.max(1, columns);
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += safeColumns) {
+    rows.push(items.slice(i, i + safeColumns));
+  }
+  return rows;
+}

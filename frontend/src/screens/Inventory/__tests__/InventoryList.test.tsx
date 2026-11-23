@@ -1,9 +1,12 @@
 import React from 'react';
-import { ActivityIndicator, Modal, Text } from 'react-native';
+import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import * as ResponsiveModule from '../../../hooks/useResponsive';
+import { AddEditItem } from '../AddEditItem';
 import { InventoryList } from '../InventoryList';
 
 const mockNavigate = jest.fn();
+const mockGoBack = jest.fn();
 const mockSignOut = jest.fn();
 const mockFetchItems = jest.fn();
 const mockFetchCategories = jest.fn();
@@ -12,7 +15,8 @@ let mockFocus: (() => void) | null = null;
 jest.mock('@react-navigation/native', () => {
   const { useEffect } = require('react');
   return {
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
+    useRoute: () => ({ params: {} }),
     // Run the focus callback on mount and keep a handle so tests can re-focus.
     useFocusEffect: (cb: () => void) => {
       mockFocus = cb;
@@ -43,6 +47,12 @@ jest.mock('../../../services/inventoryService', () => {
 const ITEMS = [
   { itemId: 1, name: 'Flour', sku: 'FL-1', unit: 'kg', quantity: 3, low: true },
   { itemId: 2, name: 'Milk', sku: 'MK-1', unit: 'l', quantity: 12, low: false },
+];
+
+const THREE_ITEMS = [
+  { itemId: 1, name: 'Flour', sku: '1', unit: 'kg', quantity: 10, low: false },
+  { itemId: 2, name: 'Sugar', sku: '500', unit: 'g', quantity: 2, low: true },
+  { itemId: 3, name: 'Olive Oil', sku: '1', unit: 'L', quantity: 6, low: false },
 ];
 
 const texts = (r: ReactTestRenderer.ReactTestRenderer) =>
@@ -80,7 +90,9 @@ describe('InventoryList', () => {
   });
 
   afterEach(() => {
+    jest.clearAllTimers();
     jest.useRealTimers();
+    jest.restoreAllMocks();
   });
 
   // Checks the initial debounced load uses empty filters and renders every row.
@@ -237,5 +249,83 @@ describe('InventoryList', () => {
       ['Categories'],
       ['ItemDetail', { itemId: 1 }],
     ]);
+  });
+
+  it('renders inventory items in a single column on phone viewports', async () => {
+    mockFetchItems.mockResolvedValue(THREE_ITEMS);
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
+
+    const r = await renderList();
+    const rows = r.root.findAll(
+      node => node.type === View && node.props.testID === 'inventory-list-row',
+    );
+    expect(rows).toHaveLength(3);
+
+    const container = r.root.find(
+      node => node.type === View && node.props.testID === 'screen-content-container',
+    );
+    expect(StyleSheet.flatten(container.props.style).maxWidth).toBeUndefined();
+
+    await ReactTestRenderer.act(async () => {
+      r.unmount();
+    });
+  });
+
+  it('renders inventory items in a 2-column grid and caps category dialog width on tablets', async () => {
+    mockFetchItems.mockResolvedValue(THREE_ITEMS);
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+
+    const r = await renderList();
+    const rows = r.root.findAll(
+      node => node.type === View && node.props.testID === 'inventory-list-row',
+    );
+    expect(rows).toHaveLength(2);
+
+    const container = r.root.find(
+      node => node.type === View && node.props.testID === 'screen-content-container',
+    );
+    expect(StyleSheet.flatten(container.props.style).maxWidth).toBe(
+      ResponsiveModule.LAYOUT_LIMITS.contentMaxWidth,
+    );
+
+    await ReactTestRenderer.act(async () => pressByTitle(r, 'Category'));
+    const dialog = r.root.find(
+      node => node.type === View && node.props.testID === 'inventory-category-dialog',
+    );
+    expect(StyleSheet.flatten(dialog.props.style).maxWidth).toBe(
+      ResponsiveModule.LAYOUT_LIMITS.modalMaxWidth,
+    );
+
+    await ReactTestRenderer.act(async () => {
+      r.unmount();
+    });
+  });
+
+  it('constrains AddEditItem form to formMaxWidth on tablet viewports', async () => {
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(<AddEditItem />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const container = renderer!.root.find(
+      node => node.type === View && node.props.testID === 'screen-content-container',
+    );
+    expect(StyleSheet.flatten(container.props.style).maxWidth).toBe(
+      ResponsiveModule.LAYOUT_LIMITS.formMaxWidth,
+    );
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.unmount();
+    });
   });
 });

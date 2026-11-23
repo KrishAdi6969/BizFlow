@@ -65,7 +65,7 @@ export function RemoveStock() {
   });
 
   return (
-    <Screen title="Record removal">
+    <Screen title="Record removal" variant="form">
       {submitError ? <Banner message={submitError} variant="error" /> : null}
       {reason.error ? <Banner message={reason.error} variant="error" /> : null}
 

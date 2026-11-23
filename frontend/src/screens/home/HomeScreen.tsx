@@ -20,7 +20,7 @@ import { HomeHeader } from '../../components/HomeHeader';
 import { ModuleCard } from '../../components/ModuleCard';
 import { useAuth } from '../../context/AuthContext';
 import { useAlerts } from '../../hooks/useAlerts';
-import { useResponsive } from '../../hooks/useResponsive';
+import { chunkIntoRows, useResponsive } from '../../hooks/useResponsive';
 import { useAppNavigation } from '../../navigation/routes';
 import { homeService } from '../../services/homeService';
 import { colors, fontSize, spacing } from '../../theme';
@@ -80,18 +80,6 @@ const DASHBOARD_MODULES: DashboardModule[] = [
     renderIcon: () => <Lock size={26} color={colors.error} />,
   },
 ];
-
-/**
- * Splits dashboard modules into evenly sized rows for the active breakpoint's
- * column count, avoiding brittle percentage-width math across phone and tablet.
- */
-function chunkIntoRows<T>(items: T[], columns: number): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < items.length; i += columns) {
-    rows.push(items.slice(i, i + columns));
-  }
-  return rows;
-}
 
 type Props = {
   /** Automatically queries dashboard summary and unread alert count on mount. */

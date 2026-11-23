@@ -7,7 +7,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../theme';
+import { cardRadius, colors, fontSize, radius, shadows, spacing } from '../theme';
+import { useResponsive } from '../hooks/useResponsive';
 import { Button } from './Button';
 import { ListOption } from './ListOption';
 
@@ -20,6 +21,7 @@ type Props = {
 
 export function SelectField({ label, value, options, onChange }: Props) {
   const [open, setOpen] = useState(false);
+  const { isTablet, modalMaxWidth } = useResponsive();
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
@@ -44,7 +46,14 @@ export function SelectField({ label, value, options, onChange }: Props) {
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.overlay}>
-          <View style={styles.dialog} accessibilityViewIsModal>
+          <View
+            style={[
+              styles.dialog,
+              isTablet && styles.dialogTablet,
+              isTablet && { maxWidth: modalMaxWidth },
+            ]}
+            accessibilityViewIsModal
+          >
             <Text style={styles.heading}>{label}</Text>
             <ScrollView>
               {options.map(option => (
@@ -93,10 +102,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
   dialog: {
+    width: '100%',
     maxHeight: '80%',
     padding: spacing.lg,
-    borderRadius: radius,
+    borderRadius: cardRadius,
     backgroundColor: colors.white,
+    ...shadows.elevated,
+  },
+  dialogTablet: {
+    alignSelf: 'center',
   },
   heading: {
     fontSize: fontSize.title,

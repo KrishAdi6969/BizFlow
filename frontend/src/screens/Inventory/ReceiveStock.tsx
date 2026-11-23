@@ -58,7 +58,7 @@ export function ReceiveStock() {
   });
 
   return (
-    <Screen title="Receive stock">
+    <Screen title="Receive stock" variant="form">
       {submitError ? <Banner message={submitError} variant="error" /> : null}
 
       {/* The item is one pack size, e.g. "Rice - 1 kg"; receiving adds to how many of those packs there are */}

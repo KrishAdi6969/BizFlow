@@ -135,7 +135,7 @@ export function AddEditItem() {
   };
 
   return (
-    <Screen title={isEdit ? 'Edit item' : 'Add item'}>
+    <Screen title={isEdit ? 'Edit item' : 'Add item'} variant="form">
       {formError ? <Banner message={formError} variant="error" /> : null}
       {errors.category ? <Banner message={errors.category} variant="error" /> : null}
 
