@@ -114,6 +114,17 @@ class AuthenticationServiceTest {
                 .hasMessageContaining(EMAIL);
     }
 
+    @Test
+    void loadUserByUsername_Should_Throw_UsernameNotFound_When_UserHasNoPassword() {
+        // Accounts created through Google sign-in have no password until they set one via password reset
+        User googleOnly = user(true, false);
+        googleOnly.setPassword(null);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, Boolean.TRUE)).thenReturn(Optional.of(googleOnly));
+
+        assertThatThrownBy(() -> service.loadUserByUsername(EMAIL))
+                .isInstanceOf(UsernameNotFoundException.class);
+    }
+
     // ------------------------------------------------------------------
     // createUser
     // ------------------------------------------------------------------
