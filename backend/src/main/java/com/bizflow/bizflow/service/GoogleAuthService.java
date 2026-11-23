@@ -16,6 +16,7 @@ import java.util.Locale;
 public class GoogleAuthService {
 
     private static final int STAFF_NAME_MAX_LENGTH = 100;
+    private static final String GMAIL_SUFFIX = "@gmail.com";
 
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final AuthRepository authRepository;
@@ -67,8 +68,9 @@ public class GoogleAuthService {
     }
 
     /*
-     * The verifier only accepts verified emails, so a matching email proves ownership of the existing account.
-     * Whoever set its password may have registered someone else's email before them, so linking drops that
+     * The verifier only accepts verified emails. Google's email_verified is only authoritative when Google hosts
+     * the mailbox (Gmail, or Google Workspace: hd claim), so only then does a matching email prove ownership of
+     * the existing account. Whoever set its password may have registered someone else's email before them, so linking drops that
      * password and revokes every token issued so far; the owner can set a new password via forgot/reset.
      */
     private User link(User existing, GoogleUser googleUser) {
@@ -77,6 +79,9 @@ public class GoogleAuthService {
         }
         if (!sameEmail(existing.getEmail(), googleUser.email())) {
             throw new GoogleAuthenticationException("Stored email matches the Google email only by collation");
+        }
+        if (!googleHostsMailbox(googleUser)) {
+            throw new GoogleAuthenticationException("Email is neither Gmail nor Google Workspace; not linking");
         }
         ensureCanSignIn(existing);
         existing.setGoogleSub(googleUser.sub());
@@ -88,6 +93,11 @@ public class GoogleAuthService {
     // The database lookup ignores accents as well as case; only letter case may differ.
     private static boolean sameEmail(String stored, String fromGoogle) {
         return stored.toLowerCase(Locale.ROOT).equals(fromGoogle.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean googleHostsMailbox(GoogleUser googleUser) {
+        return googleUser.email().toLowerCase(Locale.ROOT).endsWith(GMAIL_SUFFIX)
+                || !isBlank(googleUser.hostedDomain());
     }
 
     // No password: the user can set one later through the forgot/reset password flow.

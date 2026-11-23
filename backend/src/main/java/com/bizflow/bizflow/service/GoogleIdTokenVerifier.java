@@ -26,6 +26,7 @@ public class GoogleIdTokenVerifier {
 
     static final Set<String> GOOGLE_ISSUERS = Set.of("accounts.google.com", "https://accounts.google.com");
     private static final String AUTHORIZED_PARTY = "azp";
+    private static final String HOSTED_DOMAIN = "hd";
 
     private final JwtDecoder decoder;
     private final List<String> clientIds;
@@ -57,7 +58,7 @@ public class GoogleIdTokenVerifier {
             throw new GoogleAuthenticationException("Google ID token rejected: " + result.getErrors());
         }
         return new GoogleUser(jwt.getSubject(), jwt.getClaimAsString("email"),
-                jwt.getClaimAsString("given_name"), jwt.getClaimAsString("family_name"), null);
+                jwt.getClaimAsString("given_name"), jwt.getClaimAsString("family_name"), jwt.getClaimAsString(HOSTED_DOMAIN));
     }
 
     /*

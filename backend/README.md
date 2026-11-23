@@ -86,16 +86,20 @@ issued for one of the configured client IDs. Then:
 
 - if that Google account is already linked, the user is signed in;
 - otherwise, if an account with the same email exists (any letter case), it is linked to the Google account and
-  signed in. Linking **removes the account's old password and signs out all existing sessions** (every access and
+  signed in, **but only if Google hosts that mailbox**: the email ends with `@gmail.com` (any letter case) or the
+  token has an `hd` (Google Workspace hosted domain) claim. Google only vouches for `email_verified` on mailboxes
+  it hosts, so for any other address (e.g. a personal domain added to a Google account) the sign-in is refused
+  with the usual 401 and the existing account is left unchanged; that user keeps logging in with their password.
+  Linking **removes the account's old password and signs out all existing sessions** (every access and
   refresh token issued before stops working), because whoever set that password may not own the email. To log in
   with a password again, set a new one through forgot password (`/api/v1/auth/password/forgot`, then `/reset`).
   Later Google sign-ins of an already linked account change nothing;
-- otherwise a new account is created (business, staff record from the Google name, `ROLE_BUSINESS_MANAGER`)
-  **without a password**. Such a user can add one with the forgot/reset password flow; until then
+- otherwise a new account is created for any verified email (business, staff record from the Google name,
+  `ROLE_BUSINESS_MANAGER`) **without a password**. Such a user can add one with the forgot/reset password flow; until then
   `/api/v1/auth/login` rejects them with the usual 401.
 
-Disabled or locked accounts, unverified emails and accounts already linked to a different Google account get the
-same 401.
+Disabled or locked accounts, unverified emails, accounts already linked to a different Google account and
+non-Gmail, non-Workspace emails matching an unlinked account get the same 401.
 
 Configure the accepted OAuth client IDs (comma-separated, one per platform) with `GOOGLE_CLIENT_IDS`
 (property `app.google.client-ids`):
