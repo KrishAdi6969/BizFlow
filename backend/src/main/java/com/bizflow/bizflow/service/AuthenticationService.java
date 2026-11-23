@@ -96,6 +96,10 @@ public class AuthenticationService implements UserDetailsService {
         }
     }
 
+    public User registerUser(User user, String firstName, String lastName) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
     private Business saveBusiness() {
         Business business = Business.builder()
                 .name("Business "+System.currentTimeMillis()).build();

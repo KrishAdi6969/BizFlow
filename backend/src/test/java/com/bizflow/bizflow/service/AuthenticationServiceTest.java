@@ -242,6 +242,31 @@ class AuthenticationServiceTest {
     }
 
     // ------------------------------------------------------------------
+    // registerUser
+    // ------------------------------------------------------------------
+
+    @Test
+    void registerUser_Should_SaveUserWithBusinessStaffAndDefaultRole() {
+        User newUser = User.builder().email(EMAIL).googleSub("google-sub").enabled(true).accountLocked(false).build();
+        when(authRepository.save(newUser)).thenReturn(savedUser);
+        when(savedUser.getId()).thenReturn(USER_ID);
+        when(businessRepository.save(any(Business.class))).thenReturn(savedBusiness);
+        when(savedBusiness.getId()).thenReturn(BUSINESS_ID);
+
+        User registered = service.registerUser(newUser, "Alice", "Smith");
+
+        assertThat(registered).isSameAs(savedUser);
+        ArgumentCaptor<Staff> staff = ArgumentCaptor.forClass(Staff.class);
+        verify(staffRepository).save(staff.capture());
+        assertThat(staff.getValue().getFirstName()).isEqualTo("Alice");
+        assertThat(staff.getValue().getLastName()).isEqualTo("Smith");
+        assertThat(staff.getValue().getUserId()).isEqualTo(USER_ID);
+        assertThat(staff.getValue().getBusinessId()).isEqualTo(BUSINESS_ID);
+        verify(roleService).assignDefaultRole(savedUser);
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
 
