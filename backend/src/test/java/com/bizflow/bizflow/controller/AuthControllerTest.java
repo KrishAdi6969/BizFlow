@@ -24,6 +24,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -209,5 +210,25 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(401))
                 .andExpect(jsonPath("$.message").value("Google sign-in failed"));
+    }
+
+    // ------------------------------------------------------------------
+    // Spring MVC client errors
+    // ------------------------------------------------------------------
+
+    @Test
+    void login_Should_Return405WithAllowHeader_When_MethodIsGet() throws Exception {
+        mvc.perform(get("/api/v1/auth/login"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("POST")))
+                .andExpect(jsonPath("$.code").value(405));
+    }
+
+    @Test
+    void login_Should_Return415_When_ContentTypeIsNotJson() throws Exception {
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.TEXT_PLAIN).content("{}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value(415))
+                .andExpect(jsonPath("$.message").isNotEmpty());
     }
 }
