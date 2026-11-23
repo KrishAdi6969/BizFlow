@@ -42,7 +42,16 @@ class GoogleIdTokenVerifierTest {
     void verify_Should_ReturnGoogleUser_When_TokenIsValid() throws Exception {
         GoogleUser user = verifier.verify(token(claims -> {}));
 
-        assertThat(user).isEqualTo(new GoogleUser(SUB, EMAIL, "Alice", "Smith"));
+        assertThat(user).isEqualTo(new GoogleUser(SUB, EMAIL, "Alice", "Smith", null));
+    }
+
+    @Test
+    void verify_Should_ReturnHostedDomain_When_TokenHasHdClaim() throws Exception {
+        GoogleUser user = verifier.verify(token(claims -> claims
+                .claim("email", "alice@bizflow.com")
+                .claim("hd", "bizflow.com")));
+
+        assertThat(user.hostedDomain()).isEqualTo("bizflow.com");
     }
 
     @Test

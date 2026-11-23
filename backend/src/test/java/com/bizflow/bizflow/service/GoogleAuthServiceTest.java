@@ -33,7 +33,8 @@ class GoogleAuthServiceTest {
     private static final String ID_TOKEN = "google.id.token";
     private static final String SUB = "112233445566778899";
     private static final String EMAIL = "alice@gmail.com";
-    private static final GoogleUser GOOGLE_ALICE = new GoogleUser(SUB, EMAIL, "Alice", "Smith");
+    private static final String OTHER_EMAIL = "bob@bizflow.com";
+    private static final GoogleUser GOOGLE_ALICE = new GoogleUser(SUB, EMAIL, "Alice", "Smith", null);
     private static final Set<RoleName> MANAGER = Set.of(RoleName.ROLE_BUSINESS_MANAGER);
     private static final AuthTokenResponse TOKENS =
             new AuthTokenResponse("access", "refresh", "Bearer", 900, 20L, MANAGER);
@@ -103,6 +104,17 @@ class GoogleAuthServiceTest {
                 .isInstanceOf(GoogleAuthenticationException.class);
 
         verifyNoInteractions(authorizationService);
+    }
+
+    @Test
+    void loginWithGoogle_Should_SignIn_When_LinkedSubHasNonGmailEmailWithoutHostedDomain() {
+        User linked = user(SUB, true, false);
+        linked.setEmail(OTHER_EMAIL);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, OTHER_EMAIL, "Bob", "Jones", null));
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.of(linked));
+        when(authorizationService.issueTokens(OTHER_EMAIL, MANAGER)).thenReturn(TOKENS);
+
+        assertThat(service.loginWithGoogle(ID_TOKEN)).isEqualTo(TOKENS);
     }
 
     @Test
@@ -234,9 +246,71 @@ class GoogleAuthServiceTest {
         verifyNoInteractions(authenticationService, authorizationService);
     }
 
+    // Google's email_verified is only authoritative for mailboxes Google hosts (Gmail or Google Workspace).
+    @Test
+    void loginWithGoogle_Should_NotLink_When_NonGmailEmailHasNoHostedDomain() {
+        User existing = unlinkedAccount(OTHER_EMAIL, 3);
+        whenGoogleReturnsUnlinked(new GoogleUser(SUB, OTHER_EMAIL, "Bob", "Jones", null), existing);
+
+        assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
+                .isInstanceOf(GoogleAuthenticationException.class);
+
+        assertUntouched(existing, 3);
+    }
+
+    @Test
+    void loginWithGoogle_Should_NotLink_When_NonGmailEmailHasBlankHostedDomain() {
+        User existing = unlinkedAccount(OTHER_EMAIL, 3);
+        whenGoogleReturnsUnlinked(new GoogleUser(SUB, OTHER_EMAIL, "Bob", "Jones", " "), existing);
+
+        assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
+                .isInstanceOf(GoogleAuthenticationException.class);
+
+        assertUntouched(existing, 3);
+    }
+
+    @Test
+    void loginWithGoogle_Should_Link_When_NonGmailEmailHasHostedDomain() {
+        User existing = unlinkedAccount(OTHER_EMAIL, 3);
+        whenGoogleReturnsUnlinked(new GoogleUser(SUB, OTHER_EMAIL, "Bob", "Jones", "bizflow.com"), existing);
+        when(authRepository.save(existing)).thenReturn(existing);
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(existing.getGoogleSub()).isEqualTo(SUB);
+        assertThat(existing.getTokenVersion()).isEqualTo(4);
+    }
+
+    @Test
+    void loginWithGoogle_Should_Link_When_GmailDomainIsUpperCase() {
+        String upperGmail = "bob@GMAIL.com";
+        User existing = unlinkedAccount(upperGmail, 0);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, upperGmail, "Bob", "Jones", null));
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(upperGmail)).thenReturn(Optional.of(existing));
+        when(authRepository.save(existing)).thenReturn(existing);
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(existing.getGoogleSub()).isEqualTo(SUB);
+    }
+
     // ------------------------------------------------------------------
     // first Google sign-in, no BizFlow account yet
     // ------------------------------------------------------------------
+
+    @Test
+    void loginWithGoogle_Should_RegisterAccount_When_NewNonGmailEmailHasNoHostedDomain() {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, OTHER_EMAIL, "Bob", "Jones", null));
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(OTHER_EMAIL)).thenReturn(Optional.empty());
+        when(authenticationService.registerUser(any(User.class), eq("Bob"), eq("Jones")))
+                .thenAnswer(invocation -> withDefaultRole(invocation.getArgument(0)));
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        verify(authenticationService).registerUser(any(User.class), eq("Bob"), eq("Jones"));
+    }
 
     @Test
     void loginWithGoogle_Should_RegisterPasswordlessUser_When_NoAccountExists() {
@@ -261,7 +335,7 @@ class GoogleAuthServiceTest {
 
     @Test
     void loginWithGoogle_Should_UseEmailNameAndBlankLastName_When_GoogleHasNoNames() {
-        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, EMAIL, null, " "));
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, EMAIL, null, " ", null));
         when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
         when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
         when(authenticationService.registerUser(any(User.class), any(), any()))
@@ -275,7 +349,7 @@ class GoogleAuthServiceTest {
     @Test
     void loginWithGoogle_Should_TruncateNames_When_LongerThanStaffColumns() {
         String longName = "A".repeat(150);
-        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, EMAIL, longName, longName));
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, EMAIL, longName, longName, null));
         when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
         when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
         when(authenticationService.registerUser(any(User.class), any(), any()))
@@ -329,6 +403,27 @@ class GoogleAuthServiceTest {
     // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
+
+    private static User unlinkedAccount(String email, int tokenVersion) {
+        User existing = user(null, true, false);
+        existing.setEmail(email);
+        existing.setTokenVersion(tokenVersion);
+        return existing;
+    }
+
+    private void whenGoogleReturnsUnlinked(GoogleUser googleUser, User existing) {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(googleUser);
+        when(authRepository.findByGoogleSub(googleUser.sub())).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(googleUser.email())).thenReturn(Optional.of(existing));
+    }
+
+    private void assertUntouched(User existing, int tokenVersion) {
+        assertThat(existing.getGoogleSub()).isNull();
+        assertThat(existing.getPassword()).isEqualTo("$2a$10$hash");
+        assertThat(existing.getTokenVersion()).isEqualTo(tokenVersion);
+        verify(authRepository, never()).save(any());
+        verifyNoInteractions(authenticationService, authorizationService);
+    }
 
     private static User user(String googleSub, boolean enabled, boolean locked) {
         return User.builder()

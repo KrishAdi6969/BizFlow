@@ -72,7 +72,7 @@ class GoogleAccountPersistenceTest {
         AuthTokenResponse earlier = authorizationService.issueTokens(email, signUp.roles());
         String businessId = String.valueOf(earlier.businessId());
         when(googleIdTokenVerifier.verify("id-token"))
-                .thenReturn(new GoogleUser("sub-" + UUID.randomUUID(), email, "Alice", "Smith"));
+                .thenReturn(new GoogleUser("sub-" + UUID.randomUUID(), email, "Alice", "Smith", "example.com"));
 
         AuthTokenResponse linked = googleAuthService.loginWithGoogle("id-token");
 
@@ -91,7 +91,7 @@ class GoogleAccountPersistenceTest {
     void loginWithGoogle_Should_RegisterPasswordlessAccount_When_FirstSignIn() {
         String email = uniqueEmail();
         String sub = "sub-" + UUID.randomUUID();
-        when(googleIdTokenVerifier.verify("id-token")).thenReturn(new GoogleUser(sub, email, "Alice", "Smith"));
+        when(googleIdTokenVerifier.verify("id-token")).thenReturn(new GoogleUser(sub, email, "Alice", "Smith", null));
 
         AuthTokenResponse tokens = googleAuthService.loginWithGoogle("id-token");
 

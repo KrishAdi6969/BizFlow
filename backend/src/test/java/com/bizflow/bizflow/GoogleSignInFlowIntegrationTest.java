@@ -5,6 +5,7 @@ import com.bizflow.bizflow.service.JwtService;
 import com.bizflow.bizflow.support.GoogleTestTokens;
 import com.bizflow.bizflow.utils.PasswordResetRequestedEvent;
 import com.jayway.jsonpath.JsonPath;
+import com.nimbusds.jwt.JWTClaimsSet;
 import io.jsonwebtoken.JwtException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 import static com.bizflow.bizflow.support.GoogleTestTokens.token;
 import static com.bizflow.bizflow.support.GoogleTestTokens.uniqueSub;
@@ -57,6 +59,8 @@ class GoogleSignInFlowIntegrationTest {
     private static final String PASSWORD = "Passw0rd!";
     private static final String NEW_PASSWORD = "N3w-Passw0rd!";
     private static final String GENERIC = "Google sign-in failed";
+    /** Marks the token as a Google Workspace account (hd claim), which allows linking a non-Gmail address. */
+    private static final Consumer<JWTClaimsSet.Builder> WORKSPACE = b -> b.claim("hd", "example.com");
 
     @TestConfiguration
     static class FakeGoogle {
@@ -212,7 +216,7 @@ class GoogleSignInFlowIntegrationTest {
 
     @Test
     void googleLogin_Should_LinkAccountClearPasswordAndRevokeOldTokens_When_EmailMatchesIgnoringCase() throws Exception {
-        String email = email();
+        String email = gmail();
         signUp(email);
         String loginBody = passwordLogin(email, PASSWORD).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         String oldAccess = JsonPath.read(loginBody, "$.accessToken");
@@ -246,7 +250,7 @@ class GoogleSignInFlowIntegrationTest {
         emails.add(mixed);
         signUp(mixed);
 
-        google(token(uniqueSub(), lower)).andExpect(status().isOk());
+        google(token(uniqueSub(), lower, WORKSPACE)).andExpect(status().isOk());
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email = ?", Integer.class, lower)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT google_sub FROM users WHERE email = ?", String.class, lower)).isNotNull();
@@ -256,7 +260,7 @@ class GoogleSignInFlowIntegrationTest {
     void forgotAndReset_Should_LetLinkedAccountSetPasswordAndLogIn_When_PasswordWasClearedByLinking() throws Exception {
         String email = email();
         signUp(email);
-        google(token(uniqueSub(), email)).andExpect(status().isOk());
+        google(token(uniqueSub(), email, WORKSPACE)).andExpect(status().isOk());
 
         String otp = requestOtp(email);
         mvc.perform(reset(email, otp, NEW_PASSWORD)).andExpect(status().isOk());
@@ -284,9 +288,23 @@ class GoogleSignInFlowIntegrationTest {
         emails.add(email);
         signUp(email);
 
-        google(token(uniqueSub(), email)).andExpect(status().isOk());
+        google(token(uniqueSub(), email, WORKSPACE)).andExpect(status().isOk());
 
         assertThat(jdbc.queryForObject("SELECT google_sub FROM users WHERE email = ?", String.class, email)).isNotNull();
+    }
+
+    // Google's email_verified is only authoritative for Gmail and Google Workspace (hd) mailboxes.
+    @Test
+    void googleLogin_Should_Return401AndLeaveAccountUntouched_When_NonGmailEmailWithoutHdMatchesPasswordAccount() throws Exception {
+        String email = email();
+        signUp(email);
+
+        assertGeneric401(token(uniqueSub(), email));
+
+        Map<String, Object> user = jdbc.queryForMap("SELECT * FROM users WHERE email = ?", email);
+        assertThat(user.get("google_sub")).isNull();
+        assertThat(((Number) user.get("token_version")).intValue()).isZero();
+        passwordLogin(email, PASSWORD).andExpect(status().isOk());
     }
 
     // ---------------------------------------------------------------- rejections (generic 401)
@@ -364,7 +382,7 @@ class GoogleSignInFlowIntegrationTest {
         signUp(email);
         jdbc.update("UPDATE users SET enabled = 0 WHERE email = ?", email);
 
-        assertGeneric401(token(uniqueSub(), email));
+        assertGeneric401(token(uniqueSub(), email, WORKSPACE));
         Map<String, Object> user = jdbc.queryForMap("SELECT * FROM users WHERE email = ?", email);
         assertThat(user.get("google_sub")).isNull();
         assertThat(user.get("password")).isNotNull();
@@ -387,7 +405,7 @@ class GoogleSignInFlowIntegrationTest {
         signUp(email);
         jdbc.update("UPDATE users SET account_locked = 1 WHERE email = ?", email);
 
-        assertGeneric401(token(uniqueSub(), email));
+        assertGeneric401(token(uniqueSub(), email, WORKSPACE));
         assertThat(jdbc.queryForObject("SELECT google_sub FROM users WHERE email = ?", String.class, email)).isNull();
         assertThat(jdbc.queryForObject("SELECT password FROM users WHERE email = ?", String.class, email)).isNotNull();
     }
@@ -401,7 +419,7 @@ class GoogleSignInFlowIntegrationTest {
         emails.add(accented);
         signUp(plain);
 
-        assertGeneric401(token(uniqueSub(), accented));
+        assertGeneric401(token(uniqueSub(), accented, WORKSPACE));
         assertThat(jdbc.queryForObject("SELECT google_sub FROM users WHERE email = ?", String.class, plain)).isNull();
         assertThat(jdbc.queryForObject("SELECT password FROM users WHERE email = ?", String.class, plain)).isNotNull();
     }
@@ -587,6 +605,12 @@ class GoogleSignInFlowIntegrationTest {
 
     private String email() {
         String e = "qa-google-" + UUID.randomUUID() + "@example.com";
+        emails.add(e);
+        return e;
+    }
+
+    private String gmail() {
+        String e = "qa-google-" + UUID.randomUUID() + "@gmail.com";
         emails.add(e);
         return e;
     }
