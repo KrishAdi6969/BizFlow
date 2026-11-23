@@ -67,6 +67,48 @@ class GoogleIdTokenVerifierTest {
     }
 
     @Test
+    void verify_Should_Throw_When_SeveralAudiencesAndNoAuthorizedParty() throws Exception {
+        String idToken = token(claims -> claims.audience(List.of("other", CLIENT_ID)));
+
+        assertRejected(idToken);
+    }
+
+    @Test
+    void verify_Should_Accept_When_SeveralAudiencesAndAuthorizedPartyIsAConfiguredClientId() throws Exception {
+        GoogleUser user = verifier.verify(token(claims -> claims
+                .audience(List.of("other", CLIENT_ID))
+                .claim("azp", CLIENT_ID)));
+
+        assertThat(user.sub()).isEqualTo(SUB);
+    }
+
+    @Test
+    void verify_Should_Throw_When_SeveralAudiencesAndAuthorizedPartyIsNotAConfiguredClientId() throws Exception {
+        String idToken = token(claims -> claims
+                .audience(List.of("other", CLIENT_ID))
+                .claim("azp", "other"));
+
+        assertRejected(idToken);
+    }
+
+    @Test
+    void verify_Should_Throw_When_SeveralAudiencesNoneOfThemConfigured() throws Exception {
+        String idToken = token(claims -> claims.audience(List.of("other1", "other2")));
+
+        assertRejected(idToken);
+    }
+
+    // Stricter than azp alone: a token for other apps is not accepted just because it names us as azp.
+    @Test
+    void verify_Should_Throw_When_SeveralAudiencesNoneConfiguredEvenIfAuthorizedPartyIs() throws Exception {
+        String idToken = token(claims -> claims
+                .audience(List.of("other1", "other2"))
+                .claim("azp", CLIENT_ID));
+
+        assertRejected(idToken);
+    }
+
+    @Test
     void verify_Should_Throw_When_IssuerIsNotGoogle() throws Exception {
         String idToken = token(claims -> claims.issuer("https://evil.example.com"));
 
