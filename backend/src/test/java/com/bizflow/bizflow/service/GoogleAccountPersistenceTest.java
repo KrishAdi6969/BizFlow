@@ -86,6 +86,21 @@ class GoogleAccountPersistenceTest {
                 .satisfies(user -> assertThat(user.getPassword()).isNull());
     }
 
+    // Through the real proxies: registerUser (MANDATORY) joins the sign-in transaction.
+    @Test
+    void loginWithGoogle_Should_RegisterPasswordlessAccount_When_FirstSignIn() {
+        String email = uniqueEmail();
+        String sub = "sub-" + UUID.randomUUID();
+        when(googleIdTokenVerifier.verify("id-token")).thenReturn(new GoogleUser(sub, email, "Alice", "Smith"));
+
+        AuthTokenResponse tokens = googleAuthService.loginWithGoogle("id-token");
+
+        assertThat(jwtService.authenticate(tokens.accessToken(), String.valueOf(tokens.businessId())).getName())
+                .isEqualTo(email);
+        assertThat(authRepository.findByGoogleSub(sub)).get()
+                .satisfies(user -> assertThat(user.getPassword()).isNull());
+    }
+
     private static User googleUser(String email, String sub) {
         return User.builder()
                 .email(email)
