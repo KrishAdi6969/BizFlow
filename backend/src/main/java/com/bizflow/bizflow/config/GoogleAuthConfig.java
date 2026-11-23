@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -25,10 +26,10 @@ public class GoogleAuthConfig {
      */
     @Bean
     public GoogleIdTokenVerifier googleIdTokenVerifier(@Value("${app.google.client-ids:}") List<String> clientIds) {
-        return new GoogleIdTokenVerifier(googleIdTokenDecoder(), clientIds);
+        return new GoogleIdTokenVerifier(googleIdTokenDecoder(GOOGLE_JWK_SET_URI, null, null), clientIds);
     }
 
-    private static JwtDecoder googleIdTokenDecoder() {
-        return NimbusJwtDecoder.withJwkSetUri(GOOGLE_JWK_SET_URI).build();
+    static JwtDecoder googleIdTokenDecoder(String jwkSetUri, Duration connectTimeout, Duration readTimeout) {
+        return NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
     }
 }
