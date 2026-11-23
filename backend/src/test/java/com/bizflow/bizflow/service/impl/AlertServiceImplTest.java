@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.service.impl;
 
+import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
 import com.bizflow.bizflow.entity.Alert;
@@ -26,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -63,7 +65,8 @@ class AlertServiceImplTest {
         givenActiveMember();
         Alert alert = sampleAlert(10L, AlertCategory.INVENTORY, AlertSeverity.WARNING,
                 "Low stock: Flour", "Flour is at 3 kg (min: 5 kg).");
-        when(alertRepository.findWithReadStateByBusinessId(BUSINESS_ID, USER_ID, PageRequest.of(0, 50)))
+        when(alertRepository.findFilteredWithReadState(
+                BUSINESS_ID, USER_ID, null, null, null, null, PageRequest.of(0, 50)))
                 .thenReturn(List.of(new AlertWithReadState(alert, false)));
 
         List<AlertResponse> results = service.listAlerts(EMAIL, 0, 50);
@@ -88,6 +91,19 @@ class AlertServiceImplTest {
         givenActiveMember();
 
         assertThatThrownBy(() -> service.listAlerts(EMAIL, page, size))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    /** Checks that an inverted date range (from > to) is rejected with 400 Bad Request. */
+    @Test
+    void listAlertsRejectsInvertedDateRange() {
+        givenActiveMember();
+        AlertFilter badRange = new AlertFilter(
+                null, LocalDate.of(2026, 11, 22), LocalDate.of(2026, 11, 10), null, null);
+
+        assertThatThrownBy(() -> service.listAlerts(EMAIL, 0, 50, badRange))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);

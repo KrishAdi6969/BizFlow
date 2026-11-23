@@ -3,6 +3,8 @@ package com.bizflow.bizflow.repository;
 import com.bizflow.bizflow.entity.Alert;
 import com.bizflow.bizflow.entity.AlertRead;
 import com.bizflow.bizflow.entity.Business;
+import com.bizflow.bizflow.entity.Inventory;
+import com.bizflow.bizflow.entity.InventoryCategory;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.enums.AlertCategory;
 import com.bizflow.bizflow.enums.AlertSeverity;
@@ -13,6 +15,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,6 +32,8 @@ class AlertPersistenceTest {
     @Autowired AlertReadRepository alertReadRepository;
     @Autowired BusinessRepository businessRepository;
     @Autowired AuthRepository authRepository;
+    @Autowired InventoryCategoryRepository categoryRepository;
+    @Autowired InventoryRepository inventoryRepository;
 
     private Long businessId;
     private Long otherBusinessId;
@@ -86,6 +93,69 @@ class AlertPersistenceTest {
         assertThat(alertRepository.countUnreadByBusinessIdAndUserId(businessId, userBId)).isEqualTo(2);
         assertThat(alertRepository.findUnreadAlertIdsByBusinessIdAndUserId(businessId, userAId))
                 .containsExactly(second.getId());
+    }
+
+    /** Checks filtering alerts by date window, alert category, and product (inventory) category. */
+    @Test
+    void filtersAlertsByDateWindowCategoryAndProductType() {
+        InventoryCategory baking = saveCategory("Baking");
+        InventoryCategory dairy = saveCategory("Dairy");
+        Inventory flour = saveInventoryItem("Flour", baking);
+        Inventory milk = saveInventoryItem("Milk", dairy);
+
+        Alert flourAlert = saveAlertWithRef(businessId, AlertCategory.INVENTORY, AlertSeverity.WARNING,
+                "Low stock: Flour", "Flour is low.", "INVENTORY_ITEM", flour.getId());
+        Alert milkAlert = saveAlertWithRef(businessId, AlertCategory.INVENTORY, AlertSeverity.WARNING,
+                "Low stock: Milk", "Milk is low.", "INVENTORY_ITEM", milk.getId());
+
+        // Filter by product type (Baking) returns only Flour's alert
+        List<AlertWithReadState> bakingAlerts = alertRepository.findFilteredWithReadState(
+                businessId, userAId, null, null, null, baking.getId(), PageRequest.of(0, 20));
+        assertThat(bakingAlerts).extracting(r -> r.alert().getId()).containsExactly(flourAlert.getId());
+
+        // Filter by a future "from" timestamp excludes older alerts
+        Timestamp futureCutoff = Timestamp.from(Instant.now().plusSeconds(3600));
+        List<AlertWithReadState> noneInFuture = alertRepository.findFilteredWithReadState(
+                businessId, userAId, futureCutoff, null, null, null, PageRequest.of(0, 20));
+        assertThat(noneInFuture).isEmpty();
+
+        // Filter by category INVENTORY returns both
+        List<AlertWithReadState> inventoryAlerts = alertRepository.findFilteredWithReadState(
+                businessId, userAId, null, null, AlertCategory.INVENTORY, null, PageRequest.of(0, 20));
+        assertThat(inventoryAlerts).extracting(r -> r.alert().getId())
+                .containsExactlyInAnyOrder(flourAlert.getId(), milkAlert.getId());
+    }
+
+    private InventoryCategory saveCategory(String name) {
+        InventoryCategory cat = new InventoryCategory();
+        cat.setBusinessId(businessId);
+        cat.setName(name + " " + UUID.randomUUID());
+        return categoryRepository.saveAndFlush(cat);
+    }
+
+    private Inventory saveInventoryItem(String name, InventoryCategory category) {
+        Inventory item = new Inventory();
+        item.setBusinessId(businessId);
+        item.setName(name);
+        item.setSku("1");
+        item.setUnit("kg");
+        item.setQuantity(BigDecimal.ONE);
+        item.setMinLevel(BigDecimal.TEN);
+        item.setCategory(category);
+        return inventoryRepository.saveAndFlush(item);
+    }
+
+    private Alert saveAlertWithRef(Long tenantId, AlertCategory category, AlertSeverity severity,
+                                   String title, String message, String refType, Long refId) {
+        Alert alert = new Alert();
+        alert.setBusinessId(tenantId);
+        alert.setCategory(category);
+        alert.setSeverity(severity);
+        alert.setTitle(title);
+        alert.setMessage(message);
+        alert.setReferenceType(refType);
+        alert.setReferenceId(refId);
+        return alertRepository.saveAndFlush(alert);
     }
 
     private Long saveUser(String email) {

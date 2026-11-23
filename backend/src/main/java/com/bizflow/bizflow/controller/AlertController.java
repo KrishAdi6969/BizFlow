@@ -1,11 +1,14 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
+import com.bizflow.bizflow.enums.AlertCategory;
 import com.bizflow.bizflow.service.AlertService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,6 +19,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -30,14 +35,20 @@ public class AlertController {
 
     private final AlertService alertService;
 
-    /** Lists alerts for the signed-in user's business, newest first. */
+    /** Lists alerts for the signed-in user's business, newest first, with optional filters. */
     @GetMapping
-    @Operation(summary = "List alerts", description = "Returns business alerts newest first with each alert's read status for the current user.")
+    @Operation(summary = "List alerts", description = "Returns business alerts newest first with optional date range, alert category, and product-type filters.")
     public List<AlertResponse> list(
             Principal principal,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size) {
-        return alertService.listAlerts(emailOf(principal), page, size);
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(required = false) Instant since,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) AlertCategory category,
+            @RequestParam(required = false) Long inventoryCategoryId) {
+        AlertFilter filter = new AlertFilter(since, from, to, category, inventoryCategoryId);
+        return alertService.listAlerts(emailOf(principal), page, size, filter);
     }
 
     /** Returns the unread alert count used to show or hide the homepage bell indicator. */

@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
 import com.bizflow.bizflow.enums.AlertCategory;
@@ -14,6 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.Mockito.doThrow;
@@ -46,7 +48,7 @@ class AlertControllerTest {
     /** Checks that GET /api/v1/alerts uses default paging (0, 50) and serializes alert fields as JSON. */
     @Test
     void listsAlertsWithDefaultPagination() throws Exception {
-        when(alertService.listAlerts(EMAIL, 0, 50)).thenReturn(List.of(sampleAlert()));
+        when(alertService.listAlerts(EMAIL, 0, 50, AlertFilter.none())).thenReturn(List.of(sampleAlert()));
 
         mvc.perform(get("/api/v1/alerts").principal(() -> EMAIL))
                 .andExpect(status().isOk())
@@ -58,16 +60,25 @@ class AlertControllerTest {
                 .andExpect(jsonPath("$[0].read").value(false));
     }
 
-    /** Checks that explicit page and size query parameters are forwarded to the service. */
+    /** Checks that explicit paging, date range, category, and product-type params are forwarded. */
     @Test
-    void forwardsCustomPaginationParameters() throws Exception {
-        when(alertService.listAlerts(EMAIL, 2, 15)).thenReturn(List.of());
+    void forwardsCustomPaginationAndFilterParameters() throws Exception {
+        AlertFilter expected = new AlertFilter(
+                null, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 22), AlertCategory.INVENTORY, 5L);
+        when(alertService.listAlerts(EMAIL, 2, 15, expected)).thenReturn(List.of());
 
-        mvc.perform(get("/api/v1/alerts").param("page", "2").param("size", "15").principal(() -> EMAIL))
+        mvc.perform(get("/api/v1/alerts")
+                        .param("page", "2")
+                        .param("size", "15")
+                        .param("from", "2026-11-01")
+                        .param("to", "2026-11-22")
+                        .param("category", "INVENTORY")
+                        .param("inventoryCategoryId", "5")
+                        .principal(() -> EMAIL))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
 
-        verify(alertService).listAlerts(EMAIL, 2, 15);
+        verify(alertService).listAlerts(EMAIL, 2, 15, expected);
     }
 
     /** Checks that GET /api/v1/alerts/unread-count returns the unread count payload. */

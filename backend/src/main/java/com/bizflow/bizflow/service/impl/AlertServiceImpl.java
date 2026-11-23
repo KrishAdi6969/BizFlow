@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.service.impl;
 
+import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
 import com.bizflow.bizflow.entity.Alert;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.Timestamp;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /** Handles fetching, counting, creating, and dismissing alerts for a business. */
@@ -35,13 +38,45 @@ public class AlertServiceImpl implements AlertService {
     @Override
     @Transactional(readOnly = true)
     public List<AlertResponse> listAlerts(String email, int page, int size) {
+        return listAlerts(email, page, size, AlertFilter.none());
+    }
+
+    /** Lists alerts matching optional date, category, and product-type filters, newest first. */
+    @Override
+    @Transactional(readOnly = true)
+    public List<AlertResponse> listAlerts(String email, int page, int size, AlertFilter filter) {
         AuthenticatedMember member = requireMember(email);
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".");
         }
+
+        AlertFilter effective = filter == null ? AlertFilter.none() : filter;
+        if (effective.from() != null && effective.to() != null && effective.from().isAfter(effective.to())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Start date cannot be after end date.");
+        }
+
+        // Prefer an explicit Instant cutoff (used by the 7-day homepage drawer) over a calendar date.
+        Timestamp fromTs = effective.since() != null
+                ? Timestamp.from(effective.since())
+                : effective.from() != null
+                    ? Timestamp.from(effective.from().atStartOfDay(ZoneOffset.UTC).toInstant())
+                    : null;
+        // Exclusive upper bound includes the entire 'to' calendar day up to 23:59:59.999 UTC.
+        Timestamp toExclusiveTs = effective.to() != null
+                ? Timestamp.from(effective.to().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant())
+                : null;
+
         return alertRepository
-                .findWithReadStateByBusinessId(member.businessId(), member.userId(), PageRequest.of(page, size))
+                .findFilteredWithReadState(
+                        member.businessId(),
+                        member.userId(),
+                        fromTs,
+                        toExclusiveTs,
+                        effective.category(),
+                        effective.inventoryCategoryId(),
+                        PageRequest.of(page, size))
                 .stream()
                 .map(AlertResponse::from)
                 .toList();

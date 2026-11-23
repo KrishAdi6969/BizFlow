@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
 import com.bizflow.bizflow.enums.AlertCategory;
@@ -12,6 +13,9 @@ public interface AlertService {
 
     /** Returns a page of alerts for the user's business, newest first. */
     List<AlertResponse> listAlerts(String email, int page, int size);
+
+    /** Returns a filtered page of alerts (by date window, category, or product type), newest first. */
+    List<AlertResponse> listAlerts(String email, int page, int size, AlertFilter filter);
 
     /** Returns how many unread alerts the user currently has. */
     UnreadAlertCountResponse getUnreadCount(String email);
