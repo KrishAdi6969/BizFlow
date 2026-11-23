@@ -112,8 +112,10 @@ public class AuthenticationService implements UserDetailsService {
         staffRepository.save(staff);
     }
 
+    // Users created through Google sign-in have no password until they set one, so they cannot log in with one.
     private User findActiveUserByEmail(String email) {
         return authRepository.findUserByEmailAndEnabled(email, Boolean.TRUE)
+                .filter(user -> user.getPassword() != null)
                 .orElseThrow(()->new UsernameNotFoundException(
                         String.format("No active user with email: %s was found", email)));
     }
