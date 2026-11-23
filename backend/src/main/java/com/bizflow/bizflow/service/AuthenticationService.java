@@ -94,10 +94,14 @@ public class AuthenticationService implements UserDetailsService {
 
     /**
      * Saves a new user, creates their business and staff record and grants the default role.
-     * Shared by password sign-up and Google sign-in; runs in the caller's transaction.
+     * Shared by password sign-up and Google sign-in; must run in the caller's transaction so a failure
+     * leaves no half-registered account.
      *
      * @return the saved user
+     * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is active
      */
+    @org.springframework.transaction.annotation.Transactional(
+            propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public User registerUser(User user, String firstName, String lastName) {
         User saved = authRepository.save(user);
         Business business = saveBusiness();
