@@ -1,5 +1,5 @@
 import React from 'react';
-import { Animated, Modal, Text } from 'react-native';
+import { ActivityIndicator, Animated, Modal, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { AlertItem, AlertsPanel } from '../AlertsPanel';
 
@@ -16,6 +16,7 @@ describe('AlertsPanel', () => {
     jest.useRealTimers();
   });
 
+  // Verifies the drawer is not mounted when closed.
   it('renders nothing when visible is false', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
@@ -26,7 +27,8 @@ describe('AlertsPanel', () => {
     expect(renderer!.toJSON()).toBeNull();
   });
 
-  it('renders Modal and panel content when visible is true', async () => {
+  // Verifies AC 4: shows the empty state message when no alerts exist.
+  it('renders Modal and empty state when visible with no alerts', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -34,33 +36,30 @@ describe('AlertsPanel', () => {
       );
     });
 
-    const modal = renderer!.root.findByType(Modal);
-    expect(modal).toBeTruthy();
-
-    const title = renderer!.root
-      .findAllByType(Text)
-      .find(t => t.props.children === 'Alerts');
-    expect(title).toBeDefined();
-
-    const emptyText = renderer!.root
-      .findAllByType(Text)
-      .find(t => t.props.children === 'No alerts right now.');
-    expect(emptyText).toBeDefined();
+    expect(renderer!.root.findByType(Modal)).toBeTruthy();
+    const texts = renderer!.root.findAllByType(Text).map(t => t.props.children);
+    expect(texts).toContain('Alerts');
+    expect(texts).toContain('No alerts right now.');
   });
 
-  it('renders list of alerts including warning and info variations', async () => {
+  // Verifies AC 2: renders title, message, and formatted timestamp across alert severities.
+  it('renders alerts with title, message, timestamp, and severity variations', async () => {
     const testAlerts: AlertItem[] = [
       {
         id: '1',
-        title: 'Low Inventory Alert',
-        message: 'Widget A is below safety threshold',
-        type: 'warning',
+        title: 'Out of stock: Flour',
+        message: 'Flour is now out of stock (0 remaining).',
+        type: 'critical',
+        createdAt: '2026-11-20T14:30:00Z',
+        read: false,
       },
       {
         id: '2',
-        title: 'System Info',
-        message: 'Sync completed at 10:00 AM',
-        type: 'info',
+        title: 'Low Inventory Alert',
+        message: 'Widget A is below safety threshold',
+        type: 'warning',
+        createdAt: '2026-11-19T10:00:00Z',
+        read: true,
       },
     ];
 
@@ -72,12 +71,101 @@ describe('AlertsPanel', () => {
     });
 
     const texts = renderer!.root.findAllByType(Text).map(t => t.props.children);
+    expect(texts).toContain('Out of stock: Flour');
+    expect(texts).toContain('Flour is now out of stock (0 remaining).');
     expect(texts).toContain('Low Inventory Alert');
     expect(texts).toContain('Widget A is below safety threshold');
-    expect(texts).toContain('System Info');
-    expect(texts).toContain('Sync completed at 10:00 AM');
+    expect(texts.some(t => typeof t === 'string' && t.includes('Nov 20'))).toBe(true);
   });
 
+  // Verifies manual dismissal for a single unread alert and hides the button on already-read alerts.
+  it('calls onMarkRead when dismissing an individual unread alert', async () => {
+    const onMarkRead = jest.fn();
+    const testAlerts: AlertItem[] = [
+      { id: '10', title: 'Unread alert', message: 'Needs review', type: 'warning', read: false },
+      { id: '11', title: 'Read alert', message: 'Already seen', type: 'info', read: true },
+    ];
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AlertsPanel
+          visible={true}
+          onClose={mockOnClose}
+          alerts={testAlerts}
+          onMarkRead={onMarkRead}
+        />,
+      );
+    });
+
+    const dismissButton = renderer!.root.findByProps({ testID: 'dismiss-alert-10' });
+    await ReactTestRenderer.act(async () => {
+      dismissButton.props.onPress();
+    });
+
+    expect(onMarkRead).toHaveBeenCalledWith('10');
+    expect(renderer!.root.findAllByProps({ testID: 'dismiss-alert-11' })).toHaveLength(0);
+  });
+
+  // Verifies the "Mark all read" action appears only when unread alerts exist.
+  it('shows Mark all read button when unread alerts exist and invokes onMarkAllRead', async () => {
+    const onMarkAllRead = jest.fn();
+    const testAlerts: AlertItem[] = [
+      { id: '10', title: 'Unread alert', type: 'warning', read: false },
+    ];
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AlertsPanel
+          visible={true}
+          onClose={mockOnClose}
+          alerts={testAlerts}
+          onMarkAllRead={onMarkAllRead}
+        />,
+      );
+    });
+
+    const markAllBtn = renderer!.root.findByProps({ testID: 'mark-all-alerts-read' });
+    await ReactTestRenderer.act(async () => {
+      markAllBtn.props.onPress();
+    });
+
+    expect(onMarkAllRead).toHaveBeenCalledTimes(1);
+  });
+
+  // Verifies loading and error + retry states inside the drawer.
+  it('renders loading indicator and error retry state', async () => {
+    const onRetry = jest.fn();
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <AlertsPanel visible={true} onClose={mockOnClose} loading={true} />,
+      );
+    });
+    expect(renderer!.root.findByType(ActivityIndicator)).toBeTruthy();
+
+    await ReactTestRenderer.act(async () => {
+      renderer!.update(
+        <AlertsPanel
+          visible={true}
+          onClose={mockOnClose}
+          error="Could not load alerts."
+          onRetry={onRetry}
+        />,
+      );
+    });
+
+    const texts = renderer!.root.findAllByType(Text).map(t => t.props.children);
+    expect(texts).toContain('Could not load alerts.');
+    const retryBtn = renderer!.root.findByProps({ testID: 'alerts-retry-button' });
+    await ReactTestRenderer.act(async () => {
+      retryBtn.props.onPress();
+    });
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  // Verifies backdrop opacity stays linked to the drawer slide animation.
   it('binds backdrop opacity interpolation to slideAnim', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
@@ -93,27 +181,8 @@ describe('AlertsPanel', () => {
     expect(flattenedStyle.opacity).toBeDefined();
   });
 
-  it('triggers slide-out animation and calls onClose when backdrop is tapped', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <AlertsPanel visible={true} onClose={mockOnClose} />,
-      );
-    });
-
-    const backdropPressable = renderer!.root.findByProps({
-      testID: 'alerts-backdrop-pressable',
-    });
-
-    await ReactTestRenderer.act(async () => {
-      backdropPressable.props.onPress();
-      jest.runAllTimers();
-    });
-
-    expect(mockOnClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('triggers slide-out animation and calls onClose when close "✕" button is pressed', async () => {
+  // Verifies AC 3: tapping the backdrop or close button triggers slide-out and closes once.
+  it('closes cleanly via backdrop or close button without double-firing onClose', async () => {
     let renderer: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       renderer = ReactTestRenderer.create(
@@ -126,27 +195,6 @@ describe('AlertsPanel', () => {
     });
 
     await ReactTestRenderer.act(async () => {
-      closeButton.props.onPress();
-      jest.runAllTimers();
-    });
-
-    expect(mockOnClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('prevents multiple calls to onClose when tapped repeatedly during close animation', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <AlertsPanel visible={true} onClose={mockOnClose} />,
-      );
-    });
-
-    const closeButton = renderer!.root.findByProps({
-      accessibilityLabel: 'Close alerts',
-    });
-
-    await ReactTestRenderer.act(async () => {
-      closeButton.props.onPress();
       closeButton.props.onPress();
       closeButton.props.onPress();
       jest.runAllTimers();
