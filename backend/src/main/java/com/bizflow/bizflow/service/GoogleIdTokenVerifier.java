@@ -1,15 +1,69 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.exception.GoogleAuthenticationException;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
+/**
+ * Checks a Google ID token sent by the mobile app: signed by Google (the decoder holds Google's keys),
+ * issued by Google, meant for one of our OAuth client IDs, not expired, and for a verified email.
+ * With no client IDs configured every token is rejected, so Google sign-in is simply off.
+ */
 public class GoogleIdTokenVerifier {
 
+    static final Set<String> GOOGLE_ISSUERS = Set.of("accounts.google.com", "https://accounts.google.com");
+
+    private final JwtDecoder decoder;
+    private final List<String> clientIds;
+    private final OAuth2TokenValidator<Jwt> claimsValidator;
+
     public GoogleIdTokenVerifier(JwtDecoder decoder, List<String> clientIds) {
+        this.decoder = decoder;
+        this.clientIds = clientIds.stream().map(String::trim).filter(id -> !id.isEmpty()).toList();
+        this.claimsValidator = new DelegatingOAuth2TokenValidator<>(
+                new JwtTimestampValidator(),
+                new JwtClaimValidator<>(JwtClaimNames.ISS,
+                        issuer -> issuer != null && GOOGLE_ISSUERS.contains(issuer.toString())),
+                new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
+                        audience -> audience != null && audience.stream().anyMatch(this.clientIds::contains)),
+                new JwtClaimValidator<>("email_verified",
+                        verified -> Objects.equals(verified, Boolean.TRUE) || "true".equals(verified)),
+                new JwtClaimValidator<String>("email", email -> email != null && !email.isBlank()));
     }
 
+    /**
+     * @throws GoogleAuthenticationException if the token fails any check
+     */
     public GoogleUser verify(String idToken) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (clientIds.isEmpty()) {
+            throw new GoogleAuthenticationException("Google sign-in is not configured (no client IDs)");
+        }
+        Jwt jwt = decode(idToken);
+        OAuth2TokenValidatorResult result = claimsValidator.validate(jwt);
+        if (result.hasErrors()) {
+            throw new GoogleAuthenticationException("Google ID token rejected: " + result.getErrors());
+        }
+        return new GoogleUser(jwt.getSubject(), jwt.getClaimAsString("email"),
+                jwt.getClaimAsString("given_name"), jwt.getClaimAsString("family_name"));
+    }
+
+    private Jwt decode(String idToken) {
+        try {
+            return decoder.decode(idToken);
+        } catch (JwtException e) {
+            throw new GoogleAuthenticationException("Google ID token could not be decoded", e);
+        }
     }
 }
