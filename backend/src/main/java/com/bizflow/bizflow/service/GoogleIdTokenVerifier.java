@@ -2,6 +2,8 @@ package com.bizflow.bizflow.service;
 
 import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,7 +13,6 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -24,6 +25,7 @@ import java.util.Set;
 public class GoogleIdTokenVerifier {
 
     static final Set<String> GOOGLE_ISSUERS = Set.of("accounts.google.com", "https://accounts.google.com");
+    private static final String AUTHORIZED_PARTY = "azp";
 
     private final JwtDecoder decoder;
     private final List<String> clientIds;
@@ -36,8 +38,7 @@ public class GoogleIdTokenVerifier {
                 new JwtTimestampValidator(),
                 new JwtClaimValidator<>(JwtClaimNames.ISS,
                         issuer -> issuer != null && GOOGLE_ISSUERS.contains(issuer.toString())),
-                new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
-                        audience -> audience != null && audience.stream().anyMatch(this.clientIds::contains)),
+                this::validateAudience,
                 new JwtClaimValidator<>("email_verified",
                         verified -> Objects.equals(verified, Boolean.TRUE) || "true".equals(verified)),
                 new JwtClaimValidator<String>("email", email -> email != null && !email.isBlank()));
@@ -57,6 +58,27 @@ public class GoogleIdTokenVerifier {
         }
         return new GoogleUser(jwt.getSubject(), jwt.getClaimAsString("email"),
                 jwt.getClaimAsString("given_name"), jwt.getClaimAsString("family_name"));
+    }
+
+    /*
+     * One audience: it must be one of our client IDs. Several audiences: one of them must be ours and the
+     * authorized party (azp), the client the token was actually issued to, must be one of our client IDs too.
+     */
+    private OAuth2TokenValidatorResult validateAudience(Jwt jwt) {
+        List<String> audience = jwt.getAudience();
+        boolean accepted;
+        if (audience == null || audience.isEmpty()) {
+            accepted = false;
+        } else if (audience.size() == 1) {
+            accepted = clientIds.contains(audience.getFirst());
+        } else {
+            String authorizedParty = jwt.getClaimAsString(AUTHORIZED_PARTY);
+            accepted = authorizedParty != null && clientIds.contains(authorizedParty)
+                    && audience.stream().anyMatch(clientIds::contains);
+        }
+        return accepted ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN,
+                        "The aud/azp claims are not for a configured client ID", null));
     }
 
     private Jwt decode(String idToken) {
