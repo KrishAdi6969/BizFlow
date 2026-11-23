@@ -94,6 +94,57 @@ class GoogleAuthServiceTest {
     }
 
     // ------------------------------------------------------------------
+    // existing BizFlow account, not linked yet
+    // ------------------------------------------------------------------
+
+    @Test
+    void loginWithGoogle_Should_LinkAndReturnTokens_When_EmailMatchesUnlinkedAccount() {
+        User existing = user(null, true, false);
+        existing.setEmail("Alice@Gmail.com"); // stored with different case
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(existing));
+        when(authRepository.save(existing)).thenReturn(existing);
+        when(authorizationService.issueTokens("Alice@Gmail.com", MANAGER)).thenReturn(TOKENS);
+
+        AuthTokenResponse response = service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(response).isEqualTo(TOKENS);
+        assertThat(existing.getGoogleSub()).isEqualTo(SUB);
+        assertThat(existing.getPassword()).isEqualTo("$2a$10$hash"); // password login keeps working
+        verify(authRepository).save(existing);
+        verifyNoInteractions(authenticationService);
+    }
+
+    @Test
+    void loginWithGoogle_Should_Throw_When_EmailLinkedToDifferentGoogleAccount() {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(user("another-sub", true, false)));
+
+        assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
+                .isInstanceOf(GoogleAuthenticationException.class);
+
+        verify(authRepository, never()).save(any());
+        verifyNoInteractions(authenticationService, authorizationService);
+    }
+
+    @Test
+    void loginWithGoogle_Should_NotLink_When_MatchingAccountDisabled() {
+        User disabled = user(null, false, false);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(disabled));
+
+        assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
+                .isInstanceOf(GoogleAuthenticationException.class);
+
+        assertThat(disabled.getGoogleSub()).isNull();
+        verify(authRepository, never()).save(any());
+        verifyNoInteractions(authenticationService, authorizationService);
+    }
+
+    // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
 
