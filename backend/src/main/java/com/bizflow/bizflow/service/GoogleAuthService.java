@@ -4,6 +4,7 @@ import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import com.bizflow.bizflow.repository.AuthRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,6 +41,19 @@ public class GoogleAuthService {
      */
     public AuthTokenResponse loginWithGoogle(String idToken) {
         GoogleUser googleUser = googleIdTokenVerifier.verify(idToken);
+        try {
+            return signInTransactionally(googleUser);
+        } catch (DataIntegrityViolationException concurrentSignIn) {
+            // Another request created or linked this account first; a fresh attempt finds it.
+            try {
+                return signInTransactionally(googleUser);
+            } catch (DataIntegrityViolationException e) {
+                throw new GoogleAuthenticationException("Google account could not be stored", e);
+            }
+        }
+    }
+
+    private AuthTokenResponse signInTransactionally(GoogleUser googleUser) {
         return transactionTemplate.execute(status -> signIn(googleUser));
     }
 
