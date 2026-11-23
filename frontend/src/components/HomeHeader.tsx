@@ -8,7 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { colors, spacing } from '../theme';
+import { useResponsive } from '../hooks/useResponsive';
+import { colors, fontSize, spacing } from '../theme';
 import { Logo } from './Logo';
 
 type Props = {
@@ -38,6 +39,7 @@ export function HomeHeader({
   avatarUrl,
   avatarInitial,
 }: Props) {
+  const { isTablet, contentMaxWidth } = useResponsive();
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   // Run the pulse animation only while unread alerts exist and stop it on cleanup
@@ -76,63 +78,73 @@ export function HomeHeader({
 
   return (
     <View style={styles.container}>
-      <Logo variant="header" />
+      {/* Align header actions to the dashboard content column on wide tablet displays */}
+      <View
+        testID="home-header-inner"
+        style={[
+          styles.inner,
+          isTablet && styles.centered,
+          isTablet && { maxWidth: contentMaxWidth },
+        ]}
+      >
+        <Logo variant="header" />
 
-      <View style={styles.actions}>
-        <Pressable
-          testID="home-profile-button"
-          accessibilityRole="button"
-          accessibilityLabel="User profile"
-          onPress={onPressProfile}
-          style={({ pressed }) => [
-            styles.circleButton,
-            styles.avatarButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          {avatarUrl ? (
-            <Image
-              source={{ uri: avatarUrl }}
-              style={styles.headerAvatarImage}
-            />
-          ) : avatarInitial ? (
-            <Text style={styles.iconLetter}>{avatarInitial}</Text>
-          ) : (
-            <User size={18} color={colors.muted} />
-          )}
-        </Pressable>
+        <View style={styles.actions}>
+          <Pressable
+            testID="home-profile-button"
+            accessibilityRole="button"
+            accessibilityLabel="User profile"
+            onPress={onPressProfile}
+            style={({ pressed }) => [
+              styles.circleButton,
+              styles.avatarButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            {avatarUrl ? (
+              <Image
+                source={{ uri: avatarUrl }}
+                style={styles.headerAvatarImage}
+              />
+            ) : avatarInitial ? (
+              <Text style={styles.iconLetter}>{avatarInitial}</Text>
+            ) : (
+              <User size={18} color={colors.muted} />
+            )}
+          </Pressable>
 
-        <Pressable
-          testID="home-settings-button"
-          accessibilityRole="button"
-          accessibilityLabel="Settings"
-          onPress={onPressSettings}
-          style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
-        >
-          <Settings size={18} color={colors.muted} />
-        </Pressable>
+          <Pressable
+            testID="home-settings-button"
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={onPressSettings}
+            style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
+          >
+            <Settings size={18} color={colors.muted} />
+          </Pressable>
 
-        <Pressable
-          testID="home-alerts-button"
-          accessibilityRole="button"
-          accessibilityLabel="Alerts"
-          onPress={onPressAlerts}
-          style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
-        >
-          <Bell size={18} color={colors.muted} />
-          {hasUnreadAlerts && (
-            <Animated.View
-              testID="home-alerts-unread-dot"
-              style={[
-                styles.unreadDot,
-                {
-                  opacity: pulseOpacity,
-                  transform: [{ scale: pulseAnim }],
-                },
-              ]}
-            />
-          )}
-        </Pressable>
+          <Pressable
+            testID="home-alerts-button"
+            accessibilityRole="button"
+            accessibilityLabel="Alerts"
+            onPress={onPressAlerts}
+            style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
+          >
+            <Bell size={18} color={colors.muted} />
+            {hasUnreadAlerts && (
+              <Animated.View
+                testID="home-alerts-unread-dot"
+                style={[
+                  styles.unreadDot,
+                  {
+                    opacity: pulseOpacity,
+                    transform: [{ scale: pulseAnim }],
+                  },
+                ]}
+              />
+            )}
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -140,13 +152,21 @@ export function HomeHeader({
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    backgroundColor: colors.white,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
-    backgroundColor: colors.white,
+  },
+  inner: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  centered: {
+    alignSelf: 'center',
   },
   actions: {
     flexDirection: 'row',
@@ -159,7 +179,7 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderLight,
     backgroundColor: colors.inputBackground,
     alignItems: 'center',
     justifyContent: 'center',
@@ -177,7 +197,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   iconLetter: {
-    fontSize: 14,
+    fontSize: fontSize.body,
     fontWeight: '600',
     color: colors.muted,
   },

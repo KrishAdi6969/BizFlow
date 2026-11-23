@@ -1,6 +1,7 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import * as ResponsiveModule from '../../../hooks/useResponsive';
 import { HomeScreen } from '../HomeScreen';
 
 const mockNavigate = jest.fn();
@@ -51,7 +52,7 @@ jest.mock('../../../services/homeService', () => ({
 }));
 
 jest.mock('../../../components/AlertsPanel', () => {
-  const { Pressable, Text: RNText, View } = require('react-native');
+  const { Pressable, Text: RNText, View: RNView } = require('react-native');
   return {
     AlertsPanel: ({
       visible,
@@ -65,10 +66,10 @@ jest.mock('../../../components/AlertsPanel', () => {
       onMarkAllRead?: () => void;
     }) =>
       visible ? (
-        <View>
+        <RNView>
           <RNText>Alerts</RNText>
           {alerts.map(a => (
-            <View key={a.id}>
+            <RNView key={a.id}>
               <RNText>{a.title}</RNText>
               {!a.read && onMarkRead && (
                 <Pressable
@@ -76,12 +77,12 @@ jest.mock('../../../components/AlertsPanel', () => {
                   onPress={() => onMarkRead(a.id)}
                 />
               )}
-            </View>
+            </RNView>
           ))}
           {onMarkAllRead && (
             <Pressable testID="mock-mark-all" onPress={onMarkAllRead} />
           )}
-        </View>
+        </RNView>
       ) : null,
   };
 });
@@ -428,5 +429,64 @@ describe('HomeScreen', () => {
     await ReactTestRenderer.act(async () => {
       renderer!.unmount();
     });
+  });
+
+  it('uses a 2-column grid without maxWidth cap on phone viewports', async () => {
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    // 6 modules across 2 columns on a phone should produce 3 rows.
+    // Filter by View component type so ReactTestRenderer does not double-count host + wrapper fibers.
+    const rows = root.findAll(
+      node => node.type === View && node.props.testID === 'home-grid-row',
+    );
+    expect(rows).toHaveLength(3);
+
+    const contentContainer = root.find(
+      node => node.type === View && node.props.testID === 'home-content-container',
+    );
+    const contentStyle = StyleSheet.flatten(contentContainer.props.style);
+    expect(contentStyle.maxWidth).toBeUndefined();
+  });
+
+  it('uses a 3-column grid and constrains content width on tablet viewports', async () => {
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    // 6 modules across 3 columns on a tablet should produce 2 balanced rows.
+    const rows = root.findAll(
+      node => node.type === View && node.props.testID === 'home-grid-row',
+    );
+    expect(rows).toHaveLength(2);
+
+    const contentContainer = root.find(
+      node => node.type === View && node.props.testID === 'home-content-container',
+    );
+    const contentStyle = StyleSheet.flatten(contentContainer.props.style);
+    expect(contentStyle.maxWidth).toBe(ResponsiveModule.LAYOUT_LIMITS.contentMaxWidth);
+
+    const headerInner = root.find(
+      node => node.type === View && node.props.testID === 'home-header-inner',
+    );
+    const headerStyle = StyleSheet.flatten(headerInner.props.style);
+    expect(headerStyle.maxWidth).toBe(ResponsiveModule.LAYOUT_LIMITS.contentMaxWidth);
   });
 });
