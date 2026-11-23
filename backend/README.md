@@ -106,7 +106,9 @@ export GOOGLE_CLIENT_IDS=123-web.apps.googleusercontent.com,123-ios.apps.googleu
 
 It is empty by default: the app starts normally but every Google sign-in is rejected with 401. No client secret
 is needed. Google's signing keys are downloaded from `https://www.googleapis.com/oauth2/v3/certs` on the first
-sign-in, so the server needs outbound HTTPS access to Google.
+sign-in, so the server needs outbound HTTPS access to Google. That download gives up after
+`app.google.jwks-connect-timeout-ms` (default 2000) to connect and `app.google.jwks-read-timeout-ms` (default 5000)
+to read; the sign-in then fails with 401.
 
 ## Receiving emails locally with Mailpit
 
