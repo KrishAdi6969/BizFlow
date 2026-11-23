@@ -83,11 +83,7 @@ public class AuthenticationService implements UserDetailsService {
                     .accountLocked(false)
                     .enabled(true)
                     .build();
-            user = authRepository.save(user);
-
-            Business business = saveBusiness();
-            saveStaff(userSignUp.firstName(), userSignUp.lastName(), user.getId(), business.getId());
-            roleService.assignDefaultRole(user);
+            user = registerUser(user, userSignUp.firstName(), userSignUp.lastName());
 
             return new SignUpResponse(user.getId(), user.getEmail(), RoleService.roleNames(user));
         }catch (Exception e) {
@@ -96,8 +92,18 @@ public class AuthenticationService implements UserDetailsService {
         }
     }
 
+    /**
+     * Saves a new user, creates their business and staff record and grants the default role.
+     * Shared by password sign-up and Google sign-in; runs in the caller's transaction.
+     *
+     * @return the saved user
+     */
     public User registerUser(User user, String firstName, String lastName) {
-        throw new UnsupportedOperationException("Not implemented yet");
+        User saved = authRepository.save(user);
+        Business business = saveBusiness();
+        saveStaff(firstName, lastName, saved.getId(), business.getId());
+        roleService.assignDefaultRole(saved);
+        return saved;
     }
 
     private Business saveBusiness() {
