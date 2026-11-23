@@ -40,6 +40,8 @@ type Props = {
   onMarkRead?: (id: string) => void;
   /** Callback fired when user manually marks all unread alerts as read. */
   onMarkAllRead?: () => void;
+  /** Callback fired when user taps the link to view full notification history in Settings. */
+  onViewHistory?: () => void;
 };
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -58,6 +60,7 @@ export function AlertsPanel({
   onRetry,
   onMarkRead,
   onMarkAllRead,
+  onViewHistory,
 }: Props) {
   const slideAnim = useRef(new Animated.Value(PANEL_WIDTH)).current;
   const isClosing = useRef(false);
@@ -233,9 +236,24 @@ export function AlertsPanel({
                 )}
               </>
             ) : (
-              <Text style={styles.emptyText}>No alerts right now.</Text>
+              <Text style={styles.emptyText}>No recent alerts right now.</Text>
             )}
           </ScrollView>
+
+          {onViewHistory && (
+            <View style={styles.drawerFooter}>
+              <Pressable
+                testID="alerts-view-history"
+                accessibilityRole="button"
+                onPress={onViewHistory}
+                style={styles.historyButton}
+              >
+                <Text style={styles.historyButtonText}>
+                  View older notifications
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </Animated.View>
       </View>
     </Modal>
@@ -547,5 +565,21 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
     marginTop: spacing.xl,
+  },
+  drawerFooter: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+  },
+  historyButton: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  historyButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

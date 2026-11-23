@@ -39,7 +39,7 @@ describe('AlertsPanel', () => {
     expect(renderer!.root.findByType(Modal)).toBeTruthy();
     const texts = renderer!.root.findAllByType(Text).map(t => t.props.children);
     expect(texts).toContain('Alerts');
-    expect(texts).toContain('No alerts right now.');
+    expect(texts).toContain('No recent alerts right now.');
   });
 
   // Verifies AC 2: renders title, message, and formatted timestamp across alert severities.

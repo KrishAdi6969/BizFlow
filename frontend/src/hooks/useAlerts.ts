@@ -26,9 +26,13 @@ function toAlertItem(alert: AppAlert): AlertItem {
   };
 }
 
+const DRAWER_MAX_ALERTS = 20;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
 /**
  * Manages live application alerts state, unread count, and manual dismissal actions.
- * Keeps alert fetching/abort logic isolated from HomeScreen's layout concerns.
+ * Keeps the homepage drawer scoped to the last 20 notifications within the past 7 days;
+ * older alerts remain accessible in Settings > Notifications.
  */
 export function useAlerts(autoFetch: boolean) {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
@@ -56,13 +60,16 @@ export function useAlerts(autoFetch: boolean) {
     setLoading(true);
     setError(null);
     try {
-      const data = await alertService.list(controller.signal);
+      const since = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
+      const data = await alertService.list(
+        { size: DRAWER_MAX_ALERTS, since },
+        controller.signal,
+      );
       if (controller.signal.aborted) {
         return;
       }
       const mapped = data.map(toAlertItem);
       setAlerts(mapped);
-      setUnreadCount(mapped.filter(item => item.read === false).length);
     } catch (err) {
       if (controller.signal.aborted) {
         return;

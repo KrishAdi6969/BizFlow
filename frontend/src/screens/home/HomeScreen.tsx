@@ -204,6 +204,10 @@ export function HomeScreen({
         onRetry={loadAlerts}
         onMarkRead={markAsRead}
         onMarkAllRead={markAllAsRead}
+        onViewHistory={() => {
+          setShowAlerts(false);
+          navigation.navigate('NotificationHistory');
+        }}
       />
     </SafeAreaView>
   );

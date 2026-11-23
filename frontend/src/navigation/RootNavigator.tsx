@@ -13,6 +13,7 @@ import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import { NotificationHistoryScreen } from '../screens/settings/NotificationHistoryScreen';
 import { AnalysisScreen } from '../screens/analysis/AnalysisScreen';
 import { AuditScreen } from '../screens/audit/AuditScreen';
 import { AuditReportsProvider } from '../screens/audit/AuditReports';
@@ -73,6 +74,10 @@ export function RootNavigator() {
                 <Stack.Screen name="Home" component={HomeScreen} />
                 <Stack.Screen name="Profile" component={ProfileScreen} />
                 <Stack.Screen name="Settings" component={SettingsScreen} />
+                <Stack.Screen
+                  name="NotificationHistory"
+                  component={NotificationHistoryScreen}
+                />
                 <Stack.Screen name="Analysis" component={AnalysisScreen} />
                 <Stack.Screen name="Audit" component={AuditScreen} />
                 <Stack.Screen name="AuditUpload" component={AuditUploadScreen} />
