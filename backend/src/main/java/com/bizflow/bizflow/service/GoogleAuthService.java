@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GoogleAuthService {
 
+    private static final int STAFF_NAME_MAX_LENGTH = 100;
+
     private final GoogleIdTokenVerifier googleIdTokenVerifier;
     private final AuthRepository authRepository;
     private final AuthenticationService authenticationService;
@@ -29,7 +31,7 @@ public class GoogleAuthService {
         User user = authRepository.findByGoogleSub(googleUser.sub())
                 .or(() -> authRepository.findByEmailIgnoreCase(googleUser.email())
                         .map(existing -> link(existing, googleUser)))
-                .orElseThrow(() -> new UnsupportedOperationException("Not implemented yet"));
+                .orElseGet(() -> register(googleUser));
         ensureCanSignIn(user);
         return authorizationService.issueTokens(user.getEmail(), RoleService.roleNames(user));
     }
@@ -42,6 +44,31 @@ public class GoogleAuthService {
         ensureCanSignIn(existing);
         existing.setGoogleSub(googleUser.sub());
         return authRepository.save(existing);
+    }
+
+    // No password: the user can set one later through the forgot/reset password flow.
+    private User register(GoogleUser googleUser) {
+        User user = User.builder()
+                .email(googleUser.email())
+                .googleSub(googleUser.sub())
+                .enabled(true)
+                .accountLocked(false)
+                .build();
+        String firstName = isBlank(googleUser.givenName())
+                ? googleUser.email().substring(0, googleUser.email().indexOf('@'))
+                : googleUser.givenName();
+        String lastName = isBlank(googleUser.familyName()) ? "" : googleUser.familyName();
+        return authenticationService.registerUser(user, fitStaffName(firstName), fitStaffName(lastName));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    // staffs.first_name / last_name are VARCHAR(100)
+    private static String fitStaffName(String name) {
+        String trimmed = name.trim();
+        return trimmed.length() <= STAFF_NAME_MAX_LENGTH ? trimmed : trimmed.substring(0, STAFF_NAME_MAX_LENGTH);
     }
 
     private static void ensureCanSignIn(User user) {
