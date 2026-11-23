@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+
 /** Signs users in with a Google ID token obtained by the mobile app. */
 @Service
 @RequiredArgsConstructor
@@ -45,11 +47,19 @@ public class GoogleAuthService {
         if (existing.getGoogleSub() != null) {
             throw new GoogleAuthenticationException("Email is already linked to a different Google account");
         }
+        if (!sameEmail(existing.getEmail(), googleUser.email())) {
+            throw new GoogleAuthenticationException("Stored email matches the Google email only by collation");
+        }
         ensureCanSignIn(existing);
         existing.setGoogleSub(googleUser.sub());
         existing.setPassword(null);
         existing.setTokenVersion(existing.getTokenVersion() + 1);
         return authRepository.save(existing);
+    }
+
+    // The database lookup ignores accents as well as case; only letter case may differ.
+    private static boolean sameEmail(String stored, String fromGoogle) {
+        return stored.toLowerCase(Locale.ROOT).equals(fromGoogle.toLowerCase(Locale.ROOT));
     }
 
     // No password: the user can set one later through the forgot/reset password flow.
