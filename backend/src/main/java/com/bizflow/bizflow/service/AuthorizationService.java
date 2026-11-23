@@ -46,22 +46,25 @@ public class AuthorizationService {
         if (!auth.isAuthenticated()) {
             throw new InternalAuthenticationServiceException("Authentication failed");
         }
+        return issueTokens(auth.getName(), toRoleNames(auth));
+    }
 
-        Long businessId = authRepository.findBusinessIdByUserEmail(auth.getName());
-        int tokenVersion = authRepository.findTokenVersionByEmail(auth.getName())
+    /**
+     * Issues tokens for a user whose identity has already been proven (password login or Google sign-in).
+     *
+     * @throws InternalAuthenticationServiceException if the user is no longer active
+     */
+    public AuthTokenResponse issueTokens(String email, Set<RoleName> roles) {
+        int tokenVersion = authRepository.findTokenVersionByEmail(email)
                 .orElseThrow(() -> new InternalAuthenticationServiceException("Authentication failed"));
-        Set<RoleName> roles = toRoleNames(auth);
+        Long businessId = authRepository.findBusinessIdByUserEmail(email);
         return new AuthTokenResponse(
-                jwtService.generateAccessToken(auth.getName(), businessId, roles.stream().map(Enum::name).toList(), tokenVersion),
-                jwtService.generateRefreshToken(auth.getName(), businessId, tokenVersion),
+                jwtService.generateAccessToken(email, businessId, roles.stream().map(Enum::name).toList(), tokenVersion),
+                jwtService.generateRefreshToken(email, businessId, tokenVersion),
                 "Bearer",
                 jwtService.getAccessTokenTtl().toSeconds(),
                 businessId,
                 roles);
-    }
-
-    public AuthTokenResponse issueTokens(String email, Set<RoleName> roles) {
-        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     // Keeps only authorities that are known roles, ignoring any others Spring may add.
