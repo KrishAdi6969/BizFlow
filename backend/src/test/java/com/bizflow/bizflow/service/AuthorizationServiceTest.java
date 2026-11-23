@@ -20,6 +20,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -118,4 +119,32 @@ class AuthorizationServiceTest {
         verifyNoInteractions(jwtService);
     }
 
+    // ------------------------------------------------------------------
+    // issueTokens
+    // ------------------------------------------------------------------
+
+    @Test
+    void issueTokens_Should_ReturnTokensWithGivenRoles_When_UserIsActive() {
+        when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.of(TOKEN_VERSION));
+        when(jwtService.generateAccessToken(EMAIL, BUSINESS_ID, List.of("ROLE_BUSINESS_MANAGER"), TOKEN_VERSION)).thenReturn(ACCESS_TOKEN);
+        when(jwtService.generateRefreshToken(EMAIL, BUSINESS_ID, TOKEN_VERSION)).thenReturn(REFRESH_TOKEN);
+        when(jwtService.getAccessTokenTtl()).thenReturn(Duration.ofMinutes(15));
+
+        AuthTokenResponse response = service.issueTokens(EMAIL, Set.of(RoleName.ROLE_BUSINESS_MANAGER));
+
+        assertThat(response).isEqualTo(new AuthTokenResponse(ACCESS_TOKEN, REFRESH_TOKEN, "Bearer", 900,
+                BUSINESS_ID, Set.of(RoleName.ROLE_BUSINESS_MANAGER)));
+        verifyNoInteractions(authenticationManager);
+    }
+
+    @Test
+    void issueTokens_Should_Throw_When_UserIsNoLongerActive() {
+        when(authRepository.findTokenVersionByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issueTokens(EMAIL, Set.of(RoleName.ROLE_BUSINESS_MANAGER)))
+                .isInstanceOf(InternalAuthenticationServiceException.class);
+
+        verifyNoInteractions(jwtService);
+    }
 }

@@ -60,6 +60,10 @@ public class AuthorizationService {
                 roles);
     }
 
+    public AuthTokenResponse issueTokens(String email, Set<RoleName> roles) {
+        throw new UnsupportedOperationException("Not implemented yet");
+    }
+
     // Keeps only authorities that are known roles, ignoring any others Spring may add.
     private static Set<RoleName> toRoleNames(Authentication auth) {
         Set<String> known = Arrays.stream(RoleName.values()).map(Enum::name).collect(Collectors.toSet());
