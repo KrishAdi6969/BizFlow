@@ -7,6 +7,7 @@ import com.bizflow.bizflow.dto.SignUpResponse;
 import com.bizflow.bizflow.response.ErrorResponse;
 import com.bizflow.bizflow.service.AuthenticationService;
 import com.bizflow.bizflow.service.AuthorizationService;
+import com.bizflow.bizflow.service.GoogleAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -31,12 +32,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private AuthenticationService authenticationService;
     private AuthorizationService authorizationService;
+    private GoogleAuthService googleAuthService;
 
     @Autowired
     public AuthController(AuthenticationService authenticationService,
-                          AuthorizationService authorizationService) {
+                          AuthorizationService authorizationService,
+                          GoogleAuthService googleAuthService) {
         this.authenticationService = authenticationService;
         this.authorizationService = authorizationService;
+        this.googleAuthService = googleAuthService;
     }
 
     @PostMapping("/signup")

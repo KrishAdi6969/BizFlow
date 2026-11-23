@@ -6,6 +6,8 @@ import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
 import com.bizflow.bizflow.service.AuthenticationService;
 import com.bizflow.bizflow.service.AuthorizationService;
+import com.bizflow.bizflow.service.GoogleAuthService;
+import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -34,13 +36,16 @@ class AuthControllerTest {
 
     private AuthenticationService authenticationService;
     private AuthorizationService authorizationService;
+    private GoogleAuthService googleAuthService;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         authenticationService = mock(AuthenticationService.class);
         authorizationService = mock(AuthorizationService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new AuthController(authenticationService, authorizationService))
+        googleAuthService = mock(GoogleAuthService.class);
+        mvc = MockMvcBuilders.standaloneSetup(
+                        new AuthController(authenticationService, authorizationService, googleAuthService))
                 .setControllerAdvice(new BizFlowExceptionHandler())
                 .build();
     }
@@ -162,5 +167,47 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.errors.email").exists())
                 .andExpect(jsonPath("$.errors.password").exists());
         verifyNoInteractions(authorizationService);
+    }
+
+    // ------------------------------------------------------------------
+    // google
+    // ------------------------------------------------------------------
+
+    @Test
+    void googleLogin_Should_Return200WithTokens_When_IdTokenValid() throws Exception {
+        when(googleAuthService.loginWithGoogle("google-id-token")).thenReturn(new AuthTokenResponse(
+                "access", "refresh", "Bearer", 900, 20L, Set.of(RoleName.ROLE_BUSINESS_MANAGER)));
+
+        mvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"google-id-token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(900))
+                .andExpect(jsonPath("$.businessId").value(20))
+                .andExpect(jsonPath("$.roles[0]").value("ROLE_BUSINESS_MANAGER"));
+    }
+
+    @Test
+    void googleLogin_Should_Return400_When_IdTokenBlank() throws Exception {
+        mvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.errors.idToken").value("ID token can not be empty"));
+        verifyNoInteractions(googleAuthService);
+    }
+
+    @Test
+    void googleLogin_Should_Return401WithGenericMessage_When_IdTokenInvalid() throws Exception {
+        when(googleAuthService.loginWithGoogle(any()))
+                .thenThrow(new GoogleAuthenticationException("Google ID token rejected: [aud mismatch]"));
+
+        mvc.perform(post("/api/v1/auth/google").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idToken\":\"forged\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(401))
+                .andExpect(jsonPath("$.message").value("Google sign-in failed"));
     }
 }

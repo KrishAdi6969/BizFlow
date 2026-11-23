@@ -50,6 +50,7 @@ class SecurityAuthorizationTest {
 
     @MockitoBean private AuthenticationService authenticationService;
     @MockitoBean private AuthorizationService authorizationService;
+    @MockitoBean private GoogleAuthService googleAuthService;
     @MockitoBean private EquipmentService equipmentService;
     @MockitoBean private OtherExpenseService otherExpenseService;
     @MockitoBean private InventoryService inventoryService;
