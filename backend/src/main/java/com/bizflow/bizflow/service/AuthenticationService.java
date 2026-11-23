@@ -8,7 +8,6 @@ import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.BusinessRepository;
 import com.bizflow.bizflow.repository.StaffRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -20,6 +19,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -100,8 +101,7 @@ public class AuthenticationService implements UserDetailsService {
      * @return the saved user
      * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is active
      */
-    @org.springframework.transaction.annotation.Transactional(
-            propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    @Transactional(propagation = Propagation.MANDATORY)
     public User registerUser(User user, String firstName, String lastName) {
         User saved = authRepository.save(user);
         Business business = saveBusiness();
