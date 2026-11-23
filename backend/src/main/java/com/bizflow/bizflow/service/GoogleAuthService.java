@@ -27,9 +27,21 @@ public class GoogleAuthService {
     public AuthTokenResponse loginWithGoogle(String idToken) {
         GoogleUser googleUser = googleIdTokenVerifier.verify(idToken);
         User user = authRepository.findByGoogleSub(googleUser.sub())
+                .or(() -> authRepository.findByEmailIgnoreCase(googleUser.email())
+                        .map(existing -> link(existing, googleUser)))
                 .orElseThrow(() -> new UnsupportedOperationException("Not implemented yet"));
         ensureCanSignIn(user);
         return authorizationService.issueTokens(user.getEmail(), RoleService.roleNames(user));
+    }
+
+    // The verifier only accepts verified emails, so a matching email proves ownership of the existing account.
+    private User link(User existing, GoogleUser googleUser) {
+        if (existing.getGoogleSub() != null) {
+            throw new GoogleAuthenticationException("Email is already linked to a different Google account");
+        }
+        ensureCanSignIn(existing);
+        existing.setGoogleSub(googleUser.sub());
+        return authRepository.save(existing);
     }
 
     private static void ensureCanSignIn(User user) {
