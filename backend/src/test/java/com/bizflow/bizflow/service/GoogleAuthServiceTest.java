@@ -178,6 +178,24 @@ class GoogleAuthServiceTest {
         verifyNoInteractions(authenticationService, authorizationService);
     }
 
+    // MySQL's utf8mb4_0900_ai_ci collation is accent-insensitive, so the lookup can return a different address.
+    @Test
+    void loginWithGoogle_Should_NotLink_When_StoredEmailDiffersOnlyByAccent() {
+        User lookalike = user(null, true, false);
+        lookalike.setEmail("alicé@gmail.com");
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(lookalike));
+
+        assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
+                .isInstanceOf(GoogleAuthenticationException.class);
+
+        assertThat(lookalike.getGoogleSub()).isNull();
+        assertThat(lookalike.getPassword()).isEqualTo("$2a$10$hash");
+        verify(authRepository, never()).save(any());
+        verifyNoInteractions(authenticationService, authorizationService);
+    }
+
     @Test
     void loginWithGoogle_Should_NotLink_When_MatchingAccountDisabled() {
         User disabled = user(null, false, false);
