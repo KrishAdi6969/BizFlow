@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../theme';
+import { colors, fontSize, radius, shadows, spacing } from '../theme';
 
 type Props = {
   /** Label text displayed inside the button. */
@@ -10,7 +10,7 @@ type Props = {
   /**
    * Visual style variant:
    * - `'primary'`: Solid teal background with white text (main CTA, e.g., Login, Save, Confirm)
-   * - `'outline'`: White background with teal border (secondary action, e.g., Sign up with Google, Cancel)
+   * - `'outline'`: White background with teal border (secondary action, e.g., Cancel)
    * @default 'primary'
    */
   variant?: 'primary' | 'outline';
@@ -26,7 +26,7 @@ type Props = {
  * Standard reusable button for BizFlow action triggers.
  *
  * Designed to be reusable across all modules (Auth, Inventory, Expenses, Audit, Analytics).
- * Matches the 48px height, 8px corner radius, and font specifications from the Figma exports.
+ * Matches the 48px height and font specifications from the Figma exports.
  *
  * Example usage:
  * ```tsx
@@ -94,13 +94,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  primary: { backgroundColor: colors.primary },
+  primary: {
+    backgroundColor: colors.primary,
+    ...shadows.card,
+  },
   outline: {
     backgroundColor: colors.white,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.primary,
   },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.82 },
   disabled: { opacity: 0.5 },
   text: { fontSize: fontSize.button, fontWeight: '600' },
 });

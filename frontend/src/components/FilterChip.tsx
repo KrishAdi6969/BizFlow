@@ -1,4 +1,3 @@
-// src/components/FilterChip.tsx
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { colors, fontSize, spacing } from '../theme';
 
@@ -33,16 +32,16 @@ export function FilterChip({ title, selected, onPress }: Props) {
 
 const styles = StyleSheet.create({
   chip: {
-    height: 30,
+    height: 32,
     paddingHorizontal: spacing.md,
-    borderRadius: 15,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.inputBackground,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.white,
     alignItems: 'center',
     justifyContent: 'center',
   },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
   text: { fontSize: fontSize.small, fontWeight: '500', color: colors.text },
-  selectedText: { color: colors.white },
+  selectedText: { color: colors.white, fontWeight: '600' },
 });

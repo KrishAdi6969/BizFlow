@@ -92,10 +92,10 @@ export const spacing = {
   xxl: 40,
 };
 
-/** Standard 8px corner radius used across inputs and compact controls */
-export const radius = 8;
+/** Standard 10px corner radius used across buttons, inputs, and compact controls */
+export const radius = 10;
 
-/** Larger corner radius for cards, panels, and elevated containers */
+/** Larger 14px corner radius for cards, list rows, panels, and elevated containers */
 export const cardRadius = 14;
 
 /** Reusable cross-platform shadow tokens so components do not repeat shadow props */
