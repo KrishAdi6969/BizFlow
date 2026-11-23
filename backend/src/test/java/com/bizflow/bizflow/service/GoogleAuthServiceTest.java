@@ -9,6 +9,7 @@ import com.bizflow.bizflow.repository.AuthRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -19,6 +20,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -145,6 +147,58 @@ class GoogleAuthServiceTest {
     }
 
     // ------------------------------------------------------------------
+    // first Google sign-in, no BizFlow account yet
+    // ------------------------------------------------------------------
+
+    @Test
+    void loginWithGoogle_Should_RegisterPasswordlessUser_When_NoAccountExists() {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
+        when(authenticationService.registerUser(any(User.class), eq("Alice"), eq("Smith")))
+                .thenAnswer(invocation -> withDefaultRole(invocation.getArgument(0)));
+        when(authorizationService.issueTokens(EMAIL, MANAGER)).thenReturn(TOKENS);
+
+        AuthTokenResponse response = service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(response).isEqualTo(TOKENS);
+        ArgumentCaptor<User> registered = ArgumentCaptor.forClass(User.class);
+        verify(authenticationService).registerUser(registered.capture(), eq("Alice"), eq("Smith"));
+        assertThat(registered.getValue().getEmail()).isEqualTo(EMAIL);
+        assertThat(registered.getValue().getGoogleSub()).isEqualTo(SUB);
+        assertThat(registered.getValue().getPassword()).isNull();
+        assertThat(registered.getValue().getEnabled()).isTrue();
+        assertThat(registered.getValue().getAccountLocked()).isFalse();
+    }
+
+    @Test
+    void loginWithGoogle_Should_UseEmailNameAndBlankLastName_When_GoogleHasNoNames() {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, EMAIL, null, " "));
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
+        when(authenticationService.registerUser(any(User.class), any(), any()))
+                .thenAnswer(invocation -> withDefaultRole(invocation.getArgument(0)));
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        verify(authenticationService).registerUser(any(User.class), eq("alice"), eq(""));
+    }
+
+    @Test
+    void loginWithGoogle_Should_TruncateNames_When_LongerThanStaffColumns() {
+        String longName = "A".repeat(150);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(new GoogleUser(SUB, EMAIL, longName, longName));
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
+        when(authenticationService.registerUser(any(User.class), any(), any()))
+                .thenAnswer(invocation -> withDefaultRole(invocation.getArgument(0)));
+
+        service.loginWithGoogle(ID_TOKEN);
+
+        verify(authenticationService).registerUser(any(User.class), eq("A".repeat(100)), eq("A".repeat(100)));
+    }
+
+    // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
 
@@ -158,5 +212,11 @@ class GoogleAuthServiceTest {
                 .accountLocked(locked)
                 .roles(new HashSet<>(Set.of(new Role(1L, RoleName.ROLE_BUSINESS_MANAGER))))
                 .build();
+    }
+
+    // What the real registerUser does to the user it saves
+    private static User withDefaultRole(User user) {
+        user.getRoles().add(new Role(1L, RoleName.ROLE_BUSINESS_MANAGER));
+        return user;
     }
 }
