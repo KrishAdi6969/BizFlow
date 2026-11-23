@@ -39,6 +39,10 @@ export const colors = {
   errorLight: '#fef2f2',
   /** Pure white (#ffffff) - screen backgrounds, button text */
   white: '#fff',
+  /** Soft cool-slate page canvas (#f8fafc) so pure-white cards stand out with subtle depth */
+  background: '#f8fafc',
+  /** Subtle border (#e2e8f0) for card outlines and section dividers */
+  borderLight: '#e2e8f0',
 
   warning: '#ea580c',
   warningLight: '#fef3c7',
@@ -88,8 +92,29 @@ export const spacing = {
   xxl: 40,
 };
 
-/** Standard 8px corner radius used across all buttons, inputs, and cards */
+/** Standard 8px corner radius used across inputs and compact controls */
 export const radius = 8;
+
+/** Larger corner radius for cards, panels, and elevated containers */
+export const cardRadius = 14;
+
+/** Reusable cross-platform shadow tokens so components do not repeat shadow props */
+export const shadows = {
+  card: {
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  elevated: {
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+} as const;
 
 export const fontSize = {
   /** 12px: input labels, helper text, timestamps, badge labels */
