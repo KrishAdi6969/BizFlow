@@ -13,6 +13,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
@@ -283,6 +284,46 @@ class GoogleAuthServiceTest {
         service.loginWithGoogle(ID_TOKEN);
 
         verify(authenticationService).registerUser(any(User.class), eq("A".repeat(100)), eq("A".repeat(100)));
+    }
+
+    // ------------------------------------------------------------------
+    // two first sign-ins racing each other
+    // ------------------------------------------------------------------
+
+    @Test
+    void loginWithGoogle_Should_RetryOnceAndFindAccount_When_ConcurrentSignInCreatedItFirst() {
+        User createdByOtherRequest = user(SUB, true, false);
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(createdByOtherRequest));
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
+        when(authenticationService.registerUser(any(User.class), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'uq_users_google_sub'"));
+        when(authorizationService.issueTokens(EMAIL, MANAGER)).thenReturn(TOKENS);
+
+        AuthTokenResponse response = service.loginWithGoogle(ID_TOKEN);
+
+        assertThat(response).isEqualTo(TOKENS);
+        verify(googleIdTokenVerifier, times(1)).verify(ID_TOKEN);
+        verify(transactionManager).rollback(any());
+        verify(transactionManager).commit(any());
+    }
+
+    @Test
+    void loginWithGoogle_Should_Throw_When_RetryAlsoViolatesConstraint() {
+        when(googleIdTokenVerifier.verify(ID_TOKEN)).thenReturn(GOOGLE_ALICE);
+        when(authRepository.findByGoogleSub(SUB)).thenReturn(Optional.empty());
+        when(authRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
+        when(authenticationService.registerUser(any(User.class), any(), any()))
+                .thenThrow(new DataIntegrityViolationException("Duplicate entry"));
+
+        assertThatThrownBy(() -> service.loginWithGoogle(ID_TOKEN))
+                .isInstanceOf(GoogleAuthenticationException.class)
+                .hasCauseInstanceOf(DataIntegrityViolationException.class);
+
+        verify(authenticationService, times(2)).registerUser(any(User.class), any(), any());
+        verifyNoInteractions(authorizationService);
     }
 
     // ------------------------------------------------------------------
