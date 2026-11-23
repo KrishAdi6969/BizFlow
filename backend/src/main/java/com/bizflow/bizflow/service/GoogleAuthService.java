@@ -4,16 +4,14 @@ import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import com.bizflow.bizflow.repository.AuthRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Locale;
 
 /** Signs users in with a Google ID token obtained by the mobile app. */
 @Service
-@RequiredArgsConstructor
 public class GoogleAuthService {
 
     private static final int STAFF_NAME_MAX_LENGTH = 100;
@@ -22,16 +20,30 @@ public class GoogleAuthService {
     private final AuthRepository authRepository;
     private final AuthenticationService authenticationService;
     private final AuthorizationService authorizationService;
-    private final PlatformTransactionManager transactionManager;
+    private final TransactionTemplate transactionTemplate;
+
+    public GoogleAuthService(GoogleIdTokenVerifier googleIdTokenVerifier, AuthRepository authRepository,
+                             AuthenticationService authenticationService, AuthorizationService authorizationService,
+                             PlatformTransactionManager transactionManager) {
+        this.googleIdTokenVerifier = googleIdTokenVerifier;
+        this.authRepository = authRepository;
+        this.authenticationService = authenticationService;
+        this.authorizationService = authorizationService;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
 
     /**
      * Verifies the ID token, finds the BizFlow account for that Google account and issues BizFlow tokens.
+     * Verification may download Google's keys, so it runs before the transaction and holds no DB connection.
      *
      * @throws GoogleAuthenticationException if the token is invalid or the account cannot sign in
      */
-    @Transactional
     public AuthTokenResponse loginWithGoogle(String idToken) {
         GoogleUser googleUser = googleIdTokenVerifier.verify(idToken);
+        return transactionTemplate.execute(status -> signIn(googleUser));
+    }
+
+    private AuthTokenResponse signIn(GoogleUser googleUser) {
         User user = authRepository.findByGoogleSub(googleUser.sub())
                 .or(() -> authRepository.findByEmailIgnoreCase(googleUser.email())
                         .map(existing -> link(existing, googleUser)))
