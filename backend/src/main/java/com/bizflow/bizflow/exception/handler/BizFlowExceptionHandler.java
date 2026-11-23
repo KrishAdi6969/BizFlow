@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.exception.handler;
 
+import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import com.bizflow.bizflow.exception.InventoryNotFoundException;
 import com.bizflow.bizflow.response.ErrorResponse;
 import io.jsonwebtoken.ExpiredJwtException;
@@ -56,6 +57,14 @@ public class BizFlowExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException() {
         ErrorResponse response = new ErrorResponse(401, "Invalid email or password", Instant.now());
+        return new ResponseEntity<>(response, HttpStatusCode.valueOf(401));
+    }
+
+    /** Rejected Google sign-in. The cause (bad token, wrong audience, locked account...) is only logged. */
+    @ExceptionHandler(GoogleAuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleGoogleAuthenticationException(GoogleAuthenticationException ex) {
+        log.info("Google sign-in rejected: {}", ex.getMessage());
+        ErrorResponse response = new ErrorResponse(401, "Google sign-in failed", Instant.now());
         return new ResponseEntity<>(response, HttpStatusCode.valueOf(401));
     }
 
