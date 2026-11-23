@@ -36,13 +36,19 @@ public class GoogleAuthService {
         return authorizationService.issueTokens(user.getEmail(), RoleService.roleNames(user));
     }
 
-    // The verifier only accepts verified emails, so a matching email proves ownership of the existing account.
+    /*
+     * The verifier only accepts verified emails, so a matching email proves ownership of the existing account.
+     * Whoever set its password may have registered someone else's email before them, so linking drops that
+     * password and revokes every token issued so far; the owner can set a new password via forgot/reset.
+     */
     private User link(User existing, GoogleUser googleUser) {
         if (existing.getGoogleSub() != null) {
             throw new GoogleAuthenticationException("Email is already linked to a different Google account");
         }
         ensureCanSignIn(existing);
         existing.setGoogleSub(googleUser.sub());
+        existing.setPassword(null);
+        existing.setTokenVersion(existing.getTokenVersion() + 1);
         return authRepository.save(existing);
     }
 

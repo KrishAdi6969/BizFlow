@@ -86,7 +86,10 @@ issued for one of the configured client IDs. Then:
 
 - if that Google account is already linked, the user is signed in;
 - otherwise, if an account with the same email exists (any letter case), it is linked to the Google account and
-  signed in; its password keeps working;
+  signed in. Linking **removes the account's old password and signs out all existing sessions** (every access and
+  refresh token issued before stops working), because whoever set that password may not own the email. To log in
+  with a password again, set a new one through forgot password (`/api/v1/auth/password/forgot`, then `/reset`).
+  Later Google sign-ins of an already linked account change nothing;
 - otherwise a new account is created (business, staff record from the Google name, `ROLE_BUSINESS_MANAGER`)
   **without a password**. Such a user can add one with the forgot/reset password flow; until then
   `/api/v1/auth/login` rejects them with the usual 401.
