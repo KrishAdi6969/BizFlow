@@ -1,5 +1,6 @@
+import { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, fontSize, radius } from '../theme';
+import { colors, fontSize, radius, spacing } from '../theme';
 
 type Props = {
   /** Label text displayed inside the button. */
@@ -15,6 +16,8 @@ type Props = {
   variant?: 'primary' | 'outline';
   /** When true, replaces the button text with an ActivityIndicator and disables press events. */
   loading?: boolean;
+  /** Optional icon rendered before the label (e.g. `<GoogleIcon />`). Hidden while loading. */
+  icon?: ReactNode;
 };
 
 /**
@@ -35,9 +38,21 @@ type Props = {
  *   variant="outline"
  *   onPress={navigation.goBack}
  * />
+ * <Button
+ *   title="Continue with Google"
+ *   variant="outline"
+ *   icon={<GoogleIcon />}
+ *   onPress={signInWithGoogle}
+ * />
  * ```
  */
-export function Button({ title, onPress, variant = 'primary', loading }: Props) {
+export function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  loading,
+  icon,
+}: Props) {
   const isPrimary = variant === 'primary';
   const textColor = isPrimary ? colors.white : colors.primary;
 
@@ -56,7 +71,10 @@ export function Button({ title, onPress, variant = 'primary', loading }: Props) 
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
-        <Text style={[styles.text, { color: textColor }]}>{title}</Text>
+        <>
+          {icon}
+          <Text style={[styles.text, { color: textColor }]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -66,8 +84,10 @@ const styles = StyleSheet.create({
   base: {
     height: 48,
     borderRadius: radius,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.sm,
   },
   primary: { backgroundColor: colors.primary },
   outline: {

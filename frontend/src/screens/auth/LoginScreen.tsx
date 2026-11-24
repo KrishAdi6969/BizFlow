@@ -3,13 +3,16 @@ import {
   Banner,
   Button,
   EmailField,
+  GoogleIcon,
   Logo,
+  OrDivider,
   Screen,
   TextField,
   TextLink,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../hooks/useForm';
+import { useGoogleSignIn } from '../../hooks/useGoogleSignIn';
 import { useAppNavigation } from '../../navigation/routes';
 import { authService } from '../../services/auth/authService';
 import { spacing } from '../../theme';
@@ -24,17 +27,22 @@ import { validateEmail, validateRequired } from '../../utils/validation';
  * - AC 3: Validate required fields -> field-level validation messages for email and password
  * - AC 4: Show or hide password -> interactive eye visibility toggle inside `TextField(secure=true)`
  *
+ * Google sign-in (User Story #4): "Continue with Google" opens the native Google account
+ * picker via `useGoogleSignIn`; cancelling it does nothing, failures show an error banner.
+ *
  * Layout matches Figma exports `LoginPage.txt` and `LoginError.txt`:
  * - App Logo
  * - Email field & Password field
  * - "Forgot password?" link -> navigates to ResetPassword
  * - "Login" primary button
- * - "Continue with Google" outline button -> navigates to GoogleSignUp
+ * - "or" divider
+ * - "Continue with Google" outline button -> native Google sign-in, then Home
  * - "No account? Sign up" footer link -> navigates to SignUp
  */
 export function LoginScreen() {
   const navigation = useAppNavigation();
   const { signIn } = useAuth();
+  const google = useGoogleSignIn();
 
   // useForm manages values, validation errors, and submission status
   const { field, handleSubmit, submitError, submitting } = useForm(
@@ -93,7 +101,17 @@ export function LoginScreen() {
           onPress={handleSubmit(onLogin)}
           loading={submitting}
         />
+        <OrDivider />
+        <Button
+          title="Continue with Google"
+          variant="outline"
+          icon={<GoogleIcon />}
+          onPress={google.signInWithGoogle}
+          loading={google.submitting}
+        />
       </View>
+
+      {google.error && <Banner message={google.error} variant="error" />}
 
       <View style={styles.footer}>
         <TextLink

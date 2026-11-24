@@ -5,7 +5,6 @@ import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpen
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
-import { GoogleSignUpScreen } from '../screens/auth/GoogleSignUpScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { NewPasswordScreen } from '../screens/auth/NewPasswordScreen';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
@@ -97,10 +96,6 @@ export function RootNavigator() {
             <>
               <Stack.Screen name="Login" component={LoginScreen} />
               <Stack.Screen name="SignUp" component={SignUpScreen} />
-              <Stack.Screen
-                name="GoogleSignUp"
-                component={GoogleSignUpScreen}
-              />
               <Stack.Screen
                 name="ResetPassword"
                 component={ResetPasswordScreen}

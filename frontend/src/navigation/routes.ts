@@ -29,7 +29,6 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 export type RootStackParamList = {
   Login: undefined;
   SignUp: undefined;
-  GoogleSignUp: undefined;
   ResetPassword: undefined;
   /** `email` is carried over from ResetPassword so the user doesn't retype it. */
   NewPassword: { email: string };

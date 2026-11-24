@@ -3,12 +3,15 @@ import {
   Banner,
   Button,
   EmailField,
+  GoogleIcon,
+  OrDivider,
   Screen,
   TextField,
   TextLink,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { useForm } from '../../hooks/useForm';
+import { useGoogleSignIn } from '../../hooks/useGoogleSignIn';
 import { useAppNavigation } from '../../navigation/routes';
 import { authService } from '../../services/auth/authService';
 import { spacing } from '../../theme';
@@ -24,6 +27,8 @@ import {
  *
  * Implements Acceptance Criteria from GitLab issue #5:
  * - AC 1: Display sign-up options (Google button, email fields, and login link)
+ *   "Continue with Google" (User Story #4) runs the native Google flow via `useGoogleSignIn`;
+ *   the backend creates the account on first Google sign-in.
  * - AC 2: Form fields for full name, email, password, and confirm password
  * - AC 3: Required field validations
  * - AC 4: Validate email address format and password criteria (>= 8 chars)
@@ -36,6 +41,7 @@ import {
 export function SignUpScreen() {
   const navigation = useAppNavigation();
   const { signIn } = useAuth();
+  const google = useGoogleSignIn();
 
   const { field, handleSubmit, submitError, submitting } = useForm(
     {
@@ -93,6 +99,20 @@ export function SignUpScreen() {
 
   return (
     <Screen title="Create account">
+      <Button
+        title="Continue with Google"
+        variant="outline"
+        icon={<GoogleIcon />}
+        onPress={google.signInWithGoogle}
+        loading={google.submitting}
+      />
+
+      {google.error && <Banner message={google.error} variant="error" />}
+
+      <View style={styles.divider}>
+        <OrDivider />
+      </View>
+
       <TextField
         label="First name"
         placeholder="Jane"
@@ -145,6 +165,9 @@ export function SignUpScreen() {
 }
 
 const styles = StyleSheet.create({
+  divider: {
+    marginVertical: spacing.md,
+  },
   buttonGroup: {
     marginTop: spacing.sm,
     gap: spacing.sm,
