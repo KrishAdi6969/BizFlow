@@ -9,7 +9,7 @@ export const ENDPOINTS = {
             method: 'POST',
         },
         loginWithGoogle: {
-            url: 'auth/google/login',
+            url: 'auth/google',
             method: 'POST',
         },
         forgotPassword: {
