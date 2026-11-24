@@ -1,49 +1,39 @@
-﻿import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import type { SavedAuditReport } from '../../services/auditReportService';
 
-export type AuditReport = {
+type ManualAuditReport = {
   id: string;
   title: string;
   date: string;
-} & (
-  | { source: 'pdf'; filename: string }
-  | { source: 'manual'; auditor: string; findings: string; amount: string }
-);
+  source: 'manual';
+  auditor: string;
+  findings: string;
+  amount: string;
+};
 
-const sampleReports: AuditReport[] = [
-  {
-    id: 'sample-pdf',
-    title: 'Audit 2025 Q4',
-    date: '15/01/2026',
-    source: 'pdf',
-    filename: 'Audit 2025 Q4.pdf',
-  },
-  {
-    id: 'sample-manual',
-    title: 'Manual: Sep 2026',
-    date: '01/09/2026',
-    source: 'manual',
-    auditor: 'Sample auditor',
-    findings: '',
-    amount: '',
-  },
-];
+export type AuditReport = SavedAuditReport | ManualAuditReport;
 
 const AuditReportsContext = createContext<{
   reports: AuditReport[];
-  addReport: (report: AuditReport) => void;
+  setSavedReports: (reports: SavedAuditReport[]) => void;
+  addReport: (report: ManualAuditReport) => void;
   deleteReport: (id: string) => void;
 } | null>(null);
 
 export function AuditReportsProvider({ children }: { children: ReactNode }) {
-  const [reports, setReports] = useState(sampleReports);
+  const [savedReports, setSavedReports] = useState<SavedAuditReport[]>([]);
+  const [manualReports, setManualReports] = useState<ManualAuditReport[]>([]);
 
   return (
     <AuditReportsContext.Provider
       value={{
-        reports,
-        addReport: report => setReports(current => [report, ...current]),
+        reports: [...manualReports, ...savedReports],
+        setSavedReports,
+        addReport: report => setManualReports(current => [report, ...current]),
         deleteReport: id =>
-          setReports(current => current.filter(report => report.id !== id)),
+          setManualReports(current =>
+            current.filter(report => report.id !== id),
+          ),
       }}
     >
       {children}
