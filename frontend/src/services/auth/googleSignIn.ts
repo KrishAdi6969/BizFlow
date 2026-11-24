@@ -24,8 +24,9 @@ const iosClientId = (GOOGLE_IOS_CLIENT_ID ?? '').trim();
 let configured = false;
 
 /**
- * Google client IDs come from .env. The web client ID is always needed (it becomes the
- * ID token's audience the backend checks); iOS additionally needs its own client ID.
+ * Google client IDs come from .env. The web client ID is always needed; iOS additionally
+ * needs its own client ID. The backend's GOOGLE_CLIENT_IDS must contain both, because
+ * ID tokens issued on iOS may carry the iOS client ID as their audience.
  */
 export function isGoogleSignInConfigured(): boolean {
   return Boolean(webClientId) && (Platform.OS !== 'ios' || Boolean(iosClientId));
