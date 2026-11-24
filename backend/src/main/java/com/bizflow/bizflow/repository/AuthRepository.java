@@ -29,4 +29,13 @@ public interface AuthRepository extends JpaRepository<User, Long> {
             WHERE u.email = :email
             """)
     Long findBusinessIdByUserEmail(@Param("email") String email);
+
+    @Query("""
+            SELECT u.id FROM User u
+            WHERE u.email = :email AND u.enabled = true AND EXISTS (
+                SELECT s.id FROM Staff s WHERE s.userId = u.id AND s.businessId = :businessId
+            )
+            """)
+    Optional<Long> findUserIdByEmailAndBusinessId(@Param("email") String email,
+                                                 @Param("businessId") long businessId);
 }
