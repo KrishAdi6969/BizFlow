@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Description, ListOption, Screen } from '../../components';
+import { Button, Description, Screen } from '../../components';
 import { useAppNavigation } from '../../navigation/routes';
 import { colors, radius, spacing } from '../../theme';
 
@@ -21,13 +21,6 @@ export function AnalysisScreen() {
         <Text style={styles.cardBody}>
           Interactive charts and business intelligence metrics will display here as reporting endpoints are wired.
         </Text>
-      </View>
-
-      <View style={styles.reports}>
-        <ListOption
-          title="Procurement Spending"
-          onPress={() => navigation.navigate('ProcurementSpending')}
-        />
       </View>
 
       <View style={styles.actionContainer}>
@@ -60,9 +53,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.muted,
     lineHeight: 20,
-  },
-  reports: {
-    marginTop: spacing.lg,
   },
   actionContainer: {
     marginTop: spacing.xl,
