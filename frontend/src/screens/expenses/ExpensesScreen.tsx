@@ -1,7 +1,7 @@
 import { useApiResource } from '../../hooks/useApiResource';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import { useCallback, useEffect, useState } from 'react';
-import { RouteProp, useRoute } from '@react-navigation/native';
+import { RouteProp, useIsFocused, useRoute } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen, SelectField } from '../../components';
 import { useAuth } from '../../context/AuthContext';
@@ -25,10 +25,55 @@ const months = Array.from({ length: 12 }, (_, month) => ({
   }),
 }));
 
+function editParams(
+  expense: Expense,
+): RootStackParamList['EditExpense'] | undefined {
+  const {
+    id,
+    category,
+    name,
+    amount,
+    description,
+    purchaseDate,
+    repairDate,
+    expenseCategory,
+    unitCost,
+    quantity,
+  } = expense;
+  switch (category) {
+    case 'Inventory':
+      if (
+        name !== undefined &&
+        quantity !== undefined &&
+        unitCost !== undefined &&
+        purchaseDate
+      ) {
+        return { id, category, name, quantity, unitCost, date: purchaseDate };
+      }
+      break;
+    case 'Maintenance':
+      if (name !== undefined && repairDate) {
+        return { id, category, name, amount, description, date: repairDate };
+      }
+      break;
+    case 'Others':
+      if (expenseCategory !== undefined && purchaseDate) {
+        return {
+          id,
+          category,
+          name: expenseCategory,
+          amount,
+          date: purchaseDate,
+        };
+      }
+  }
+}
+
 export function ExpensesScreen() {
   const [category, setCategory] = useState<Category>('Inventory');
   const { month, setMonth } = useExpenses();
   const navigation = useAppNavigation();
+  const focused = useIsFocused();
   const [others, setOthers] = useState<Expense[]>([]);
   const [othersError, setOthersError] = useState<string>();
   const { user } = useAuth();
@@ -77,10 +122,10 @@ export function ExpensesScreen() {
   }, []);
 
   useEffect(() => {
-    if (category === 'Others' && canViewExpenses) {
+    if (focused && category === 'Others' && canViewExpenses) {
       loadOthers();
     }
-  }, [category, canViewExpenses, loadOthers]);
+  }, [focused, category, canViewExpenses, loadOthers]);
 
   const tabs = (
     <View style={styles.tabs}>
@@ -155,22 +200,43 @@ export function ExpensesScreen() {
         />
       )}
       {category !== 'Others' && <ApiLoadState {...resource} />}
-      {visible.map(expense => (
-        <View key={expense.id} style={styles.row}>
-          <View style={styles.details}>
-            {category === 'Maintenance' && (
-              <Text style={styles.description}>{expense.name}</Text>
-            )}
-            <Text style={styles.description}>{expense.description}</Text>
-            {expense.repairDate && (
-              <Text style={styles.repairDate}>
-                Repair date: {expense.repairDate} (read-only)
-              </Text>
+      {visible.map(expense => {
+        const edit = editParams(expense);
+        return (
+          <View key={expense.id} style={styles.row}>
+            <View style={styles.details}>
+              {category !== 'Inventory' && (
+                <Text style={styles.description}>
+                  {expense.name ?? expense.expenseCategory}
+                </Text>
+              )}
+              <Text style={styles.description}>{expense.description}</Text>
+              {expense.repairDate && (
+                <Text style={styles.repairDate}>
+                  Repair date: {expense.repairDate}
+                </Text>
+              )}
+              {expense.purchaseDate && (
+                <Text style={styles.repairDate}>
+                  {category === 'Inventory' ? 'Purchase date' : 'Date'}:{' '}
+                  {expense.purchaseDate}
+                </Text>
+              )}
+            </View>
+            <Text style={styles.amount}>{expense.amount.toFixed(2)}</Text>
+            {edit && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Edit expense for ${edit.name}`}
+                onPress={() => navigation.navigate('EditExpense', edit)}
+                style={styles.editAction}
+              >
+                <Text style={styles.activeText}>Edit</Text>
+              </Pressable>
             )}
           </View>
-          <Text style={styles.amount}>{expense.amount.toFixed(2)}</Text>
-        </View>
-      ))}
+        );
+      })}
       {category === 'Others' && othersError && (
         <Banner message={othersError} variant="error" />
       )}
@@ -248,6 +314,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   details: { flex: 1, gap: spacing.sm },
+  editAction: { padding: spacing.sm },
   repairDate: { fontSize: fontSize.small, color: colors.muted },
   description: {
     fontSize: fontSize.body,
