@@ -107,6 +107,36 @@ async function sessionFromTokenResponse(
   };
 }
 
+/**
+ * Trades a Google ID token for a BizFlow session (POST /api/v1/auth/google).
+ */
+async function exchangeGoogleIdToken(
+  idToken: string,
+  fallbackEmail: string,
+): Promise<AuthSession> {
+  const endpointUrl = `${API_BASE_URL}/api/v1/${ENDPOINTS.auth.loginWithGoogle.url}`;
+  let response: Response;
+  try {
+    response = await fetch(endpointUrl, {
+      method: ENDPOINTS.auth.loginWithGoogle.method,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ idToken }),
+    });
+  } catch {
+    throw new Error(NETWORK_ERROR_MESSAGE);
+  }
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(response, GOOGLE_SIGN_IN_FAILED_MESSAGE);
+    throw new Error(message);
+  }
+
+  return sessionFromTokenResponse(response, fallbackEmail);
+}
+
 export const authService = {
   /**
    * Authenticate user with email and password:
@@ -210,6 +240,9 @@ export const authService = {
    * Sign in with the native Google account picker, then exchange the Google ID token
    * for a BizFlow session (POST /api/v1/auth/google).
    * Resolves to `null` if the user cancels the picker.
+   *
+   * The device's Google session is not reused after the exchange, so it is signed out
+   * either way: on failure this makes a retry show the account picker again.
    */
   signInWithGoogle: async (): Promise<GoogleAuthSession | null> => {
     const credential = await requestGoogleCredential();
@@ -217,28 +250,12 @@ export const authService = {
       return null;
     }
 
-    const endpointUrl = `${API_BASE_URL}/api/v1/${ENDPOINTS.auth.loginWithGoogle.url}`;
-    let response: Response;
     try {
-      response = await fetch(endpointUrl, {
-        method: ENDPOINTS.auth.loginWithGoogle.method,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/plain, application/json, */*',
-        },
-        body: JSON.stringify({ idToken: credential.idToken }),
-      });
-    } catch {
-      throw new Error(NETWORK_ERROR_MESSAGE);
+      const session = await exchangeGoogleIdToken(credential.idToken, credential.email);
+      return { ...session, fullName: credential.fullName };
+    } finally {
+      await signOutOfGoogle();
     }
-
-    if (!response.ok) {
-      const message = await parseErrorMessage(response, GOOGLE_SIGN_IN_FAILED_MESSAGE);
-      throw new Error(message);
-    }
-
-    const session = await sessionFromTokenResponse(response, credential.email);
-    return { ...session, fullName: credential.fullName };
   },
 
   /**

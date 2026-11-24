@@ -173,7 +173,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setToken(null);
         setBusinessId(null);
-        // Best effort, never throws: lets the next Google sign-in pick an account again.
+        // Safety net (signInWithGoogle already signs out after the token exchange).
+        // Best effort, never throws: the next Google sign-in shows the account picker.
         authService.signOutOfGoogle();
 
         try {
