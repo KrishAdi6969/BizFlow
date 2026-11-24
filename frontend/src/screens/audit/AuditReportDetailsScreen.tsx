@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Screen } from '../../components/Screen';
@@ -51,12 +51,14 @@ export function AuditReportDetailsScreen({ navigation, route }: Props) {
           )}
         </>
       )}
-      <AuditButton
-        title="Delete report"
-        variant="danger"
-        onPress={() => setConfirming(true)}
-        style={report.source === 'pdf' ? styles.pdfDelete : styles.manualDelete}
-      />
+      {report.source === 'manual' && (
+        <AuditButton
+          title="Delete report"
+          variant="danger"
+          onPress={() => setConfirming(true)}
+          style={styles.manualDelete}
+        />
+      )}
       <Modal
         transparent
         visible={confirming}
@@ -125,7 +127,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
-  pdfDelete: { marginTop: 232 },
   manualDelete: { marginTop: 24 },
   modal: {
     flex: 1,

@@ -1,4 +1,7 @@
-﻿import { Pressable, StyleSheet, Text } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { auditReportService } from '../../services/auditReportService';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { Screen } from '../../components/Screen';
 import { useAppNavigation } from '../../navigation/routes';
 import { useAuditReports } from './AuditReports';
@@ -6,7 +9,43 @@ import { AuditButton, auditStyles } from './auditStyles';
 
 export function AuditScreen() {
   const navigation = useAppNavigation();
-  const { reports } = useAuditReports();
+  const { reports, setSavedReports } = useAuditReports();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const request = useRef<AbortController | null>(null);
+
+  const loadReports = useCallback(() => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setError('');
+    auditReportService
+      .list(controller.signal)
+      .then(saved => {
+        if (!controller.signal.aborted) {
+          setSavedReports(saved);
+          setLoading(false);
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Could not load saved reports.',
+          );
+          setLoading(false);
+        }
+      });
+  }, [setSavedReports]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadReports();
+      return () => request.current?.abort();
+    }, [loadReports]),
+  );
 
   return (
     <Screen title="Audit">
@@ -28,7 +67,18 @@ export function AuditScreen() {
       >
         Saved reports
       </Text>
-      {reports.length === 0 && (
+      {loading && (
+        <Text style={auditStyles.label}>Loading saved reports...</Text>
+      )}
+      {!!error && (
+        <>
+          <Text accessibilityRole="alert" style={auditStyles.label}>
+            {error}
+          </Text>
+          <AuditButton title="Retry" variant="outline" onPress={loadReports} />
+        </>
+      )}
+      {!loading && !error && reports.length === 0 && (
         <Text style={auditStyles.label}>No saved reports yet.</Text>
       )}
       {reports.map(report => (
