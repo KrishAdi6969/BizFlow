@@ -21,6 +21,7 @@ public class InventoryService {
     private final InventoryRepository itemRepo;
     private final InventoryCategoryRepository categoryRepo;
     private final StockService stockService;
+    private final InventoryAlertNotifier alertNotifier;
 
     @Transactional(readOnly = true)
     public InventoryItemResponse get(Long businessId, Long id) {
@@ -44,6 +45,7 @@ public class InventoryService {
         Inventory saved = itemRepo.save(item);
         // The item's history starts here, with its opening stock
         stockService.recordNewItem(email, saved);
+        alertNotifier.notifyOnItemCreated(saved);
         return InventoryItemResponse.from(saved);
     }
 
@@ -55,7 +57,9 @@ public class InventoryService {
                 businessId, req.name().trim(), sku, req.unit().trim(), id)) {
             throw duplicate();
         }
+        BigDecimal previousMinLevel = item.getMinLevel();
         apply(item, req, sku, businessId);   // quantity is deliberately not changed here
+        alertNotifier.notifyOnMinLevelChanged(item, previousMinLevel);
         return InventoryItemResponse.from(item);
     }
 

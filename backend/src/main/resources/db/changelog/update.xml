@@ -120,4 +120,77 @@
             <dropColumn tableName="inventory_transactions" columnName="reason"/>
         </rollback>
     </changeSet>
+
+    <!-- Business-scoped application alerts and per-user read receipts -->
+    <changeSet id="create-alerts-and-alert_reads-tables" author="matthew.peterson">
+        <createTable tableName="alerts">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="category" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="severity" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference_type" type="VARCHAR(50)"/>
+            <column name="reference_id" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="alerts"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_alerts_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="alerts" indexName="idx_alerts_business_created">
+            <column name="business_id"/>
+            <column name="created_at"/>
+        </createIndex>
+
+        <createTable tableName="alert_reads">
+            <column name="alert_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="alert_reads"
+                       columnNames="alert_id, user_id"
+                       constraintName="pk_alert_reads"/>
+        <addForeignKeyConstraint baseTableName="alert_reads"
+                                 baseColumnNames="alert_id"
+                                 constraintName="fk_alert_reads_alert"
+                                 referencedTableName="alerts"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="alert_reads"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_alert_reads_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <rollback>
+            <dropTable tableName="alert_reads"/>
+            <dropTable tableName="alerts"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

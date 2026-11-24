@@ -41,12 +41,7 @@ export function SettingsScreen() {
 
         <ListOption
           title="Notifications"
-          onPress={() =>
-            Alert.alert(
-              'Notifications',
-              'Notification settings will allow configuring alert preferences.',
-            )
-          }
+          onPress={() => navigation.navigate('NotificationHistory')}
         />
 
         <ListOption

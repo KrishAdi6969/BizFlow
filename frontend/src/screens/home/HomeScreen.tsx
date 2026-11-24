@@ -14,42 +14,25 @@ import {
   TrendingUp,
   Wrench,
 } from 'lucide-react-native';
-import { AlertItem, AlertsPanel } from '../../components/AlertsPanel';
+import { AlertsPanel } from '../../components/AlertsPanel';
 import { HomeHeader } from '../../components/HomeHeader';
 import { ModuleCard } from '../../components/ModuleCard';
+import { useAlerts } from '../../hooks/useAlerts';
 import { useAppNavigation } from '../../navigation/routes';
 import { useAuth } from '../../context/AuthContext';
-import { HomeSummary, homeService } from '../../services/homeService';
+import { homeService } from '../../services/homeService';
 import { colors, spacing } from '../../theme';
 
 type Props = {
-  /** Automatically queries dashboard summary data on component mount. */
+  /** Automatically queries dashboard summary and unread alert count on mount. */
   autoFetch?: boolean;
   /** Initial loading state. */
   initialLoading?: boolean;
 };
 
-const DEFAULT_ALERTS: AlertItem[] = [
-  {
-    id: 'alert-1',
-    title: 'Low stock: Flour (3 left)',
-    type: 'warning',
-  },
-  {
-    id: 'alert-2',
-    title: 'Expense pending review',
-    type: 'info',
-  },
-  {
-    id: 'alert-3',
-    title: 'Anomaly detected: Supplier B',
-    type: 'info',
-  },
-];
-
 /**
  * Main dashboard view displaying quick-action module cards, header navigation,
- * and service loading status.
+ * live application alerts, and service loading status.
  */
 export function HomeScreen({
   autoFetch = true,
@@ -59,8 +42,18 @@ export function HomeScreen({
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(initialLoading);
-  const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [showAlerts, setShowAlerts] = useState(false);
+
+  const {
+    alerts,
+    unreadCount,
+    loading: alertsLoading,
+    error: alertsError,
+    refreshUnreadCount,
+    loadAlerts,
+    markAsRead,
+    markAllAsRead,
+  } = useAlerts(autoFetch);
 
   useEffect(() => {
     let isMounted = true;
@@ -68,20 +61,8 @@ export function HomeScreen({
       setLoading(true);
       homeService
         .fetchSummary()
-        .then(data => {
-          if (isMounted) {
-            setSummary(data);
-          }
-        })
         .catch(err => {
-          if (isMounted) {
-            setSummary({
-              companyName: 'BizFlow',
-              unreadAlertsCount: 0,
-              activeModules: ['Inventory', 'Analysis', 'Audit', 'Expenses'],
-            });
-            console.warn('Failed to load home summary:', err);
-          }
+          console.warn('Failed to load home summary:', err);
         })
         .finally(() => {
           if (isMounted) {
@@ -93,6 +74,21 @@ export function HomeScreen({
       isMounted = false;
     };
   }, [autoFetch]);
+
+  // Refresh the bell badge whenever the user returns to Home (e.g. after removing stock).
+  useEffect(() => {
+    if (!autoFetch || typeof navigation.addListener !== 'function') {
+      return;
+    }
+    return navigation.addListener('focus', () => {
+      refreshUnreadCount();
+    });
+  }, [autoFetch, navigation, refreshUnreadCount]);
+
+  const handleOpenAlerts = () => {
+    setShowAlerts(true);
+    loadAlerts();
+  };
 
   const handleCardPress = (moduleName: string) => {
     if (moduleName === 'Expenses') {
@@ -115,8 +111,8 @@ export function HomeScreen({
       <HomeHeader
         onPressProfile={() => navigation.navigate('Profile')}
         onPressSettings={() => navigation.navigate('Settings')}
-        onPressAlerts={() => setShowAlerts(true)}
-        hasUnreadAlerts={(summary?.unreadAlertsCount ?? 0) > 0}
+        onPressAlerts={handleOpenAlerts}
+        hasUnreadAlerts={unreadCount > 0}
         avatarUrl={user?.avatarUrl}
         avatarInitial={user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : undefined}
       />
@@ -202,9 +198,16 @@ export function HomeScreen({
       <AlertsPanel
         visible={showAlerts}
         onClose={() => setShowAlerts(false)}
-        alerts={
-          (summary?.unreadAlertsCount ?? 0) > 0 ? DEFAULT_ALERTS : []
-        }
+        alerts={alerts}
+        loading={alertsLoading}
+        error={alertsError}
+        onRetry={loadAlerts}
+        onMarkRead={markAsRead}
+        onMarkAllRead={markAllAsRead}
+        onViewHistory={() => {
+          setShowAlerts(false);
+          navigation.navigate('NotificationHistory');
+        }}
       />
     </SafeAreaView>
   );
