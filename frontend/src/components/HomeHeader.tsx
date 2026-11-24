@@ -1,5 +1,13 @@
+import { useEffect, useRef } from 'react';
 import { Bell, Settings, User } from 'lucide-react-native';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { colors, spacing } from '../theme';
 import { Logo } from './Logo';
 
@@ -10,7 +18,7 @@ type Props = {
   onPressSettings?: () => void;
   /** Callback fired when the user taps the Alerts icon. */
   onPressAlerts?: () => void;
-  /** When true, displays an unread indicator dot on the alerts icon. */
+  /** When true, displays a pulsating unread indicator dot on the alerts icon. */
   hasUnreadAlerts?: boolean;
   /** Optional profile avatar image URL. */
   avatarUrl?: string;
@@ -30,6 +38,42 @@ export function HomeHeader({
   avatarUrl,
   avatarInitial,
 }: Props) {
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  // Run the pulse animation only while unread alerts exist and stop it on cleanup
+  // to avoid leaking background animation timers when unmounted or cleared.
+  useEffect(() => {
+    if (!hasUnreadAlerts) {
+      pulseAnim.setValue(1);
+      return;
+    }
+
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.35,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+
+    return () => {
+      loop.stop();
+    };
+  }, [hasUnreadAlerts, pulseAnim]);
+
+  const pulseOpacity = pulseAnim.interpolate({
+    inputRange: [1, 1.35],
+    outputRange: [1, 0.55],
+  });
+
   return (
     <View style={styles.container}>
       <Logo variant="header" />
@@ -40,7 +84,11 @@ export function HomeHeader({
           accessibilityRole="button"
           accessibilityLabel="User profile"
           onPress={onPressProfile}
-          style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.circleButton,
+            styles.avatarButton,
+            pressed && styles.pressed,
+          ]}
         >
           {avatarUrl ? (
             <Image
@@ -72,7 +120,18 @@ export function HomeHeader({
           style={({ pressed }) => [styles.circleButton, pressed && styles.pressed]}
         >
           <Bell size={18} color={colors.muted} />
-          {hasUnreadAlerts && <View style={styles.unreadDot} />}
+          {hasUnreadAlerts && (
+            <Animated.View
+              testID="home-alerts-unread-dot"
+              style={[
+                styles.unreadDot,
+                {
+                  opacity: pulseOpacity,
+                  transform: [{ scale: pulseAnim }],
+                },
+              ]}
+            />
+          )}
         </Pressable>
       </View>
     </View>
@@ -94,6 +153,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  // Omit overflow: 'hidden' here so the pulsating unread dot on the bell button is not clipped.
   circleButton: {
     width: 36,
     height: 36,
@@ -104,6 +164,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+  },
+  avatarButton: {
     overflow: 'hidden',
   },
   headerAvatarImage: {
@@ -121,11 +183,13 @@ const styles = StyleSheet.create({
   },
   unreadDot: {
     position: 'absolute',
-    top: 2,
-    right: 2,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: -1,
+    right: -1,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     backgroundColor: colors.primary,
+    borderWidth: 1.5,
+    borderColor: colors.white,
   },
 });

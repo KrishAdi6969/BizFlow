@@ -12,6 +12,7 @@ import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
+import com.bizflow.bizflow.service.InventoryAlertNotifier;
 import com.bizflow.bizflow.service.StockService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -34,6 +35,7 @@ public class StockServiceImpl implements StockService {
     private final InventoryRepository inventoryRepository;
     private final StockTransactionRepository transactionRepository;
     private final AuthRepository authRepository;
+    private final InventoryAlertNotifier alertNotifier;
 
     @Override
     @Transactional
@@ -76,7 +78,9 @@ public class StockServiceImpl implements StockService {
                 request.quantity().negate(), before, LocalDate.now());
         transaction.setReason(request.reason().name());
         transaction.setNote(normalize(request.note()));
-        return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
+        StockTransaction saved = transactionRepository.saveAndFlush(transaction);
+        alertNotifier.notifyOnStockChange(item, before);
+        return StockTransactionResponse.from(saved);
     }
 
     @Override
@@ -103,7 +107,9 @@ public class StockServiceImpl implements StockService {
                 counted.subtract(before), before, LocalDate.now());
         transaction.setReason(request.reason().name());
         transaction.setNote(note);
-        return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
+        StockTransaction saved = transactionRepository.saveAndFlush(transaction);
+        alertNotifier.notifyOnStockChange(item, before);
+        return StockTransactionResponse.from(saved);
     }
 
     @Override

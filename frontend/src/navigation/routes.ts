@@ -36,6 +36,7 @@ export type RootStackParamList = {
   Home: undefined;
   Profile: undefined;
   Settings: undefined;
+  NotificationHistory: undefined;
   Analysis: undefined;
   Audit: undefined;
   AuditUpload: undefined;

@@ -127,4 +127,23 @@ describe('SettingsScreen', () => {
 
     expect(mockSignOut).toHaveBeenCalled();
   });
+
+  // Checks that tapping Notifications in Settings opens the full NotificationHistory screen.
+  it('navigates to NotificationHistory when Notifications is clicked', async () => {
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(<SettingsScreen />);
+    });
+
+    const notificationsOption = renderer!.root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Notifications');
+
+    expect(notificationsOption).toBeDefined();
+    await ReactTestRenderer.act(async () => {
+      notificationsOption!.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('NotificationHistory');
+  });
 });
