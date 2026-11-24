@@ -28,7 +28,8 @@ import {
  * Implements Acceptance Criteria from GitLab issue #5:
  * - AC 1: Display sign-up options (Google button, email fields, and login link)
  *   "Continue with Google" (User Story #4) runs the native Google flow via `useGoogleSignIn`;
- *   the backend creates the account on first Google sign-in.
+ *   the backend creates the account on first Google sign-in. Each button is disabled
+ *   while the other flow is running.
  * - AC 2: Form fields for full name, email, password, and confirm password
  * - AC 3: Required field validations
  * - AC 4: Validate email address format and password criteria (>= 8 chars)
@@ -105,6 +106,7 @@ export function SignUpScreen() {
         icon={<GoogleIcon />}
         onPress={google.signInWithGoogle}
         loading={google.submitting}
+        disabled={submitting}
       />
 
       {google.error && <Banner message={google.error} variant="error" />}
@@ -151,6 +153,7 @@ export function SignUpScreen() {
           title="Sign up"
           onPress={handleSubmit(onSignUp)}
           loading={submitting}
+          disabled={google.submitting}
         />
       </View>
 

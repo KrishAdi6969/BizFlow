@@ -18,6 +18,8 @@ type Props = {
   loading?: boolean;
   /** Optional icon rendered before the label (e.g. `<GoogleIcon />`). Hidden while loading. */
   icon?: ReactNode;
+  /** When true, the button is dimmed and ignores presses (e.g. while another action runs). */
+  disabled?: boolean;
 };
 
 /**
@@ -52,20 +54,23 @@ export function Button({
   variant = 'primary',
   loading,
   icon,
+  disabled,
 }: Props) {
   const isPrimary = variant === 'primary';
   const textColor = isPrimary ? colors.white : colors.primary;
+  const inactive = Boolean(loading || disabled);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: loading, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy: loading }}
       onPress={onPress}
-      disabled={loading}
+      disabled={inactive}
       style={({ pressed }) => [
         styles.base,
         isPrimary ? styles.primary : styles.outline,
         pressed && styles.pressed,
+        disabled && !loading && styles.disabled,
       ]}
     >
       {loading ? (
@@ -96,5 +101,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.5 },
   text: { fontSize: fontSize.button, fontWeight: '600' },
 });

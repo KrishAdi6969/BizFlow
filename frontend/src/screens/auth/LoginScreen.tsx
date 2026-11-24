@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   Banner,
@@ -28,7 +29,8 @@ import { validateEmail, validateRequired } from '../../utils/validation';
  * - AC 4: Show or hide password -> interactive eye visibility toggle inside `TextField(secure=true)`
  *
  * Google sign-in (User Story #4): "Continue with Google" opens the native Google account
- * picker via `useGoogleSignIn`; cancelling it does nothing, failures show an error banner.
+ * picker via `useGoogleSignIn`; cancelling it does nothing, failures show in the same error
+ * banner as login errors. Each button is disabled while the other flow is running.
  *
  * Layout matches Figma exports `LoginPage.txt` and `LoginError.txt`:
  * - App Logo
@@ -43,6 +45,9 @@ export function LoginScreen() {
   const navigation = useAppNavigation();
   const { signIn } = useAuth();
   const google = useGoogleSignIn();
+  // One banner slot: show the error of whichever flow the user started last,
+  // so a stale error from the other flow doesn't linger.
+  const [lastFlow, setLastFlow] = useState<'email' | 'google'>('email');
 
   // useForm manages values, validation errors, and submission status
   const { field, handleSubmit, submitError, submitting } = useForm(
@@ -72,6 +77,18 @@ export function LoginScreen() {
     );
   };
 
+  const onLoginPress = () => {
+    setLastFlow('email');
+    handleSubmit(onLogin)();
+  };
+
+  const onGooglePress = () => {
+    setLastFlow('google');
+    google.signInWithGoogle();
+  };
+
+  const errorMessage = lastFlow === 'google' ? google.error : submitError;
+
   return (
     <Screen>
       <Logo />
@@ -92,26 +109,26 @@ export function LoginScreen() {
         />
       </View>
 
-      {/* Displays server errors or invalid credentials */}
-      {submitError && <Banner message={submitError} variant="error" />}
+      {/* Displays server errors, invalid credentials, or Google sign-in failures */}
+      {errorMessage && <Banner message={errorMessage} variant="error" />}
 
       <View style={styles.buttonGroup}>
         <Button
           title="Login"
-          onPress={handleSubmit(onLogin)}
+          onPress={onLoginPress}
           loading={submitting}
+          disabled={google.submitting}
         />
         <OrDivider />
         <Button
           title="Continue with Google"
           variant="outline"
           icon={<GoogleIcon />}
-          onPress={google.signInWithGoogle}
+          onPress={onGooglePress}
           loading={google.submitting}
+          disabled={submitting}
         />
       </View>
-
-      {google.error && <Banner message={google.error} variant="error" />}
 
       <View style={styles.footer}>
         <TextLink
