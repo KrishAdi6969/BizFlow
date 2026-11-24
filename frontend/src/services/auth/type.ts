@@ -22,3 +22,6 @@ export type AuthSession = {
   email: string;
   businessId: string;
 };
+
+/** Google sign-in also knows the account's display name, which the token doesn't carry. */
+export type GoogleAuthSession = AuthSession & { fullName: string | null };
