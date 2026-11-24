@@ -2,6 +2,7 @@ import { EquipmentScreen } from '../screens/equipment/EquipmentScreen';
 import { AddMaintenanceExpenseScreen } from '../screens/expenses/AddMaintenanceExpenseScreen';
 import { ExpensesProvider } from '../context/ExpensesContext';
 import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpenseScreen';
+import { EditExpenseScreen } from '../screens/expenses/EditExpenseScreen';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
@@ -102,6 +103,10 @@ export function RootNavigator() {
                 <Stack.Screen
                   name="AddInventoryExpense"
                   component={AddInventoryExpenseScreen}
+                />
+                <Stack.Screen
+                  name="EditExpense"
+                  component={EditExpenseScreen}
                 />
 
                 <Stack.Screen name="InventoryList" component={InventoryList} />

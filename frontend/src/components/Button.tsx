@@ -15,6 +15,7 @@ type Props = {
   variant?: 'primary' | 'outline';
   /** When true, replaces the button text with an ActivityIndicator and disables press events. */
   loading?: boolean;
+  disabled?: boolean;
 };
 
 /**
@@ -37,20 +38,27 @@ type Props = {
  * />
  * ```
  */
-export function Button({ title, onPress, variant = 'primary', loading }: Props) {
+export function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  loading,
+  disabled,
+}: Props) {
   const isPrimary = variant === 'primary';
   const textColor = isPrimary ? colors.white : colors.primary;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: loading, busy: loading }}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       onPress={onPress}
-      disabled={loading}
+      disabled={disabled || loading}
       style={({ pressed }) => [
         styles.base,
         isPrimary ? styles.primary : styles.outline,
         pressed && styles.pressed,
+        disabled && styles.disabled,
       ]}
     >
       {loading ? (
@@ -76,5 +84,6 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   pressed: { opacity: 0.8 },
+  disabled: { opacity: 0.5 },
   text: { fontSize: fontSize.button, fontWeight: '600' },
 });
