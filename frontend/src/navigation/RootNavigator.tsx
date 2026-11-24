@@ -15,6 +15,7 @@ import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { NotificationHistoryScreen } from '../screens/settings/NotificationHistoryScreen';
 import { AnalysisScreen } from '../screens/analysis/AnalysisScreen';
+import { ProcurementSpendingScreen } from '../screens/analysis/ProcurementSpendingScreen';
 import { AuditScreen } from '../screens/audit/AuditScreen';
 import { AuditReportsProvider } from '../screens/audit/AuditReports';
 import { AuditUploadScreen } from '../screens/audit/AuditUploadScreen';
@@ -79,6 +80,11 @@ export function RootNavigator() {
                   component={NotificationHistoryScreen}
                 />
                 <Stack.Screen name="Analysis" component={AnalysisScreen} />
+                              <Stack.Screen
+                name="ProcurementSpending"
+                component={ProcurementSpendingScreen}
+              />
+
                 <Stack.Screen name="Audit" component={AuditScreen} />
                 <Stack.Screen name="AuditUpload" component={AuditUploadScreen} />
                 <Stack.Screen name="AuditManualEntry" component={AuditManualEntryScreen} />
