@@ -4,7 +4,13 @@ import { BIZ_URL } from '@env';
 import { decodeJwtPayload, DecodedJwt } from '../../utils/jwt';
 import { ENDPOINTS } from '../../config/endpoints';
 import {
+  GOOGLE_SIGN_IN_FAILED_MESSAGE,
+  requestGoogleCredential,
+  signOutOfGoogle,
+} from './googleSignIn';
+import {
   AuthSession,
+  GoogleAuthSession,
   LoginRequest,
   NewPasswordRequest,
   PasswordResetRequest,
@@ -30,16 +36,14 @@ export function getApiBaseUrl(): string {
 
 export const API_BASE_URL = getApiBaseUrl();
 
+const NETWORK_ERROR_MESSAGE =
+  "Couldn't reach the server. Check your connection and try again.";
+
 const STORAGE_KEYS = {
   TOKEN: '@bizflow_token',
   BUSINESS_ID: '@bizflow_business_id',
   USER: '@bizflow_user',
 };
-
-const FAKE_LATENCY_MS = 500;
-function notImplementedYet(_payload?: object): Promise<void> {
-  return new Promise<void>(resolve => setTimeout(resolve, FAKE_LATENCY_MS));
-}
 
 /**
  * Extracts error message from response.
@@ -70,6 +74,69 @@ async function parseErrorMessage(response: Response, defaultMessage: string): Pr
   return defaultMessage;
 }
 
+/**
+ * Builds a session from a successful login response (POST /auth/login or /auth/google).
+ * The body may be a plain-text token or JSON with `accessToken` or `token`.
+ * Backend puts the email in the token's "sub" claim and the businessId in "iss".
+ */
+async function sessionFromTokenResponse(
+  response: Response,
+  fallbackEmail: string,
+): Promise<AuthSession> {
+  const responseText = await response.text();
+  let token = responseText.trim();
+
+  try {
+    const parsed = JSON.parse(responseText);
+    if (typeof parsed === 'string') {
+      token = parsed;
+    } else if (parsed && typeof parsed.accessToken === 'string') {
+      token = parsed.accessToken;
+    } else if (parsed && typeof parsed.token === 'string') {
+      token = parsed.token;
+    }
+  } catch {
+    // already plain text
+  }
+
+  const payload = decodeJwtPayload<DecodedJwt>(token);
+  return {
+    token,
+    email: payload.sub || fallbackEmail,
+    businessId: payload.iss ? String(payload.iss) : '',
+  };
+}
+
+/**
+ * Trades a Google ID token for a BizFlow session (POST /api/v1/auth/google).
+ */
+async function exchangeGoogleIdToken(
+  idToken: string,
+  fallbackEmail: string,
+): Promise<AuthSession> {
+  const endpointUrl = `${API_BASE_URL}/api/v1/${ENDPOINTS.auth.loginWithGoogle.url}`;
+  let response: Response;
+  try {
+    response = await fetch(endpointUrl, {
+      method: ENDPOINTS.auth.loginWithGoogle.method,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ idToken }),
+    });
+  } catch {
+    throw new Error(NETWORK_ERROR_MESSAGE);
+  }
+
+  if (!response.ok) {
+    const message = await parseErrorMessage(response, GOOGLE_SIGN_IN_FAILED_MESSAGE);
+    throw new Error(message);
+  }
+
+  return sessionFromTokenResponse(response, fallbackEmail);
+}
+
 export const authService = {
   /**
    * Authenticate user with email and password:
@@ -94,33 +161,7 @@ export const authService = {
       throw new Error(message);
     }
 
-    // Backend returns the token as plain text, not JSON
-    const responseText = await response.text();
-    let token = responseText.trim();
-
-    try {
-      const parsed = JSON.parse(responseText);
-      if (typeof parsed === 'string') {
-        token = parsed;
-      } else if (parsed && typeof parsed.accessToken === 'string') {
-        token = parsed.accessToken;
-      } else if (parsed && typeof parsed.token === 'string') {
-        token = parsed.token;
-      }
-    } catch {
-      // already plain text
-    }
-
-    // Backend puts the businessId inside the token's "iss" (issuer) claim
-    const payload = decodeJwtPayload<DecodedJwt>(token);
-    const email = payload.sub || request.email.trim();
-    const businessId = payload.iss ? String(payload.iss) : '';
-
-    return {
-      token,
-      email,
-      businessId,
-    };
+    return sessionFromTokenResponse(response, request.email.trim());
   },
 
   /**
@@ -196,9 +237,32 @@ export const authService = {
   },
 
   /**
-   * Authenticate via Google OAuth 2.0.
+   * Sign in with the native Google account picker, then exchange the Google ID token
+   * for a BizFlow session (POST /api/v1/auth/google).
+   * Resolves to `null` if the user cancels the picker.
+   *
+   * The device's Google session is not reused after the exchange, so it is signed out
+   * either way: on failure this makes a retry show the account picker again.
    */
-  signInWithGoogle: (): Promise<void> => notImplementedYet(),
+  signInWithGoogle: async (): Promise<GoogleAuthSession | null> => {
+    const credential = await requestGoogleCredential();
+    if (!credential) {
+      return null;
+    }
+
+    try {
+      const session = await exchangeGoogleIdToken(credential.idToken, credential.email);
+      return { ...session, fullName: credential.fullName };
+    } finally {
+      await signOutOfGoogle();
+    }
+  },
+
+  /**
+   * Clears the device's Google sign-in so the account picker shows next time.
+   * Best effort: never throws.
+   */
+  signOutOfGoogle: (): Promise<void> => signOutOfGoogle(),
 
   /**
    * Email a 6-digit reset code (POST /api/v1/auth/password/forgot).
