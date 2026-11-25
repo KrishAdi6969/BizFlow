@@ -13,6 +13,7 @@ import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
+import com.bizflow.bizflow.service.InventoryAlertNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,11 +49,12 @@ class StockServiceImplTest {
     @Mock InventoryRepository inventoryRepository;
     @Mock StockTransactionRepository transactionRepository;
     @Mock AuthRepository authRepository;
+    @Mock InventoryAlertNotifier alertNotifier;
     private StockServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new StockServiceImpl(inventoryRepository, transactionRepository, authRepository);
+        service = new StockServiceImpl(inventoryRepository, transactionRepository, authRepository, alertNotifier);
     }
 
     @Test

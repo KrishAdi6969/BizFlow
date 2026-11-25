@@ -38,7 +38,7 @@ export async function apiFetch(
 
 export async function requestJson(
   path: string,
-  options: RequestInit = {},
+  { timeoutMs = 15000, ...options }: RequestInit & { timeoutMs?: number } = {},
 ): Promise<unknown> {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -46,7 +46,7 @@ export async function requestJson(
   if (options.signal?.aborted) {
     abort();
   }
-  const timeout = setTimeout(abort, 15000);
+  const timeout = setTimeout(abort, timeoutMs);
   try {
     let response: Response;
     let responseText: string;

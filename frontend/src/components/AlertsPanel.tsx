@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Dimensions,
   Modal,
@@ -10,12 +11,16 @@ import {
   View,
 } from 'react-native';
 import { colors, radius, spacing } from '../theme';
+import { formatAlertTimestamp } from '../utils/alertFormat';
 
 export type AlertItem = {
   id: string;
   title: string;
   message?: string;
-  type?: 'warning' | 'info';
+  category?: string;
+  type?: 'critical' | 'warning' | 'info';
+  createdAt?: string;
+  read?: boolean;
 };
 
 type Props = {
@@ -23,18 +28,40 @@ type Props = {
   visible: boolean;
   /** Callback fired when user closes the panel via the close button or backdrop. */
   onClose: () => void;
-  /** List of alerts to display in the drawer. */
+  /** List of alerts to display in the drawer, newest first. */
   alerts?: AlertItem[];
+  /** True while alerts are being loaded from the backend. */
+  loading?: boolean;
+  /** Optional error message shown when loading alerts fails. */
+  error?: string | null;
+  /** Callback fired when user taps Retry after a load error. */
+  onRetry?: () => void;
+  /** Callback fired when user manually dismisses a single unread alert. */
+  onMarkRead?: (id: string) => void;
+  /** Callback fired when user manually marks all unread alerts as read. */
+  onMarkAllRead?: () => void;
+  /** Callback fired when user taps the link to view full notification history in Settings. */
+  onViewHistory?: () => void;
 };
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const PANEL_WIDTH = Math.min(SCREEN_WIDTH * 0.78, 300);
+const PANEL_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 320);
 
 /**
  * Slide-in notification drawer that animates from the right side of the screen
- * with a synchronized backdrop fade.
+ * with a synchronized backdrop fade and separate New vs. Earlier alert sections.
  */
-export function AlertsPanel({ visible, onClose, alerts = [] }: Props) {
+export function AlertsPanel({
+  visible,
+  onClose,
+  alerts = [],
+  loading = false,
+  error = null,
+  onRetry,
+  onMarkRead,
+  onMarkAllRead,
+  onViewHistory,
+}: Props) {
   const slideAnim = useRef(new Animated.Value(PANEL_WIDTH)).current;
   const isClosing = useRef(false);
 
@@ -77,6 +104,12 @@ export function AlertsPanel({ visible, onClose, alerts = [] }: Props) {
     return null;
   }
 
+  // Split alerts into active (unread) and historical (read) while preserving
+  // each group's newest-first ordering from the backend.
+  const unreadAlerts = alerts.filter(item => item.read !== true);
+  const readAlerts = alerts.filter(item => item.read === true);
+  const hasUnread = unreadAlerts.length > 0;
+
   return (
     <Modal
       transparent
@@ -112,15 +145,28 @@ export function AlertsPanel({ visible, onClose, alerts = [] }: Props) {
         >
           <View style={styles.header}>
             <Text style={styles.title}>Alerts</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close alerts"
-              onPress={handleClose}
-              hitSlop={spacing.md}
-              style={styles.closeButton}
-            >
-              <Text style={styles.closeText}>✕</Text>
-            </Pressable>
+            <View style={styles.headerActions}>
+              {hasUnread && onMarkAllRead && (
+                <Pressable
+                  testID="mark-all-alerts-read"
+                  accessibilityRole="button"
+                  accessibilityLabel="Mark all alerts as read"
+                  onPress={onMarkAllRead}
+                  style={styles.markAllButton}
+                >
+                  <Text style={styles.markAllText}>Mark all read</Text>
+                </Pressable>
+              )}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close alerts"
+                onPress={handleClose}
+                hitSlop={spacing.md}
+                style={styles.closeButton}
+              >
+                <Text style={styles.closeText}>✕</Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.divider} />
@@ -129,38 +175,168 @@ export function AlertsPanel({ visible, onClose, alerts = [] }: Props) {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
           >
-            {alerts.length > 0 ? (
-              alerts.map(item => {
-                const isWarning = item.type === 'warning';
-                return (
-                  <View
-                    key={item.id}
-                    style={[
-                      styles.alertCard,
-                      isWarning ? styles.warningCard : styles.infoCard,
-                    ]}
+            {loading ? (
+              <ActivityIndicator
+                color={colors.primary}
+                style={styles.centeredState}
+              />
+            ) : error ? (
+              <View style={styles.centeredState}>
+                <Text style={styles.errorText}>{error}</Text>
+                {onRetry && (
+                  <Pressable
+                    testID="alerts-retry-button"
+                    accessibilityRole="button"
+                    onPress={onRetry}
+                    style={styles.retryButton}
                   >
-                    <Text
-                      style={[
-                        styles.alertText,
-                        isWarning ? styles.warningText : styles.infoText,
-                      ]}
-                    >
-                      {item.title}
-                    </Text>
-                    {item.message && (
-                      <Text style={styles.alertSubtext}>{item.message}</Text>
-                    )}
+                    <Text style={styles.retryText}>Retry</Text>
+                  </Pressable>
+                )}
+              </View>
+            ) : alerts.length > 0 ? (
+              <>
+                {unreadAlerts.length > 0 && (
+                  <View testID="alerts-section-new" style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitle}>NEW</Text>
+                      <View style={styles.sectionBadge}>
+                        <Text style={styles.sectionBadgeText}>
+                          {unreadAlerts.length}
+                        </Text>
+                      </View>
+                    </View>
+                    {unreadAlerts.map(item => (
+                      <AlertCard
+                        key={item.id}
+                        item={item}
+                        onMarkRead={onMarkRead}
+                      />
+                    ))}
                   </View>
-                );
-              })
+                )}
+
+                {unreadAlerts.length > 0 && readAlerts.length > 0 && (
+                  <View style={styles.sectionDivider} />
+                )}
+
+                {readAlerts.length > 0 && (
+                  <View testID="alerts-section-earlier" style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                      <Text style={styles.sectionTitleMuted}>EARLIER</Text>
+                    </View>
+                    {readAlerts.map(item => (
+                      <AlertCard
+                        key={item.id}
+                        item={item}
+                        onMarkRead={onMarkRead}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
             ) : (
-              <Text style={styles.emptyText}>No alerts right now.</Text>
+              <Text style={styles.emptyText}>No recent alerts right now.</Text>
             )}
           </ScrollView>
+
+          {onViewHistory && (
+            <View style={styles.drawerFooter}>
+              <Pressable
+                testID="alerts-view-history"
+                accessibilityRole="button"
+                onPress={onViewHistory}
+                style={styles.historyButton}
+              >
+                <Text style={styles.historyButtonText}>
+                  View older notifications
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </Animated.View>
       </View>
     </Modal>
+  );
+}
+
+/**
+ * Renders a single alert card. Unread cards use vivid severity backgrounds and
+ * a left accent bar; read cards use a neutral muted surface so history stays
+ * clearly distinct from active notifications.
+ */
+function AlertCard({
+  item,
+  onMarkRead,
+}: {
+  item: AlertItem;
+  onMarkRead?: (id: string) => void;
+}) {
+  const isCritical = item.type === 'critical';
+  const isWarning = item.type === 'warning';
+  const isRead = item.read === true;
+  const isUnread = item.read === false;
+  const formattedTime = item.createdAt
+    ? formatAlertTimestamp(item.createdAt)
+    : '';
+
+  const cardSurfaceStyle = isRead
+    ? styles.readCard
+    : isCritical
+      ? styles.criticalCard
+      : isWarning
+        ? styles.warningCard
+        : styles.infoCard;
+
+  const titleStyle = isRead
+    ? styles.readTitleText
+    : isCritical
+      ? styles.criticalText
+      : isWarning
+        ? styles.warningText
+        : styles.infoText;
+
+  return (
+    <View style={[styles.alertCard, cardSurfaceStyle]}>
+      <View style={styles.cardHeader}>
+        <Text style={[styles.alertText, titleStyle]}>{item.title}</Text>
+        {isUnread && <View style={styles.cardUnreadDot} />}
+      </View>
+
+      {item.message ? (
+        <Text
+          style={[styles.alertSubtext, isRead && styles.readSubtext]}
+        >
+          {item.message}
+        </Text>
+      ) : null}
+
+      <View style={styles.cardFooter}>
+        <View style={styles.metaRow}>
+          {item.category ? (
+            <Text style={[styles.categoryTag, isRead && styles.readCategoryTag]}>
+              {item.category}
+            </Text>
+          ) : null}
+          {formattedTime ? (
+            <Text style={styles.timestampText}>{formattedTime}</Text>
+          ) : null}
+        </View>
+        {isUnread && onMarkRead ? (
+          <Pressable
+            testID={`dismiss-alert-${item.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={`Mark ${item.title} as read`}
+            onPress={() => onMarkRead(item.id)}
+            hitSlop={spacing.xs}
+          >
+            <Text style={styles.dismissText}>Mark read</Text>
+          </Pressable>
+        ) : isRead ? (
+          <Text style={styles.readLabel}>Read</Text>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -193,10 +369,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   title: {
     fontSize: 18,
     fontWeight: '600',
     color: colors.text,
+  },
+  markAllButton: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+  },
+  markAllText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
   },
   closeButton: {
     padding: spacing.xs,
@@ -212,7 +402,44 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
+    gap: spacing.md,
+  },
+  section: {
     gap: spacing.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: 2,
+  },
+  sectionTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: colors.text,
+  },
+  sectionTitleMuted: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: colors.muted,
+  },
+  sectionBadge: {
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  sectionBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.white,
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: spacing.xs,
   },
   alertCard: {
     padding: spacing.md,
@@ -220,31 +447,139 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
+  criticalCard: {
+    backgroundColor: '#fee2e2',
+    borderLeftWidth: 3,
+    borderLeftColor: '#dc2626',
+  },
   warningCard: {
     backgroundColor: '#fef3c7',
+    borderLeftWidth: 3,
+    borderLeftColor: '#d97706',
   },
   infoCard: {
-    backgroundColor: colors.inputBackground,
+    backgroundColor: '#e6f4f1',
+    borderLeftWidth: 3,
+    borderLeftColor: colors.primary,
+  },
+  readCard: {
+    backgroundColor: '#f9fafb',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  cardUnreadDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
   },
   alertText: {
+    flex: 1,
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '600',
+  },
+  criticalText: {
+    color: '#991b1b',
   },
   warningText: {
-    color: '#d97706',
+    color: '#b45309',
   },
   infoText: {
     color: colors.text,
   },
+  readTitleText: {
+    color: colors.muted,
+    fontWeight: '500',
+  },
   alertSubtext: {
+    fontSize: 12,
+    color: '#4b5563',
+    marginTop: 3,
+  },
+  readSubtext: {
+    color: '#9ca3af',
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  categoryTag: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.text,
+    opacity: 0.7,
+  },
+  readCategoryTag: {
+    color: '#9ca3af',
+  },
+  timestampText: {
     fontSize: 11,
     color: colors.muted,
-    marginTop: 2,
+  },
+  dismissText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  readLabel: {
+    fontSize: 11,
+    color: '#9ca3af',
+  },
+  centeredState: {
+    alignItems: 'center',
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+  },
+  errorText: {
+    fontSize: 13,
+    color: '#b91c1c',
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  retryText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text,
   },
   emptyText: {
     fontSize: 13,
     color: colors.muted,
     textAlign: 'center',
     marginTop: spacing.xl,
+  },
+  drawerFooter: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+  },
+  historyButton: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+  },
+  historyButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

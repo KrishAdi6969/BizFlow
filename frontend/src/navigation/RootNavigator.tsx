@@ -2,6 +2,7 @@ import { EquipmentScreen } from '../screens/equipment/EquipmentScreen';
 import { AddMaintenanceExpenseScreen } from '../screens/expenses/AddMaintenanceExpenseScreen';
 import { ExpensesProvider } from '../context/ExpensesContext';
 import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpenseScreen';
+import { EditExpenseScreen } from '../screens/expenses/EditExpenseScreen';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
@@ -12,8 +13,14 @@ import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import { NotificationHistoryScreen } from '../screens/settings/NotificationHistoryScreen';
 import { AnalysisScreen } from '../screens/analysis/AnalysisScreen';
+import { ProcurementSpendingScreen } from '../screens/analysis/ProcurementSpendingScreen';
 import { AuditScreen } from '../screens/audit/AuditScreen';
+import { AuditReportsProvider } from '../screens/audit/AuditReports';
+import { AuditUploadScreen } from '../screens/audit/AuditUploadScreen';
+import { AuditManualEntryScreen } from '../screens/audit/AuditManualEntryScreen';
+import { AuditReportDetailsScreen } from '../screens/audit/AuditReportDetailsScreen';
 import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { ExpenseHistoryScreen } from '../screens/expenses/ExpenseHistoryScreen';
 import { RootStackParamList } from './routes';
@@ -60,51 +67,73 @@ export function RootNavigator() {
 
   return (
     <ExpensesProvider key={isSignedIn ? 'signed-in' : 'signed-out'}>
-      <NavigationContainer>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {isSignedIn ? (
-            <>
-              <Stack.Screen name="Home" component={HomeScreen} />
-              <Stack.Screen name="Profile" component={ProfileScreen} />
-              <Stack.Screen name="Settings" component={SettingsScreen} />
-              <Stack.Screen name="Analysis" component={AnalysisScreen} />
-              <Stack.Screen name="Audit" component={AuditScreen} />
-              <Stack.Screen name="Equipment" component={EquipmentScreen} />
-              <Stack.Screen name="Expenses" component={ExpensesScreen} />
-              <Stack.Screen
-                name="ExpenseHistory"
-                component={ExpenseHistoryScreen}
+      <AuditReportsProvider>
+        <NavigationContainer>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            {isSignedIn ? (
+              <>
+                <Stack.Screen name="Home" component={HomeScreen} />
+                <Stack.Screen name="Profile" component={ProfileScreen} />
+                <Stack.Screen name="Settings" component={SettingsScreen} />
+                <Stack.Screen
+                  name="NotificationHistory"
+                  component={NotificationHistoryScreen}
+                />
+                <Stack.Screen name="Analysis" component={AnalysisScreen} />
+                              <Stack.Screen
+                name="ProcurementSpending"
+                component={ProcurementSpendingScreen}
               />
-              <Stack.Screen
-                name="AddMaintenanceExpense"
-                component={AddMaintenanceExpenseScreen}
-              />
-              <Stack.Screen
-                name="AddInventoryExpense"
-                component={AddInventoryExpenseScreen}
-              />
-              
-              <Stack.Screen name="InventoryList" component={InventoryList} />
-              <Stack.Screen name="ItemDetail" component={InventoryItemDetail} />
-              <Stack.Screen name="AddEditItem" component={AddEditItem} />
-              <Stack.Screen name="ReceiveStock" component={ReceiveStock} />
-              <Stack.Screen name="RemoveStock" component={RemoveStock} />
-              <Stack.Screen name="AdjustStock" component={AdjustStock} />
-              <Stack.Screen name="InventoryHistory" component={InventoryHistory} />
-            </>
-          ) : (
-            <>
-              <Stack.Screen name="Login" component={LoginScreen} />
-              <Stack.Screen name="SignUp" component={SignUpScreen} />
-              <Stack.Screen
-                name="ResetPassword"
-                component={ResetPasswordScreen}
-              />
-              <Stack.Screen name="NewPassword" component={NewPasswordScreen} />
-            </>
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
+
+                <Stack.Screen name="Audit" component={AuditScreen} />
+                <Stack.Screen name="AuditUpload" component={AuditUploadScreen} />
+                <Stack.Screen name="AuditManualEntry" component={AuditManualEntryScreen} />
+                <Stack.Screen name="AuditReportDetails" component={AuditReportDetailsScreen} />
+                <Stack.Screen name="Equipment" component={EquipmentScreen} />
+                <Stack.Screen name="Expenses" component={ExpensesScreen} />
+                <Stack.Screen
+                  name="ExpenseHistory"
+                  component={ExpenseHistoryScreen}
+                />
+                <Stack.Screen
+                  name="AddMaintenanceExpense"
+                  component={AddMaintenanceExpenseScreen}
+                />
+                <Stack.Screen
+                  name="AddInventoryExpense"
+                  component={AddInventoryExpenseScreen}
+                />
+                <Stack.Screen
+                  name="EditExpense"
+                  component={EditExpenseScreen}
+                />
+
+                <Stack.Screen name="InventoryList" component={InventoryList} />
+                <Stack.Screen name="ItemDetail" component={InventoryItemDetail} />
+                <Stack.Screen name="AddEditItem" component={AddEditItem} />
+                <Stack.Screen name="ReceiveStock" component={ReceiveStock} />
+                <Stack.Screen name="RemoveStock" component={RemoveStock} />
+                <Stack.Screen name="AdjustStock" component={AdjustStock} />
+                <Stack.Screen name="InventoryHistory" component={InventoryHistory} />
+              </>
+            ) : (
+              <>
+                <Stack.Screen name="Login" component={LoginScreen} />
+                <Stack.Screen name="SignUp" component={SignUpScreen} />
+                <Stack.Screen
+                  name="GoogleSignUp"
+                  component={GoogleSignUpScreen}
+                />
+                <Stack.Screen
+                  name="ResetPassword"
+                  component={ResetPasswordScreen}
+                />
+                <Stack.Screen name="NewPassword" component={NewPasswordScreen} />
+              </>
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
+      </AuditReportsProvider>
     </ExpensesProvider>
   );
 }
