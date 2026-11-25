@@ -23,7 +23,10 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String email;
+    // Null for accounts created through Google sign-in until the user sets one via password reset.
     private String password;
+    // Google's stable account id ("sub"), set once the account is linked to a Google sign-in.
+    private String googleSub;
 
     @JdbcTypeCode(SqlTypes.TINYINT)
     private Boolean enabled;

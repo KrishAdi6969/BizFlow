@@ -33,7 +33,8 @@ public class SecurityConfig {
     private RestSecurityErrorHandler restSecurityErrorHandler;
 
     /**
-     * Route-level authorization. Keep in sync with the "Roles per endpoint" table in README.md.
+     * Route-level authorization. Keep in sync with SecurityAuthorizationTest (one case per rule) and with the
+     * "Roles required" column of the endpoint table in README.md, section "Google sign-in".
      * Thanks to {@link #roleHierarchy()}, a rule for a lower role also admits every higher role.
      */
     @Bean
@@ -43,7 +44,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry ->
                     authorizationManagerRequestMatcherRegistry
-                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
+                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/google",
                                     "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
                             .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                             // Lets error responses from public endpoints through instead of turning them into 401

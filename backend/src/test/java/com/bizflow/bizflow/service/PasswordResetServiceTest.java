@@ -202,6 +202,39 @@ class PasswordResetServiceTest {
     }
 
     // ------------------------------------------------------------------
+    // Google-only accounts (no password yet) set their first password through the same flow
+    // ------------------------------------------------------------------
+
+    @Test
+    void requestReset_Should_SendCode_When_AccountHasNoPassword() {
+        User googleOnly = user();
+        googleOnly.setPassword(null);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, true)).thenReturn(Optional.of(googleOnly));
+        when(otpGenerator.generate()).thenReturn(OTP);
+        when(passwordEncoder.encode(OTP)).thenReturn(OTP_HASH);
+
+        service.requestReset(EMAIL);
+
+        verify(events).publishEvent(new PasswordResetRequestedEvent(EMAIL, OTP, NOW.plus(Duration.ofMinutes(10))));
+    }
+
+    @Test
+    void resetPassword_Should_SetFirstPassword_When_AccountHasNoPassword() {
+        User googleOnly = user();
+        googleOnly.setPassword(null);
+        when(authRepository.findUserByEmailAndEnabled(EMAIL, true)).thenReturn(Optional.of(googleOnly));
+        when(tokenRepository.findFirstByUserIdAndUsedAtIsNullOrderByCreatedAtDesc(USER_ID))
+                .thenReturn(Optional.of(token(NOW.plusSeconds(60), 0)));
+        when(passwordEncoder.matches(OTP, OTP_HASH)).thenReturn(true);
+        when(passwordEncoder.encode(NEW_PASSWORD)).thenReturn("new-hash");
+
+        service.resetPassword(request(OTP));
+
+        assertThat(googleOnly.getPassword()).isEqualTo("new-hash");
+        verify(authRepository).save(googleOnly);
+    }
+
+    // ------------------------------------------------------------------
     // helpers
     // ------------------------------------------------------------------
 

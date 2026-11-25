@@ -13,6 +13,10 @@ import java.util.Optional;
 public interface AuthRepository extends JpaRepository<User, Long> {
     Optional<User> findUserByEmailAndEnabled(String email, Boolean enabled);
 
+    Optional<User> findByGoogleSub(String googleSub);
+
+    Optional<User> findByEmailIgnoreCase(String email);
+
     // Case-insensitive so "Alice@x.com" and "alice@x.com" count as the same account.
     boolean existsByEmailIgnoreCase(String email);
 

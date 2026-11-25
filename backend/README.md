@@ -7,6 +7,7 @@ The endpoints are documented with OpenAPI: once the app is running, open
 **http://localhost:9090/swagger-ui.html**.
 
 - [Running the application](#running-the-application)
+- [Google sign-in](#google-sign-in)
 - [Receiving emails locally with Mailpit](#receiving-emails-locally-with-mailpit)
 - [Deploying with Docker Compose](#deploying-with-docker-compose)
 
@@ -70,6 +71,48 @@ To build a jar instead: `./mvnw clean package -DskipTests`, then `java -jar targ
 | `Communications link failure` | MySQL is not running or not on port 3306 |
 | `Port 9090 was already in use` | Another instance is running; stop it, or start with `SERVER_PORT=9091` |
 | `Validation Failed: ... changesets check sum changed` | A migration you already ran was edited. On a local dev database only, drop it (`DROP DATABASE biz_flow;`) and restart |
+
+## Google sign-in
+
+The mobile app signs the user in with Google on the device and sends the resulting **ID token** to the backend,
+which checks it and answers with the usual BizFlow tokens (same body as `/api/v1/auth/login`).
+
+| Endpoint | Roles required | Body | Responses |
+|----------|----------------|------|-----------|
+| `POST /api/v1/auth/google` | none (public, rate limited like the other `/api/v1/auth/` endpoints) | `{"idToken": "<Google ID token>"}` | 200 tokens, 400 blank token, 401 `Google sign-in failed`, 429 too many requests |
+
+The token must be signed by Google, issued by `accounts.google.com`, not expired, have a verified email, and be
+issued for one of the configured client IDs. Then:
+
+- if that Google account is already linked, the user is signed in;
+- otherwise, if an account with the same email exists (any letter case), it is linked to the Google account and
+  signed in, **but only if Google hosts that mailbox**: the email ends with `@gmail.com` (any letter case) or the
+  token has an `hd` (Google Workspace hosted domain) claim. Google only vouches for `email_verified` on mailboxes
+  it hosts, so for any other address (e.g. a personal domain added to a Google account) the sign-in is refused
+  with the usual 401 and the existing account is left unchanged; that user keeps logging in with their password.
+  Linking **removes the account's old password and signs out all existing sessions** (every access and
+  refresh token issued before stops working), because whoever set that password may not own the email. To log in
+  with a password again, set a new one through forgot password (`/api/v1/auth/password/forgot`, then `/reset`).
+  Later Google sign-ins of an already linked account change nothing;
+- otherwise a new account is created for any verified email (business, staff record from the Google name,
+  `ROLE_BUSINESS_MANAGER`) **without a password**. Such a user can add one with the forgot/reset password flow; until then
+  `/api/v1/auth/login` rejects them with the usual 401.
+
+Disabled or locked accounts, unverified emails, accounts already linked to a different Google account and
+non-Gmail, non-Workspace emails matching an unlinked account get the same 401.
+
+Configure the accepted OAuth client IDs (comma-separated, one per platform) with `GOOGLE_CLIENT_IDS`
+(property `app.google.client-ids`):
+
+```bash
+export GOOGLE_CLIENT_IDS=123-web.apps.googleusercontent.com,123-ios.apps.googleusercontent.com,123-android.apps.googleusercontent.com
+```
+
+It is empty by default: the app starts normally but every Google sign-in is rejected with 401. No client secret
+is needed. Google's signing keys are downloaded from `https://www.googleapis.com/oauth2/v3/certs` on the first
+sign-in, so the server needs outbound HTTPS access to Google. That download gives up after
+`app.google.jwks-connect-timeout-ms` (default 2000) to connect and `app.google.jwks-read-timeout-ms` (default 5000)
+to read; the sign-in then fails with 401.
 
 ## Receiving emails locally with Mailpit
 
@@ -137,7 +180,7 @@ of an account you signed up with. The email shows up at **http://localhost:8025*
 
 ## Deploying with Docker Compose
 
-On the server (`~/bizflow`), create `.env.dev` and `.env.prod` from `.env.example` with the corresponding database credentials and a Base64-encoded `JWT_SECRET`:
+On the server (`~/bizflow`), create `.env.dev` and `.env.prod` from `.env.example` with the corresponding database credentials, a Base64-encoded `JWT_SECRET` and the `GOOGLE_CLIENT_IDS` (see [Google sign-in](#google-sign-in)):
 
 ```bash
 cp .env.example .env.dev

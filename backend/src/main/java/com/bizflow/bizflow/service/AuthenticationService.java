@@ -8,7 +8,6 @@ import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.BusinessRepository;
 import com.bizflow.bizflow.repository.StaffRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -20,6 +19,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -83,17 +84,30 @@ public class AuthenticationService implements UserDetailsService {
                     .accountLocked(false)
                     .enabled(true)
                     .build();
-            user = authRepository.save(user);
-
-            Business business = saveBusiness();
-            saveStaff(userSignUp.firstName(), userSignUp.lastName(), user.getId(), business.getId());
-            roleService.assignDefaultRole(user);
+            user = registerUser(user, userSignUp.firstName(), userSignUp.lastName());
 
             return new SignUpResponse(user.getId(), user.getEmail(), RoleService.roleNames(user));
         }catch (Exception e) {
             log.debug("{}: {}", Instant.now(), e.getMessage());
             throw e;
         }
+    }
+
+    /**
+     * Saves a new user, creates their business and staff record and grants the default role.
+     * Shared by password sign-up and Google sign-in; must run in the caller's transaction so a failure
+     * leaves no half-registered account.
+     *
+     * @return the saved user
+     * @throws org.springframework.transaction.IllegalTransactionStateException if no transaction is active
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public User registerUser(User user, String firstName, String lastName) {
+        User saved = authRepository.save(user);
+        Business business = saveBusiness();
+        saveStaff(firstName, lastName, saved.getId(), business.getId());
+        roleService.assignDefaultRole(saved);
+        return saved;
     }
 
     private Business saveBusiness() {
@@ -112,8 +126,10 @@ public class AuthenticationService implements UserDetailsService {
         staffRepository.save(staff);
     }
 
+    // Users created through Google sign-in have no password until they set one, so they cannot log in with one.
     private User findActiveUserByEmail(String email) {
         return authRepository.findUserByEmailAndEnabled(email, Boolean.TRUE)
+                .filter(user -> user.getPassword() != null)
                 .orElseThrow(()->new UsernameNotFoundException(
                         String.format("No active user with email: %s was found", email)));
     }
