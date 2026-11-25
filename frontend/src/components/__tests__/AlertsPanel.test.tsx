@@ -6,6 +6,27 @@ import { AlertItem, AlertsPanel } from '../AlertsPanel';
 describe('AlertsPanel', () => {
   const mockOnClose = jest.fn();
 
+  // react-native loads Modal, ScrollView, Pressable, etc. lazily on first use. On a cold
+  // Jest cache that first load (transform + require) is slow, and without this warm-up it
+  // is charged entirely to whichever test first renders the open panel, which can then
+  // exceed the per-test timeout on a busy machine. Pay that cost once here instead.
+  beforeAll(async () => {
+    let warmup: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      warmup = ReactTestRenderer.create(
+        <AlertsPanel
+          visible={true}
+          onClose={() => {}}
+          loading={true}
+          alerts={[{ id: 'w', title: 'w', read: false }]}
+        />,
+      );
+    });
+    await ReactTestRenderer.act(async () => {
+      warmup!.unmount();
+    });
+  }, 120000);
+
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
