@@ -121,10 +121,6 @@ export function RootNavigator() {
                 <Stack.Screen name="Login" component={LoginScreen} />
                 <Stack.Screen name="SignUp" component={SignUpScreen} />
                 <Stack.Screen
-                  name="GoogleSignUp"
-                  component={GoogleSignUpScreen}
-                />
-                <Stack.Screen
                   name="ResetPassword"
                   component={ResetPasswordScreen}
                 />
