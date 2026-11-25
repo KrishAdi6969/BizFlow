@@ -1,60 +1,121 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, Description, Screen } from '../../components';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { auditReportService } from '../../services/auditReportService';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { Screen } from '../../components/Screen';
 import { useAppNavigation } from '../../navigation/routes';
-import { colors, radius, spacing } from '../../theme';
+import { useAuditReports } from './AuditReports';
+import { AuditButton, auditStyles } from './auditStyles';
 
-/**
- * Audit management view for viewing compliance history,
- * uploading PDF inspection reports, and logging manual audit entries.
- */
 export function AuditScreen() {
   const navigation = useAppNavigation();
+  const { reports, setSavedReports } = useAuditReports();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const request = useRef<AbortController | null>(null);
+
+  const loadReports = useCallback(() => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setError('');
+    auditReportService
+      .list(controller.signal)
+      .then(saved => {
+        if (!controller.signal.aborted) {
+          setSavedReports(saved);
+          setLoading(false);
+        }
+      })
+      .catch(cause => {
+        if (!controller.signal.aborted) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Could not load saved reports.',
+          );
+          setLoading(false);
+        }
+      });
+  }, [setSavedReports]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadReports();
+      return () => request.current?.abort();
+    }, [loadReports]),
+  );
 
   return (
     <Screen title="Audit">
-      <Description>
-        Review compliance histories, upload audit PDFs, or log audit findings.
-      </Description>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Audit Records</Text>
-        <Text style={styles.cardBody}>
-          PDF upload and manual audit inspection forms will be available here once backend audit services are connected.
-        </Text>
-      </View>
-
-      <View style={styles.actionContainer}>
-        <Button
-          title="Back to Dashboard"
-          variant="outline"
-          onPress={() => navigation.navigate('Home')}
-        />
-      </View>
+      <AuditButton
+        title="Upload PDF"
+        large
+        onPress={() => navigation.navigate('AuditUpload')}
+      />
+      <AuditButton
+        title="Enter details manually"
+        large
+        variant="outline"
+        onPress={() => navigation.navigate('AuditManualEntry')}
+        style={styles.manualButton}
+      />
+      <Text
+        accessibilityRole="header"
+        style={[auditStyles.heading, styles.reportsHeading]}
+      >
+        Saved reports
+      </Text>
+      {loading && (
+        <Text style={auditStyles.label}>Loading saved reports...</Text>
+      )}
+      {!!error && (
+        <>
+          <Text accessibilityRole="alert" style={auditStyles.label}>
+            {error}
+          </Text>
+          <AuditButton title="Retry" variant="outline" onPress={loadReports} />
+        </>
+      )}
+      {!loading && !error && reports.length === 0 && (
+        <Text style={auditStyles.label}>No saved reports yet.</Text>
+      )}
+      {reports.map(report => (
+        <Pressable
+          key={report.id}
+          accessibilityRole="button"
+          style={styles.report}
+          onPress={() =>
+            navigation.navigate('AuditReportDetails', { reportId: report.id })
+          }
+        >
+          <Text style={styles.reportName}>
+            {report.source === 'pdf' ? report.filename : report.title}
+          </Text>
+          <Text accessible={false} style={styles.chevron}>
+            {'\u203a'}
+          </Text>
+        </Pressable>
+      ))}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.inputBackground,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    marginTop: spacing.md,
+  manualButton: { marginTop: 12 },
+  reportsHeading: { marginTop: 24, marginBottom: 12 },
+  report: {
+    minHeight: 52,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginBottom: 10,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  cardBody: {
-    fontSize: 14,
-    color: colors.muted,
-    lineHeight: 20,
-  },
-  actionContainer: {
-    marginTop: spacing.xl,
-  },
+  reportName: { flex: 1, fontSize: 15, fontWeight: '500', color: '#1f2937' },
+  chevron: { fontSize: 20, color: '#64748b' },
 });

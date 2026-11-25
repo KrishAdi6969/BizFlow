@@ -30,6 +30,30 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
+const expenseDate = '2026-10-16';
+test.each([
+  { category: 'Inventory', expenseDate, unitCost: 2.6 },
+  {
+    category: 'Maintenance',
+    expenseDate,
+    amount: 50,
+    description: 'Replaced belt',
+  },
+  { category: 'Others', expenseDate, amount: 25 },
+] as const)('updates $category with its editable fields', update => {
+  const { category, ...body } = update;
+  respond(undefined, 204);
+  return expenseService.update('1', update).then(() => {
+    expect(mockFetch).toHaveBeenCalledWith(
+      `${API_BASE_URL}/api/v1/expenses/${category.toUpperCase()}/1`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    );
+  });
+});
+
 test('lists inventory with category/month and existing authentication headers', async () => {
   respond([inventory]);
   await expect(expenseService.list('Inventory', '2026-10')).resolves.toEqual([

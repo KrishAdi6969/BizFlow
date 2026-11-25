@@ -36,12 +36,26 @@ export type RootStackParamList = {
   Home: undefined;
   Profile: undefined;
   Settings: undefined;
+  NotificationHistory: undefined;
   Analysis: undefined;
+  ProcurementSpending: undefined;
   Audit: undefined;
+  AuditUpload: undefined;
+  AuditManualEntry: undefined;
+  AuditReportDetails: { reportId: string };
   Equipment: undefined;
   /** `previewDenied` forces the access denied view until role-based login exists. */
   Expenses: { previewDenied?: boolean } | undefined;
   AddInventoryExpense: undefined;
+  EditExpense: {
+    id: string;
+    name: string;
+    date: string;
+  } & (
+    | { category: 'Inventory'; quantity: number; unitCost: number }
+    | { category: 'Maintenance'; amount: number; description: string }
+    | { category: 'Others'; amount: number }
+  );
   AddMaintenanceExpense: undefined;
   ExpenseHistory: undefined;
   InventoryList: undefined;

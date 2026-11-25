@@ -32,11 +32,12 @@ class InventoryServiceTest {
     @Mock InventoryRepository itemRepo;
     @Mock InventoryCategoryRepository categoryRepo;
     @Mock StockService stockService;
+    @Mock InventoryAlertNotifier alertNotifier;
     private InventoryService service;
 
     @BeforeEach
     void setUp() {
-        service = new InventoryService(itemRepo, categoryRepo, stockService);
+        service = new InventoryService(itemRepo, categoryRepo, stockService, alertNotifier);
     }
 
     @Test
