@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.ConsumptionReport;
+import com.bizflow.bizflow.dto.ItemOptionPage;
 import com.bizflow.bizflow.enums.ConsumptionGrouping;
 import com.bizflow.bizflow.service.ConsumptionAnalysisService;
 import lombok.RequiredArgsConstructor;
@@ -28,5 +29,14 @@ public class ConsumptionAnalysisController {
                                          @RequestParam(required = false) ConsumptionGrouping groupBy) {
         return consumptionAnalysisService.consumption(principal == null ? null : principal.getName(),
                 from, to, itemId, groupBy);
+    }
+
+    /** Searchable item picker for the consumption screen: name contains q, alphabetical, paged. */
+    @GetMapping("/consumption/items")
+    public ItemOptionPage items(Principal principal,
+                                @RequestParam(required = false) String q,
+                                @RequestParam(defaultValue = "0") int page,
+                                @RequestParam(defaultValue = "20") int size) {
+        return consumptionAnalysisService.searchItems(principal == null ? null : principal.getName(), q, page, size);
     }
 }

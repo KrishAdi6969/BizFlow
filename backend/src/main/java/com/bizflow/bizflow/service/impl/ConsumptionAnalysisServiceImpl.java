@@ -5,14 +5,18 @@ import com.bizflow.bizflow.dto.ConsumptionReport;
 import com.bizflow.bizflow.dto.DailyConsumption;
 import com.bizflow.bizflow.dto.ItemConsumption;
 import com.bizflow.bizflow.dto.ItemConsumptionTotal;
-import com.bizflow.bizflow.dto.ItemUnitCost;
+import com.bizflow.bizflow.dto.ItemOption;
+import com.bizflow.bizflow.dto.ItemOptionPage;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.enums.ConsumptionGrouping;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
+import com.bizflow.bizflow.repository.ItemAverageStock;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
 import com.bizflow.bizflow.service.ConsumptionAnalysisService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -36,12 +41,15 @@ import java.util.stream.Collectors;
 public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisService {
     static final int MAX_RANGE_DAYS = 366;
     private static final int TOP_ITEMS = 3;
+    /** Most items returned when no item is selected; the report says how many there were in all. */
+    static final int MAX_ITEMS = 50;
+    static final int MAX_OPTION_PAGE_SIZE = 50;
     private static final BigDecimal DAYS_PER_WEEK = BigDecimal.valueOf(7);
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
-    /** Highest value first; items without a known cost after those; then quantity, then name. */
+    /** Highest turnover first; items with no stock on hand (no turnover) after those; then quantity, then name. */
     private static final Comparator<ItemConsumption> HIGHEST_CONSUMPTION_FIRST =
-            Comparator.comparing(ItemConsumption::value, Comparator.nullsLast(Comparator.reverseOrder()))
+            Comparator.comparing(ItemConsumption::turnover, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(ItemConsumption::total, Comparator.reverseOrder())
                     .thenComparing(ItemConsumption::name, String.CASE_INSENSITIVE_ORDER);
 
@@ -82,17 +90,21 @@ public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisServic
         List<ItemConsumption> items = rankedItems(
                 transactionRepository.sumConsumedByItem(businessId, itemId, from, to),
                 transactionRepository.sumConsumedByItem(businessId, itemId, previousFrom, previousTo),
-                transactionRepository.latestUnitCosts(businessId),
+                transactionRepository.averageOnHand(businessId, itemId, from, to),
                 selected, days);
+        int itemCount = items.size();
+        if (items.size() > MAX_ITEMS) {
+            items = items.subList(0, MAX_ITEMS);
+        }
 
         List<ConsumptionPoint> series = selected == null ? List.of()
                 : buckets(from, to, grouping, transactionRepository.dailyConsumed(businessId, itemId, from, to));
 
-        return new ConsumptionReport(from, to, previousFrom, previousTo, grouping, items, series);
+        return new ConsumptionReport(from, to, previousFrom, previousTo, grouping, items, itemCount, series);
     }
 
     private List<ItemConsumption> rankedItems(List<ItemConsumptionTotal> current, List<ItemConsumptionTotal> previous,
-                                              List<ItemUnitCost> costs, Inventory selected, long days) {
+                                              List<ItemAverageStock> stock, Inventory selected, long days) {
         // Every item consumed in either period, so a drop to zero is still visible
         Map<Long, ItemConsumptionTotal> items = new LinkedHashMap<>();
         current.forEach(t -> items.put(t.itemId(), t));
@@ -103,18 +115,19 @@ public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisServic
         }
         Map<Long, BigDecimal> currentTotals = totalsById(current);
         Map<Long, BigDecimal> previousTotals = totalsById(previous);
-        Map<Long, BigDecimal> unitCosts = costs.stream()
-                .collect(Collectors.toMap(ItemUnitCost::itemId, ItemUnitCost::unitCost, (a, b) -> a));
+        Map<Long, BigDecimal> averages = stock.stream()
+                .filter(s -> s.getAverageOnHand() != null)
+                .collect(Collectors.toMap(ItemAverageStock::getItemId, ItemAverageStock::getAverageOnHand, (a, b) -> a));
 
         List<ItemConsumption> ranked = items.values().stream()
                 .map(item -> {
                     BigDecimal total = currentTotals.getOrDefault(item.itemId(), BigDecimal.ZERO);
                     BigDecimal before = previousTotals.getOrDefault(item.itemId(), BigDecimal.ZERO);
-                    BigDecimal unitCost = unitCosts.get(item.itemId());
+                    BigDecimal average = averages.getOrDefault(item.itemId(), BigDecimal.ZERO)
+                            .setScale(2, RoundingMode.HALF_UP);
                     return new ItemConsumption(item.itemId(), item.name(), item.unit(), total,
                             perWeek(total, days), before, changePercent(total, before),
-                            unitCost == null ? null : total.multiply(unitCost).setScale(2, RoundingMode.HALF_UP),
-                            false);
+                            average, turnover(total, average), false);
                 })
                 .sorted(HIGHEST_CONSUMPTION_FIRST)
                 .toList();
@@ -181,6 +194,14 @@ public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisServic
         return total.multiply(DAYS_PER_WEEK).divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);
     }
 
+    /** How many times the average stock was used up; null when there was no stock on hand to measure against. */
+    private static BigDecimal turnover(BigDecimal total, BigDecimal averageOnHand) {
+        if (averageOnHand.signum() <= 0) {
+            return null;
+        }
+        return total.divide(averageOnHand, 2, RoundingMode.HALF_UP);
+    }
+
     private static BigDecimal changePercent(BigDecimal current, BigDecimal previous) {
         if (previous.signum() == 0) {
             return null;
@@ -195,7 +216,21 @@ public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisServic
 
     private static ItemConsumption withTop(ItemConsumption i) {
         return new ItemConsumption(i.itemId(), i.name(), i.unit(), i.total(), i.perWeek(), i.previousTotal(),
-                i.changePercent(), i.value(), true);
+                i.changePercent(), i.averageOnHand(), i.turnover(), true);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ItemOptionPage searchItems(String email, String q, int page, int size) {
+        Long businessId = requireBusinessId(email);
+        if (page < 0 || size < 1 || size > MAX_OPTION_PAGE_SIZE) {
+            throw badRequest("Page must be 0 or more and size between 1 and " + MAX_OPTION_PAGE_SIZE + ".");
+        }
+        String term = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        String pattern = "%" + term.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+        // A Slice fetches one extra row to learn whether another page exists, without counting every match
+        Slice<ItemOption> slice = inventoryRepository.findOptions(businessId, pattern, PageRequest.of(page, size));
+        return new ItemOptionPage(slice.getContent(), slice.hasNext());
     }
 
     private static LocalDate min(LocalDate a, LocalDate b) {

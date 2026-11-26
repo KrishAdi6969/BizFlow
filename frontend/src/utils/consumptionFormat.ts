@@ -1,4 +1,4 @@
-import type { ConsumptionGrouping, ConsumptionPoint, ItemConsumption } from '../services/analysisService';
+import type { ConsumptionGrouping, ConsumptionPoint } from '../services/analysisService';
 import {
   addDays,
   DateRange,
@@ -71,10 +71,7 @@ export function validateConsumptionRange(start: string, end: string, today: Date
   return days > MAX_RANGE_DAYS ? `Choose a range of ${MAX_RANGE_DAYS} days or less.` : null;
 }
 
-/** Items with a known consumption value, highest first, for the "All items" chart. */
-export function topByValue(items: ItemConsumption[], limit = 5): ItemConsumption[] {
-  return items
-    .filter(i => i.value !== null && i.value > 0)
-    .sort((a, b) => b.value! - a.value!)
-    .slice(0, limit);
+/** "2.4×" — how many times the average stock was used up; "—" when there was no stock on hand. */
+export function formatTurnover(turnover: number | null): string {
+  return turnover === null ? '—' : `${turnover.toFixed(1)}×`;
 }

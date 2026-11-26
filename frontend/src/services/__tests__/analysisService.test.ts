@@ -20,7 +20,8 @@ const report = {
       perWeek: 14.0,
       previousTotal: 20,
       changePercent: 40.0,
-      value: 56.0,
+      averageOnHand: 14,
+      turnover: 2,
       top: true,
     },
     {
@@ -31,10 +32,12 @@ const report = {
       perWeek: 0,
       previousTotal: 0,
       changePercent: null,
-      value: null,
+      averageOnHand: 0,
+      turnover: null,
       top: false,
     },
   ],
+  itemCount: 2,
   series: [{ start: '2026-11-01', end: '2026-11-01', quantity: 4 }],
 };
 
@@ -93,14 +96,14 @@ test('sends the item and grouping when given', async () => {
 test('converts decimal strings to numbers', async () => {
   respond({
     ...report,
-    items: [{ ...report.items[0], total: '28.500', perWeek: '14.25', value: '57.00' }],
+    items: [{ ...report.items[0], total: '28.500', perWeek: '14.25', turnover: '2.04' }],
     series: [{ start: '2026-11-01', end: '2026-11-01', quantity: '4.5' }],
   });
 
   const result = await analysisService.consumption({ from: '2026-11-01', to: '2026-11-14' });
 
   expect(result.items[0]).toEqual(
-    expect.objectContaining({ total: 28.5, perWeek: 14.25, value: 57 }),
+    expect.objectContaining({ total: 28.5, perWeek: 14.25, turnover: 2.04 }),
   );
   expect(result.series[0].quantity).toBe(4.5);
 });
@@ -119,4 +122,28 @@ test('rejects a malformed response', async () => {
   await expect(
     analysisService.consumption({ from: '2026-11-01', to: '2026-11-14' }),
   ).rejects.toThrow('Invalid consumption API response');
+});
+
+test('searches items for the picker one page at a time', async () => {
+  respond({ items: [{ itemId: 42, name: 'Flour', sku: '25', unit: 'kg' }], hasMore: true });
+
+  await expect(analysisService.searchItems(' flo ', 1)).resolves.toEqual({
+    items: [{ itemId: 42, name: 'Flour', sku: '25', unit: 'kg' }],
+    hasMore: true,
+  });
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/analysis/consumption/items?q=flo&page=1&size=20`,
+    expect.anything(),
+  );
+});
+
+test('leaves out a blank search term', async () => {
+  respond({ items: [], hasMore: false });
+
+  await analysisService.searchItems('', 0);
+
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/analysis/consumption/items?page=0&size=20`,
+    expect.anything(),
+  );
 });

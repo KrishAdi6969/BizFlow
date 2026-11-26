@@ -3,6 +3,7 @@ package com.bizflow.bizflow.repository;
 import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.DailyConsumption;
 import com.bizflow.bizflow.dto.ItemConsumptionTotal;
+import com.bizflow.bizflow.dto.ItemOption;
 import com.bizflow.bizflow.dto.ItemUnitCost;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
@@ -18,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +28,8 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -153,6 +158,59 @@ class ConsumptionQueryPersistenceTest {
                 ORDER BY seq_in_index""", String.class);
 
         assertThat(columns).containsExactly("business_id", "type", "transaction_date");
+    }
+
+    @Test
+    void averageOnHand_Should_WeightEachBalanceByTheDaysItWasHeld() {
+        Inventory sugar = createItem(businessId, "Sugar", "kg", "0");
+        Inventory rice = createItem(businessId, "Rice", "kg", "0");
+        Inventory salt = createItem(businessId, "Salt", "kg", "0");
+        LocalDate from = LocalDate.of(2026, 10, 1);
+        LocalDate to = LocalDate.of(2026, 10, 10);   // 10 days
+
+        // Sugar: 100 before the range, 80 from 3 Oct, 50 from 8 Oct -> (100*2 + 80*5 + 50*3) / 10 = 75
+        receiveQuantity(sugar, "100", LocalDate.of(2026, 9, 20));
+        remove(sugar, "20", RemovalReason.USED, LocalDate.of(2026, 10, 3));
+        remove(sugar, "10", RemovalReason.USED, LocalDate.of(2026, 10, 8));
+        remove(sugar, "20", RemovalReason.USED, LocalDate.of(2026, 10, 8)); // same day: the day ends on 50
+        // Rice: 40 all along -> 40
+        receiveQuantity(rice, "40", LocalDate.of(2026, 9, 1));
+        // Salt: nothing until 10 arrive on 6 Oct -> (0*5 + 10*5) / 10 = 5
+        receiveQuantity(salt, "10", LocalDate.of(2026, 10, 6));
+
+        Map<Long, BigDecimal> averages = repository.averageOnHand(businessId, null, from, to).stream()
+                .collect(Collectors.toMap(ItemAverageStock::getItemId, ItemAverageStock::getAverageOnHand));
+
+        assertThat(averages.get(sugar.getId())).isEqualByComparingTo("75");
+        assertThat(averages.get(rice.getId())).isEqualByComparingTo("40");
+        assertThat(averages.get(salt.getId())).isEqualByComparingTo("5");
+        assertThat(repository.averageOnHand(businessId, rice.getId(), from, to))
+                .extracting(ItemAverageStock::getItemId).containsExactly(rice.getId());
+    }
+
+    @Test
+    void findOptions_Should_SearchNamesInThisBusinessAlphabeticallyOnePageAtATime() {
+        createItem(businessId, "Whole flour", "kg", "1");
+        createItem(businessId, "50% off_salt", "kg", "1");
+        createItem(businessId, "500g butter", "kg", "1");
+        User other = createMember();
+        createItem(authRepository.findBusinessIdByUserEmail(other.getEmail()), "Flour", "kg", "1");
+
+        Slice<ItemOption> first = inventoryRepository.findOptions(businessId, "%flo%", PageRequest.of(0, 1));
+        Slice<ItemOption> second = inventoryRepository.findOptions(businessId, "%flo%", PageRequest.of(1, 1));
+
+        assertThat(first.getContent()).extracting(ItemOption::name).containsExactly("Flour");
+        assertThat(first.getContent().get(0).unit()).isEqualTo("kg");
+        assertThat(first.hasNext()).isTrue();
+        assertThat(second.getContent()).extracting(ItemOption::name).containsExactly("Whole flour");
+        assertThat(second.hasNext()).isFalse();
+        assertThat(inventoryRepository.findOptions(businessId, "%50!%%", PageRequest.of(0, 10)).getContent())
+                .extracting(ItemOption::name).containsExactly("50% off_salt");
+    }
+
+    private void receiveQuantity(Inventory item, String quantity, LocalDate on) {
+        stockService.receive(manager.getEmail(), item.getId(),
+                new ReceiveStockRequest(new BigDecimal(quantity), "Supplier A", on, BigDecimal.ONE));
     }
 
     private void remove(Inventory item, String quantity, RemovalReason reason, LocalDate on) {

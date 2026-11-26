@@ -1,18 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   Banner,
-  BarChart,
   Button,
   ChartCard,
   FilterChip,
   LineChart,
   Screen,
+  SearchOption,
+  SearchSelectField,
   SelectField,
   TextField,
 } from '../../components';
 import { ApiLoadState } from '../../components/ApiLoadState';
-import { useAuth } from '../../context/AuthContext';
 import { useApiResource } from '../../hooks/useApiResource';
 import {
   analysisService,
@@ -20,7 +20,6 @@ import {
   ConsumptionQuery,
   ItemConsumption,
 } from '../../services/analysisService';
-import { fetchItems } from '../../services/inventoryService';
 import { colors, fontSize, radius, spacing } from '../../theme';
 import {
   bucketLabel,
@@ -28,21 +27,20 @@ import {
   defaultGrouping,
   formatQuantity,
   formatRate,
+  formatTurnover,
   presetRange,
-  topByValue,
   validateConsumptionRange,
 } from '../../utils/consumptionFormat';
 import {
   DateRange,
   formatChange,
-  formatCurrency,
   formatDate,
   parseIsoDate,
   startOfDay,
   toIsoDate,
 } from '../../utils/procurementAnalytics';
 
-const ALL_ITEMS = 'all';
+const ALL_ITEMS: SearchOption = { label: 'All items', value: 'all' };
 const DEFAULT_PERIOD: ConsumptionPeriod = '3m';
 
 const PERIOD_OPTIONS: { label: string; value: ConsumptionPeriod }[] = [
@@ -69,16 +67,14 @@ type Props = {
  * Stock consumption analysis (Story #40).
  *
  * Shows how quickly inventory is used, wasted or sold over a period: each item's weekly rate and
- * total, compared with the previous period of the same length, highest consumption first. With
- * one item selected it charts usage over time; with all items it charts the top items by value,
- * since quantities in different units can't share an axis.
+ * total, compared with the previous period of the same length. With one item selected it charts
+ * usage over time. With all items there is no chart (kg and L can't share an axis); items are
+ * ranked by turnover (consumed / average stock on hand), which is unit-free.
  */
 export function StockConsumptionScreen({ today: todayProp }: Props) {
   const today = useMemo(() => startOfDay(todayProp ?? new Date()), [todayProp]);
-  const { token, businessId } = useAuth();
 
-  const [itemValue, setItemValue] = useState(ALL_ITEMS);
-  const [itemOptions, setItemOptions] = useState([{ label: 'All items', value: ALL_ITEMS }]);
+  const [item, setItem] = useState<SearchOption>(ALL_ITEMS);
   const [period, setPeriod] = useState<ConsumptionPeriod>(DEFAULT_PERIOD);
   const [range, setRange] = useState<DateRange>(() => presetRange(DEFAULT_PERIOD, today)!);
   const [groupBy, setGroupBy] = useState<ConsumptionGrouping>(() => defaultGrouping(range));
@@ -86,32 +82,28 @@ export function StockConsumptionScreen({ today: todayProp }: Props) {
   const [endText, setEndText] = useState(toIsoDate(range.end));
   const [rangeError, setRangeError] = useState('');
 
-  // The picker lists every inventory item; if that fails, "All items" still works
-  useEffect(() => {
-    if (!token || !businessId) return;
-    let active = true;
-    fetchItems({ token, businessId: Number(businessId) }, { q: '', lowOnly: false, categoryId: null })
-      .then(rows => {
-        if (!active) return;
-        const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));
-        setItemOptions([
-          { label: 'All items', value: ALL_ITEMS },
-          ...sorted.map(row => ({ label: row.name, value: String(row.itemId) })),
-        ]);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [token, businessId]);
-
-  const itemId = itemValue === ALL_ITEMS ? undefined : Number(itemValue);
+  const itemId = item.value === ALL_ITEMS.value ? undefined : Number(item.value);
   const from = toIsoDate(range.start);
   const to = toIsoDate(range.end);
   const query = useMemo<ConsumptionQuery>(
     () => (itemId === undefined ? { from, to, groupBy } : { from, to, itemId, groupBy }),
     [from, to, itemId, groupBy],
   );
+  // Server-side search, so the picker works the same with 20 items or a million
+  const loadItemPage = useCallback(
+    async (q: string, page: number, signal: AbortSignal) => {
+      const result = await analysisService.searchItems(q, page, 20, signal);
+      return {
+        options: result.items.map(option => ({
+          label: option.sku ? `${option.name} (${option.sku} ${option.unit})` : option.name,
+          value: String(option.itemId),
+        })),
+        hasMore: result.hasMore,
+      };
+    },
+    [],
+  );
+
   const loader = useCallback(
     (signal: AbortSignal) => analysisService.consumption(query, signal),
     [query],
@@ -148,7 +140,15 @@ export function StockConsumptionScreen({ today: todayProp }: Props) {
 
   return (
     <Screen title="Consumption">
-      <SelectField label="Item" value={itemValue} options={itemOptions} onChange={setItemValue} />
+      <SearchSelectField
+        label="Item"
+        valueLabel={item.label}
+        pinnedOptions={[ALL_ITEMS]}
+        loadPage={loadItemPage}
+        onChange={setItem}
+        placeholder="Search items"
+        emptyText="No items match."
+      />
       <SelectField label="Period" value={period} options={PERIOD_OPTIONS} onChange={choosePeriod} />
 
       {period === 'custom' ? (
@@ -221,28 +221,27 @@ export function StockConsumptionScreen({ today: todayProp }: Props) {
                 />
               </ChartCard>
             </>
-          ) : (
-            <ChartCard title="Top items by value consumed" footer="At each item's latest receipt cost">
-              <BarChart
-                data={topByValue(data.items).map(i => ({
-                  key: String(i.itemId),
-                  label: i.name,
-                  value: i.value!,
-                }))}
-                formatValue={formatCurrency}
-                emptyText="Record unit costs when receiving stock to compare items by value."
-              />
-            </ChartCard>
-          )}
+          ) : null}
 
-          <Text style={styles.sectionTitle}>Items</Text>
-          {data.items.map(item => (
-            <ItemRow key={item.itemId} item={item} onPress={() => setItemValue(String(item.itemId))} />
+          <Text style={styles.sectionTitle}>
+            {itemId !== undefined
+              ? 'Item'
+              : data.itemCount > data.items.length
+                ? `Highest turnover first · top ${data.items.length} of ${data.itemCount}`
+                : 'Highest turnover first'}
+          </Text>
+          {data.items.map(row => (
+            <ItemRow
+              key={row.itemId}
+              item={row}
+              onPress={() => setItem({ label: row.name, value: String(row.itemId) })}
+            />
           ))}
 
           <Text style={styles.footnote}>
-            Consumption is stock removed as used, wasted or sold. Items are ranked by value at
-            their latest receipt cost, then by quantity.
+            Consumption is stock removed as used, wasted or sold. Turnover is how many times the
+            average stock on hand was used up in the period, so items in different units can be
+            compared.
           </Text>
         </>
       ) : null}
@@ -262,14 +261,15 @@ function ChangeText({ change }: { change: number | null }) {
   );
 }
 
-/** Grey name / rate row, as in the design ("Flour  24 kg/wk"), with total and change underneath. */
+/** Grey name / rate row, as in the design ("Flour  24 kg/wk"), with total, turnover and change. */
 function ItemRow({ item, onPress }: { item: ItemConsumption; onPress: () => void }) {
   const rate = formatRate(item.perWeek, item.unit);
   const total = `${formatQuantity(item.total, item.unit)} total`;
+  const turnover = item.turnover === null ? 'no stock on hand' : `${formatTurnover(item.turnover)} turnover`;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name}${item.top ? ', top consumer' : ''}: ${rate}, ${total}, change ${formatChange(item.changePercent)}`}
+      accessibilityLabel={`${item.name}${item.top ? ', top consumer' : ''}: ${rate}, ${total}, ${turnover}, change ${formatChange(item.changePercent)}`}
       onPress={onPress}
       style={styles.row}
     >
@@ -280,7 +280,7 @@ function ItemRow({ item, onPress }: { item: ItemConsumption; onPress: () => void
           </Text>
           {item.top ? <Text style={styles.badge}>Top</Text> : null}
         </View>
-        <Text style={styles.rowSub}>{total}</Text>
+        <Text style={styles.rowSub}>{`${total} · ${turnover}`}</Text>
       </View>
       <View style={styles.rowRight}>
         <Text style={styles.rowValue}>{rate}</Text>
