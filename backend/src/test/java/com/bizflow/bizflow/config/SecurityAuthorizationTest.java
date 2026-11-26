@@ -38,7 +38,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * against the real controllers, with services mocked out. No database needed.
  */
 @WebMvcTest(controllers = {AuthController.class, EquipmentController.class, OtherExpenseController.class,
-        InventoryController.class, StockController.class, StockHistoryController.class, UserRoleController.class})
+        InventoryController.class, StockController.class, StockHistoryController.class, UserRoleController.class,
+        ConsumptionAnalysisController.class})
 @Import({SecurityConfig.class, JwtService.class, RestSecurityErrorHandler.class})
 @TestPropertySource(properties = {"app.rate-limit.auth.max-requests=3", "app.rate-limit.auth.window-seconds=60"})
 class SecurityAuthorizationTest {
@@ -58,6 +59,7 @@ class SecurityAuthorizationTest {
     @MockitoBean private OtherExpenseService otherExpenseService;
     @MockitoBean private InventoryService inventoryService;
     @MockitoBean private StockService stockService;
+    @MockitoBean private ConsumptionAnalysisService consumptionAnalysisService;
     @MockitoBean private InventoryRepository inventoryRepository;
     @MockitoBean private InventoryCategoryRepository inventoryCategoryRepository;
     @MockitoBean private RoleService roleService;
@@ -148,23 +150,27 @@ class SecurityAuthorizationTest {
             "ROLE_PLATFORM_ADMIN,    /api/v1/expenses/others,               200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/categories?businessId=1, 200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/transactions,           200",
+            "ROLE_PLATFORM_ADMIN,    /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 200",
             // BUSINESS_MANAGER: business data, not role management
             "ROLE_BUSINESS_MANAGER,  /api/v1/admin/users/5/roles,           403",
             "ROLE_BUSINESS_MANAGER,  /api/v1/equipment,                     200",
             "ROLE_BUSINESS_MANAGER,  /api/v1/expenses/others,               200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/categories?businessId=1, 200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/transactions,           200",
+            "ROLE_BUSINESS_MANAGER,  /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 200",
             // INVENTORY_MANAGER: inventory only
             "ROLE_INVENTORY_MANAGER, /api/v1/admin/users/5/roles,           403",
             "ROLE_INVENTORY_MANAGER, /api/v1/equipment,                     403",
             "ROLE_INVENTORY_MANAGER, /api/v1/expenses/others,               403",
             "ROLE_INVENTORY_MANAGER, /api/inventory/categories?businessId=1, 200",
             "ROLE_INVENTORY_MANAGER, /api/inventory/transactions,           200",
+            "ROLE_INVENTORY_MANAGER, /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 403",
             // Authenticated but no roles at all
             "NONE,                   /api/v1/admin/users/5/roles,           403",
             "NONE,                   /api/v1/equipment,                     403",
             "NONE,                   /api/inventory/categories?businessId=1, 403",
             "NONE,                   /api/inventory/transactions,           403",
+            "NONE,                   /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 403",
     })
     void roleMatrix(String role, String path, int expectedStatus) throws Exception {
         String[] roles = "NONE".equals(role) ? new String[0] : new String[]{role};

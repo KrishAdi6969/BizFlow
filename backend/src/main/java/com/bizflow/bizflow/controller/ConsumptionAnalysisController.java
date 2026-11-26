@@ -1,0 +1,30 @@
+package com.bizflow.bizflow.controller;
+
+import com.bizflow.bizflow.dto.ConsumptionReport;
+import com.bizflow.bizflow.enums.ConsumptionGrouping;
+import com.bizflow.bizflow.service.ConsumptionAnalysisService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
+import java.time.LocalDate;
+
+@RestController
+@RequestMapping("/api/v1/analysis")
+@RequiredArgsConstructor
+public class ConsumptionAnalysisController {
+    private final ConsumptionAnalysisService consumptionAnalysisService;
+
+    @GetMapping("/consumption")
+    public ConsumptionReport consumption(Principal principal,
+                                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                         @RequestParam(required = false) Long itemId,
+                                         @RequestParam(required = false) ConsumptionGrouping groupBy) {
+        return null;
+    }
+}
