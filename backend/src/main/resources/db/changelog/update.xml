@@ -208,4 +208,16 @@
             <dropColumn tableName="users" columnName="google_sub"/>
         </rollback>
     </changeSet>
+
+    <changeSet id="add-business-type-date-index-to-inventory_transactions" author="flora.egwu">
+        <comment>Stock consumption analysis filters removals by business and transaction date range.</comment>
+        <createIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date">
+            <column name="business_id"/>
+            <column name="type"/>
+            <column name="transaction_date"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>
