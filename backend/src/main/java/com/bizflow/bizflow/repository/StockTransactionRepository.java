@@ -12,7 +12,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Long> {
 
@@ -37,17 +39,54 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                         Pageable pageable);
 
     /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
-    default List<ItemConsumptionTotal> sumConsumedByItem(Long businessId, Long itemId, LocalDate from, LocalDate to) {
-        return List.of();
-    }
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ItemConsumptionTotal(i.id, i.name, i.unit, SUM(-t.quantityChange))
+        FROM StockTransaction t
+        JOIN t.item i
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.REMOVE
+          AND (:itemId IS NULL OR i.id = :itemId)
+          AND t.transactionDate BETWEEN :from AND :to
+        GROUP BY i.id, i.name, i.unit
+        """)
+    List<ItemConsumptionTotal> sumConsumedByItem(@Param("businessId") Long businessId,
+                                                 @Param("itemId") Long itemId,
+                                                 @Param("from") LocalDate from,
+                                                 @Param("to") LocalDate to);
 
     /** Stock removed per day for one item between the dates, inclusive, oldest first. */
-    default List<DailyConsumption> dailyConsumed(Long businessId, Long itemId, LocalDate from, LocalDate to) {
-        return List.of();
-    }
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.DailyConsumption(t.transactionDate, SUM(-t.quantityChange))
+        FROM StockTransaction t
+        WHERE t.businessId = :businessId
+          AND t.item.id = :itemId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.REMOVE
+          AND t.transactionDate BETWEEN :from AND :to
+        GROUP BY t.transactionDate
+        ORDER BY t.transactionDate
+        """)
+    List<DailyConsumption> dailyConsumed(@Param("businessId") Long businessId,
+                                         @Param("itemId") Long itemId,
+                                         @Param("from") LocalDate from,
+                                         @Param("to") LocalDate to);
 
-    /** Unit cost of each item's most recent receipt that recorded a cost. */
+    /** Every receipt that recorded a cost, newest first within each item. */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ItemUnitCost(t.item.id, t.unitCost)
+        FROM StockTransaction t
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.unitCost IS NOT NULL
+        ORDER BY t.item.id, t.transactionDate DESC, t.id DESC
+        """)
+    List<ItemUnitCost> findReceiptCostsNewestFirst(@Param("businessId") Long businessId);
+
+    /** Unit cost of each item's most recent receipt (by transaction date) that recorded a cost. */
     default List<ItemUnitCost> latestUnitCosts(Long businessId) {
-        return List.of();
+        Map<Long, ItemUnitCost> latest = new LinkedHashMap<>();
+        for (ItemUnitCost cost : findReceiptCostsNewestFirst(businessId)) {
+            latest.putIfAbsent(cost.itemId(), cost);
+        }
+        return List.copyOf(latest.values());
     }
 }
