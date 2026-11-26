@@ -11,6 +11,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
+    java.util.Optional<Expense> findByIdAndBusinessIdAndCategory(Long id, Long businessId, ExpenseCategory category);
+
     List<Expense> findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(Long businessId, ExpenseCategory category);
 
     List<Expense> findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(

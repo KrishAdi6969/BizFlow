@@ -17,6 +17,13 @@ import java.util.List;
 public class ExpenseController {
     private final ExpenseService expenseService;
 
+    @PutMapping("/{category}/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void update(Principal principal, @PathVariable ExpenseCategory category, @PathVariable Long id,
+                       @Valid @RequestBody UpdateExpenseRequest request) {
+        expenseService.update(principal == null ? null : principal.getName(), id, category, request);
+    }
+
     @GetMapping("/options/equipment")
     public List<EquipmentExpenseOption> equipmentOptions(Principal principal) {
         return expenseService.equipmentOptions(principal == null ? null : principal.getName());
