@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.security.Principal;
 import java.time.LocalDate;
 
+/** Stock consumption analysis for the signed-in user's business (Story #40). Managers only. */
 @RestController
 @RequestMapping("/api/v1/analysis")
 @RequiredArgsConstructor
@@ -25,6 +26,7 @@ public class ConsumptionAnalysisController {
                                          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                          @RequestParam(required = false) Long itemId,
                                          @RequestParam(required = false) ConsumptionGrouping groupBy) {
-        return null;
+        return consumptionAnalysisService.consumption(principal == null ? null : principal.getName(),
+                from, to, itemId, groupBy);
     }
 }
