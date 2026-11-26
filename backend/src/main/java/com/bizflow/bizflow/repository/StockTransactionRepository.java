@@ -1,5 +1,8 @@
 package com.bizflow.bizflow.repository;
 
+import com.bizflow.bizflow.dto.DailyConsumption;
+import com.bizflow.bizflow.dto.ItemConsumptionTotal;
+import com.bizflow.bizflow.dto.ItemUnitCost;
 import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.enums.StockTransactionType;
@@ -8,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Long> {
@@ -31,4 +35,19 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                         @Param("itemId") Long itemId,
                                         @Param("type") StockTransactionType type,
                                         Pageable pageable);
+
+    /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
+    default List<ItemConsumptionTotal> sumConsumedByItem(Long businessId, Long itemId, LocalDate from, LocalDate to) {
+        return List.of();
+    }
+
+    /** Stock removed per day for one item between the dates, inclusive, oldest first. */
+    default List<DailyConsumption> dailyConsumed(Long businessId, Long itemId, LocalDate from, LocalDate to) {
+        return List.of();
+    }
+
+    /** Unit cost of each item's most recent receipt that recorded a cost. */
+    default List<ItemUnitCost> latestUnitCosts(Long businessId) {
+        return List.of();
+    }
 }
