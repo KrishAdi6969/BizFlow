@@ -19,5 +19,5 @@ export { SearchField } from './SearchField';
 export { InventoryRow } from './InventoryRow';
 export { FilterChip } from './FilterChip';
 export { DetailRow } from './DetailRow';
-export { BarChart, ChartCard } from './charts';
+export { BarChart, ChartCard, LineChart } from './charts';
 export type { ChartDatum, ChartProps } from './charts';
