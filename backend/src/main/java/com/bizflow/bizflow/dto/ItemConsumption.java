@@ -9,8 +9,10 @@ import java.math.BigDecimal;
  * @param perWeek       average consumed per 7 days over the period
  * @param previousTotal quantity consumed in the previous period of the same length
  * @param changePercent change against the previous period; null when nothing was consumed then
- * @param value         total at the latest receipt unit cost; null when the item has no recorded cost
- * @param top           one of the three highest-consumption items
+ * @param averageOnHand time-weighted average quantity on hand over the period, in {@code unit}
+ * @param turnover      total / averageOnHand: how many times the average stock was used up in the period.
+ *                      Unit-free, so items in kg and L can be ranked together. Null when there was no stock on hand.
+ * @param top           one of the three highest-turnover items
  */
 public record ItemConsumption(
         Long itemId,
@@ -20,7 +22,8 @@ public record ItemConsumption(
         BigDecimal perWeek,
         BigDecimal previousTotal,
         BigDecimal changePercent,
-        BigDecimal value,
+        BigDecimal averageOnHand,
+        BigDecimal turnover,
         boolean top
 ) {
 }

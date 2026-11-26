@@ -4,27 +4,12 @@ import {
   formatQuantity,
   formatRate,
   presetRange,
-  topByValue,
+  formatTurnover,
   validateConsumptionRange,
 } from '../consumptionFormat';
-import type { ItemConsumption } from '../../services/analysisService';
 import { toIsoDate } from '../procurementAnalytics';
 
 const TODAY = new Date(2026, 10, 25); // 25 Nov 2026
-
-function item(name: string, value: number | null, total = 1): ItemConsumption {
-  return {
-    itemId: name.length,
-    name,
-    unit: 'kg',
-    total,
-    perWeek: total,
-    previousTotal: 0,
-    changePercent: null,
-    value,
-    top: false,
-  };
-}
 
 describe('formatRate', () => {
   test('shows a whole number per week like the design', () => {
@@ -104,16 +89,12 @@ describe('validateConsumptionRange', () => {
   });
 });
 
-describe('topByValue', () => {
-  test('keeps items with a positive value, highest first, up to the limit', () => {
-    const items = [
-      item('Flour', 56),
-      item('Salt', null),
-      item('Oil', 90),
-      item('Yeast', 12.5),
-      item('Sugar', 0, 0),
-    ];
-    expect(topByValue(items, 2).map(i => i.name)).toEqual(['Oil', 'Flour']);
-    expect(topByValue(items).map(i => i.name)).toEqual(['Oil', 'Flour', 'Yeast']);
+describe('formatTurnover', () => {
+  test('shows one decimal and a times sign', () => {
+    expect(formatTurnover(2.04)).toBe('2.0×');
+    expect(formatTurnover(0.25)).toBe('0.3×');
+  });
+  test('shows a dash when there was no stock on hand', () => {
+    expect(formatTurnover(null)).toBe('—');
   });
 });

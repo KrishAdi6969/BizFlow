@@ -13,6 +13,8 @@ export { OrDivider } from './OrDivider';
 export { Screen } from './Screen';
 export { ScreenHeader } from './ScreenHeader';
 export { SelectField } from './SelectField';
+export { SearchSelectField } from './SearchSelectField';
+export type { SearchOption, SearchPage } from './SearchSelectField';
 export { TextField } from './TextField';
 export { TextLink } from './TextLink';
 export { SearchField } from './SearchField';

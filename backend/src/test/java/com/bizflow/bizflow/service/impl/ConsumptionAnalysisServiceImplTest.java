@@ -5,14 +5,18 @@ import com.bizflow.bizflow.dto.ConsumptionReport;
 import com.bizflow.bizflow.dto.DailyConsumption;
 import com.bizflow.bizflow.dto.ItemConsumption;
 import com.bizflow.bizflow.dto.ItemConsumptionTotal;
-import com.bizflow.bizflow.dto.ItemUnitCost;
+import com.bizflow.bizflow.dto.ItemOption;
+import com.bizflow.bizflow.dto.ItemOptionPage;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.enums.ConsumptionGrouping;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
+import com.bizflow.bizflow.repository.ItemAverageStock;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.SliceImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,12 +24,15 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -52,7 +59,7 @@ class ConsumptionAnalysisServiceImplTest {
         when(auth.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS);
         when(transactions.sumConsumedByItem(any(), any(), any(), any())).thenReturn(List.of());
         when(transactions.dailyConsumed(any(), any(), any(), any())).thenReturn(List.of());
-        when(transactions.latestUnitCosts(any())).thenReturn(List.of());
+        when(transactions.averageOnHand(any(), any(), any(), any())).thenReturn(List.of());
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
         service = new ConsumptionAnalysisServiceImpl(transactions, inventory, auth, clock);
     }
@@ -181,28 +188,106 @@ class ConsumptionAnalysisServiceImplTest {
     }
 
     // ------------------------------------------------------------------
-    // Ranking: items use different units, so rank by value where known
+    // Ranking: items use different units, so rank by turnover (consumed / average on hand)
     // ------------------------------------------------------------------
 
     @Test
-    void consumption_Should_RankByValueThenQuantityAndFlagTheTopThree() {
-        current(total(1L, "Flour", "kg", "28"),      // 28 x 2.00 = 56.00
-                total(2L, "Olive oil", "L", "6"),    // 6 x 15.00 = 90.00
-                total(3L, "Salt", "kg", "50"),       // no cost recorded
-                total(4L, "Yeast", "kg", "1"),       // 1 x 12.50 = 12.50
-                total(5L, "Napkins", "pack", "2"));  // no cost recorded
-        when(transactions.latestUnitCosts(BUSINESS)).thenReturn(List.of(
-                new ItemUnitCost(1L, new BigDecimal("2.00")),
-                new ItemUnitCost(2L, new BigDecimal("15.00")),
-                new ItemUnitCost(4L, new BigDecimal("12.50"))));
+    void consumption_Should_CalculateTurnoverAgainstAverageStockOnHand() {
+        current(total(1L, "Flour", "kg", "28"));
+        stock(average(1L, "14"));
+
+        ItemConsumption flour = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+
+        assertThat(flour.averageOnHand()).isEqualByComparingTo("14.00");
+        assertThat(flour.turnover()).isEqualByComparingTo("2.00");
+    }
+
+    @Test
+    void consumption_Should_LeaveTurnoverEmpty_When_ThereWasNoStockOnHand() {
+        current(total(1L, "Flour", "kg", "28"));
+
+        ItemConsumption flour = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+
+        assertThat(flour.averageOnHand()).isEqualByComparingTo("0");
+        assertThat(flour.turnover()).isNull();
+    }
+
+    @Test
+    void consumption_Should_RankByTurnoverThenQuantityAndFlagTheTopThree() {
+        current(total(1L, "Flour", "kg", "28"),      // 28 / 14  = 2.00
+                total(2L, "Olive oil", "L", "6"),    // 6 / 2    = 3.00
+                total(3L, "Salt", "kg", "50"),       // 50 / 500 = 0.10
+                total(4L, "Yeast", "kg", "1"),       // no stock on hand: no turnover
+                total(5L, "Napkins", "pack", "2"));  // 2 / 4    = 0.50
+        stock(average(1L, "14"), average(2L, "2"), average(3L, "500"), average(5L, "4"));
 
         List<ItemConsumption> items = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items();
 
         assertThat(items).extracting(ItemConsumption::name)
-                .containsExactly("Olive oil", "Flour", "Yeast", "Salt", "Napkins");
+                .containsExactly("Olive oil", "Flour", "Napkins", "Salt", "Yeast");
         assertThat(items).extracting(ItemConsumption::top).containsExactly(true, true, true, false, false);
-        assertThat(items.get(0).value()).isEqualByComparingTo("90.00");
-        assertThat(items.get(3).value()).isNull();
+        assertThat(items.get(0).turnover()).isEqualByComparingTo("3.00");
+        assertThat(items.get(4).turnover()).isNull();
+    }
+
+    @Test
+    void consumption_Should_ReturnAtMost50ItemsAndSayHowManyThereWere() {
+        List<ItemConsumptionTotal> many = new ArrayList<>();
+        for (long id = 1; id <= 60; id++) {
+            many.add(total(id, "Item " + id, "kg", String.valueOf(id)));
+        }
+        when(transactions.sumConsumedByItem(BUSINESS, null, FROM, TO)).thenReturn(many);
+
+        ConsumptionReport report = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY);
+
+        assertThat(report.items()).hasSize(50);
+        assertThat(report.itemCount()).isEqualTo(60);
+        assertThat(report.items().get(0).name()).isEqualTo("Item 60");
+    }
+
+    // ------------------------------------------------------------------
+    // Item picker search
+    // ------------------------------------------------------------------
+
+    @Test
+    void searchItems_Should_MatchNameContainingTheTermInAnyCase() {
+        when(inventory.findOptions(eq(BUSINESS), eq("%flo%"), eq(PageRequest.of(0, 20)))).thenReturn(new SliceImpl<>(
+                List.of(new ItemOption(1L, "Flour", "1", "kg")), PageRequest.of(0, 20), true));
+
+        ItemOptionPage page = service.searchItems(EMAIL, "  FLO ", 0, 20);
+
+        assertThat(page.items()).extracting(ItemOption::name).containsExactly("Flour");
+        assertThat(page.hasMore()).isTrue();
+    }
+
+    @Test
+    void searchItems_Should_ListEverything_When_TermIsBlank() {
+        when(inventory.findOptions(any(), any(), any())).thenReturn(new SliceImpl<>(List.of()));
+
+        service.searchItems(EMAIL, null, 2, 10);
+
+        verify(inventory).findOptions(BUSINESS, "%%", PageRequest.of(2, 10));
+    }
+
+    @Test
+    void searchItems_Should_TreatWildcardsLiterally() {
+        when(inventory.findOptions(any(), any(), any())).thenReturn(new SliceImpl<>(List.of()));
+
+        service.searchItems(EMAIL, "50%_off!", 0, 20);
+
+        verify(inventory).findOptions(BUSINESS, "%50!%!_off!!%", PageRequest.of(0, 20));
+    }
+
+    @Test
+    void searchItems_Should_Return400_When_PageOrSizeIsOutOfRange() {
+        assertStatus(() -> service.searchItems(EMAIL, "", -1, 20), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.searchItems(EMAIL, "", 0, 0), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.searchItems(EMAIL, "", 0, 51), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void searchItems_Should_Return401_When_NotSignedIn() {
+        assertStatus(() -> service.searchItems(null, "", 0, 20), HttpStatus.UNAUTHORIZED);
     }
 
     // ------------------------------------------------------------------
@@ -286,6 +371,24 @@ class ConsumptionAnalysisServiceImplTest {
 
     private void previous(ItemConsumptionTotal... totals) {
         when(transactions.sumConsumedByItem(BUSINESS, null, PREV_FROM, PREV_TO)).thenReturn(List.of(totals));
+    }
+
+    private void stock(ItemAverageStock... averages) {
+        when(transactions.averageOnHand(BUSINESS, null, FROM, TO)).thenReturn(List.of(averages));
+    }
+
+    private static ItemAverageStock average(Long itemId, String quantity) {
+        return new ItemAverageStock() {
+            @Override
+            public Long getItemId() {
+                return itemId;
+            }
+
+            @Override
+            public BigDecimal getAverageOnHand() {
+                return new BigDecimal(quantity);
+            }
+        };
     }
 
     private void givenItem(Long id, String name, String unit) {

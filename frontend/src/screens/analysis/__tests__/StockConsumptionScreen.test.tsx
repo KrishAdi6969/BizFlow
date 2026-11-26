@@ -7,12 +7,12 @@ import {
   Button,
   FilterChip,
   LineChart,
+  SearchSelectField,
   SelectField,
   TextField,
 } from '../../../components';
 import { ApiLoadState } from '../../../components/ApiLoadState';
 import { analysisService, ConsumptionReport } from '../../../services/analysisService';
-import { fetchItems } from '../../../services/inventoryService';
 import { StockConsumptionScreen } from '../StockConsumptionScreen';
 
 jest.mock('../../../context/AuthContext', () => ({
@@ -22,6 +22,7 @@ jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../../components', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,
   SelectField: () => null,
+  SearchSelectField: () => null,
   TextField: () => null,
   Button: () => null,
   Banner: () => null,
@@ -32,14 +33,11 @@ jest.mock('../../../components', () => ({
 }));
 jest.mock('../../../components/ApiLoadState', () => ({ ApiLoadState: () => null }));
 jest.mock('../../../services/analysisService', () => ({
-  analysisService: { consumption: jest.fn() },
-}));
-jest.mock('../../../services/inventoryService', () => ({
-  fetchItems: jest.fn(),
+  analysisService: { consumption: jest.fn(), searchItems: jest.fn() },
 }));
 
 const consumption = jest.mocked(analysisService.consumption);
-const items = jest.mocked(fetchItems);
+const searchItems = jest.mocked(analysisService.searchItems);
 
 const TODAY = new Date(2026, 10, 25); // 25 Nov 2026; "Last 3 months" = 27 Aug – 25 Nov
 
@@ -58,7 +56,8 @@ const ALL: ConsumptionReport = {
       perWeek: 6,
       previousTotal: 78,
       changePercent: 0,
-      value: 1170,
+      averageOnHand: 26,
+      turnover: 3,
       top: true,
     },
     {
@@ -69,7 +68,8 @@ const ALL: ConsumptionReport = {
       perWeek: 24,
       previousTotal: 260,
       changePercent: 20,
-      value: 624,
+      averageOnHand: 156,
+      turnover: 2,
       top: true,
     },
     {
@@ -80,16 +80,19 @@ const ALL: ConsumptionReport = {
       perWeek: 0,
       previousTotal: 4,
       changePercent: -100,
-      value: null,
+      averageOnHand: 0,
+      turnover: null,
       top: false,
     },
   ],
+  itemCount: 3,
   series: [],
 };
 
 const FLOUR: ConsumptionReport = {
   ...ALL,
   items: [ALL.items[1]],
+  itemCount: 1,
   series: [
     { start: '2026-08-27', end: '2026-08-30', quantity: 10 },
     { start: '2026-08-31', end: '2026-09-06', quantity: 26.5 },
@@ -118,6 +121,14 @@ async function choose(label: string, value: string) {
   await act(async () => select(label).props.onChange(value));
 }
 
+function itemPicker() {
+  return tree.root.findByType(SearchSelectField);
+}
+
+async function chooseItem(label: string, value: string) {
+  await act(async () => itemPicker().props.onChange({ label, value }));
+}
+
 async function press(title: string) {
   await act(async () => {
     tree.root.findAllByType(Button).find(b => b.props.title === title)!.props.onPress();
@@ -136,11 +147,13 @@ function lastQuery() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  items.mockResolvedValue([
-    { itemId: 1, name: 'Flour', sku: '1', unit: 'kg', quantity: 40, low: false },
-    { itemId: 2, name: 'Olive oil', sku: '1', unit: 'L', quantity: 5, low: true },
-    { itemId: 3, name: 'Salt', sku: '1', unit: 'kg', quantity: 12, low: false },
-  ]);
+  searchItems.mockResolvedValue({
+    items: [
+      { itemId: 1, name: 'Flour', sku: '25', unit: 'kg' },
+      { itemId: 9, name: 'Flour (bulk)', sku: null, unit: 'kg' },
+    ],
+    hasMore: true,
+  });
   consumption.mockImplementation(async query => (query.itemId === 1 ? FLOUR : ALL));
 });
 afterEach(async () => {
@@ -151,19 +164,23 @@ test('loads all items for the last 3 months by default', async () => {
   await render();
 
   expect(lastQuery()).toEqual({ from: '2026-08-27', to: '2026-11-25', groupBy: 'WEEK' });
-  expect(select('Item').props.value).toBe('all');
+  expect(itemPicker().props.valueLabel).toBe('All items');
   expect(select('Period').props.value).toBe('3m');
 });
 
-test('lists inventory items in the item picker, after "All items"', async () => {
+test('searches items on the server for the picker, with "All items" pinned first', async () => {
   await render();
 
-  expect(select('Item').props.options).toEqual([
-    { label: 'All items', value: 'all' },
-    { label: 'Flour', value: '1' },
-    { label: 'Olive oil', value: '2' },
-    { label: 'Salt', value: '3' },
-  ]);
+  expect(itemPicker().props.pinnedOptions).toEqual([{ label: 'All items', value: 'all' }]);
+  const signal = new AbortController().signal;
+  await expect(itemPicker().props.loadPage('flo', 2, signal)).resolves.toEqual({
+    options: [
+      { label: 'Flour (25 kg)', value: '1' },
+      { label: 'Flour (bulk)', value: '9' },
+    ],
+    hasMore: true,
+  });
+  expect(searchItems).toHaveBeenCalledWith('flo', 2, 20, signal);
 });
 
 test('shows each item with its weekly rate, total and change, highest consumption first', async () => {
@@ -172,7 +189,14 @@ test('shows each item with its weekly rate, total and change, highest consumptio
   const shown = texts();
   expect(shown).toEqual(expect.arrayContaining(['Olive oil', '6 L/wk', 'Flour', '24 kg/wk', 'Salt', '0 kg/wk']));
   expect(shown.indexOf('Olive oil')).toBeLessThan(shown.indexOf('Flour'));
-  expect(shown).toEqual(expect.arrayContaining(['312 kg total', '▲ +20.0%', '▼ -100.0%']));
+  expect(shown).toEqual(
+    expect.arrayContaining([
+      '312 kg total · 2.0× turnover',
+      '0 kg total · no stock on hand',
+      '▲ +20.0%',
+      '▼ -100.0%',
+    ]),
+  );
 });
 
 test('marks the highest-consumption items', async () => {
@@ -181,21 +205,25 @@ test('marks the highest-consumption items', async () => {
   expect(texts().filter(t => t === 'Top')).toHaveLength(2);
 });
 
-test('charts the top items by value when showing all items', async () => {
+test('lists all items ranked by turnover, without a chart', async () => {
   await render();
 
-  const chart = tree.root.findByType(BarChart);
-  expect(chart.props.data).toEqual([
-    { key: '2', label: 'Olive oil', value: 1170 },
-    { key: '1', label: 'Flour', value: 624 },
-  ]);
   expect(tree.root.findAllByType(LineChart)).toHaveLength(0);
+  expect(tree.root.findAllByType(BarChart)).toHaveLength(0);
   expect(tree.root.findAllByType(FilterChip)).toHaveLength(0);
+  expect(texts()).toContain('Highest turnover first');
+});
+
+test('says when the list is capped', async () => {
+  consumption.mockResolvedValue({ ...ALL, itemCount: 120 });
+  await render();
+
+  expect(texts()).toContain('Highest turnover first · top 3 of 120');
 });
 
 test('shows usage over time for a selected item', async () => {
   await render();
-  await choose('Item', '1');
+  await chooseItem('Flour', '1');
 
   expect(lastQuery()).toEqual({ from: '2026-08-27', to: '2026-11-25', itemId: 1, groupBy: 'WEEK' });
   const chart = tree.root.findByType(LineChart);
@@ -209,7 +237,7 @@ test('shows usage over time for a selected item', async () => {
 
 test('regroups a selected item by day, week or month', async () => {
   await render();
-  await choose('Item', '1');
+  await chooseItem('Flour', '1');
 
   const chips = tree.root.findAllByType(FilterChip);
   expect(chips.map(c => c.props.title)).toEqual(['Day', 'Week', 'Month']);
@@ -228,7 +256,7 @@ test('selects an item when its row is pressed', async () => {
   );
   await act(async () => row.props.onPress());
 
-  expect(select('Item').props.value).toBe('1');
+  expect(itemPicker().props.valueLabel).toBe('Flour');
   expect(lastQuery()).toEqual(expect.objectContaining({ itemId: 1 }));
 });
 
@@ -286,12 +314,4 @@ test('explains when nothing was consumed', async () => {
   const state = tree.root.findByType(ApiLoadState);
   expect(state.props.empty).toBe(true);
   expect(state.props.emptyMessage).toBe('No stock was used, wasted or sold in this period.');
-});
-
-test('still works when the item list cannot be loaded', async () => {
-  items.mockRejectedValue(new Error('Offline'));
-  await render();
-
-  expect(select('Item').props.options).toEqual([{ label: 'All items', value: 'all' }]);
-  expect(texts()).toContain('Flour');
 });
