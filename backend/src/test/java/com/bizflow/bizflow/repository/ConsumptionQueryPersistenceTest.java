@@ -144,6 +144,17 @@ class ConsumptionQueryPersistenceTest {
                 .isEqualByComparingTo("8.00");
     }
 
+    @Test
+    void schema_Should_IndexTransactionsByBusinessTypeAndDate() {
+        List<String> columns = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.statistics
+                WHERE table_schema = DATABASE() AND table_name = 'inventory_transactions'
+                  AND index_name = 'idx_inventory_transactions_business_type_date'
+                ORDER BY seq_in_index""", String.class);
+
+        assertThat(columns).containsExactly("business_id", "type", "transaction_date");
+    }
+
     private void remove(Inventory item, String quantity, RemovalReason reason, LocalDate on) {
         stockService.remove(manager.getEmail(), item.getId(), new RemoveStockRequest(new BigDecimal(quantity), reason, null));
         backdateLatest(item, on);
