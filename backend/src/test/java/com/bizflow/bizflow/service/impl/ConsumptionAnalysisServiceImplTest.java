@@ -146,10 +146,12 @@ class ConsumptionAnalysisServiceImplTest {
 
     @Test
     void consumption_Should_RoundTheWeeklyRateToTwoDecimals() {
-        current(total(1L, "Flour", "kg", "10"));
+        LocalDate to = FROM.plusDays(2);
+        when(transactions.sumConsumedByItem(BUSINESS, null, FROM, to))
+                .thenReturn(List.of(total(1L, "Flour", "kg", "10")));
 
         // 10 kg over 3 days = 23.333... per week
-        ItemConsumption flour = service.consumption(EMAIL, FROM, FROM.plusDays(2), null, ConsumptionGrouping.DAY)
+        ItemConsumption flour = service.consumption(EMAIL, FROM, to, null, ConsumptionGrouping.DAY)
                 .items().get(0);
 
         assertThat(flour.perWeek()).isEqualByComparingTo("23.33");
