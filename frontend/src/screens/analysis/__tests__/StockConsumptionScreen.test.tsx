@@ -2,7 +2,6 @@ import React from 'react';
 import { Text } from 'react-native';
 import Renderer, { act } from 'react-test-renderer';
 import {
-  ApiLoadState,
   Banner,
   BarChart,
   Button,
@@ -11,6 +10,7 @@ import {
   SelectField,
   TextField,
 } from '../../../components';
+import { ApiLoadState } from '../../../components/ApiLoadState';
 import { analysisService, ConsumptionReport } from '../../../services/analysisService';
 import { fetchItems } from '../../../services/inventoryService';
 import { StockConsumptionScreen } from '../StockConsumptionScreen';
@@ -29,8 +29,8 @@ jest.mock('../../../components', () => ({
   ChartCard: ({ children }: { children: React.ReactNode }) => children,
   BarChart: () => null,
   LineChart: () => null,
-  ApiLoadState: () => null,
 }));
+jest.mock('../../../components/ApiLoadState', () => ({ ApiLoadState: () => null }));
 jest.mock('../../../services/analysisService', () => ({
   analysisService: { consumption: jest.fn() },
 }));
