@@ -2,7 +2,7 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import { Text } from 'react-native';
 import { AnalysisScreen } from '../AnalysisScreen';
-import { Button } from '../../../components';
+import { Button, ListOption } from '../../../components';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -21,37 +21,58 @@ jest.mock('../../../navigation/routes', () => ({
   }),
 }));
 
+async function render() {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(<AnalysisScreen />);
+  });
+  return renderer!.root;
+}
+
 describe('AnalysisScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('renders analysis overview title and body', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(<AnalysisScreen />);
-    });
-
-    const root = renderer!.root;
+  it('lists the analysis reports and the export button', async () => {
+    const root = await render();
     const texts = root.findAllByType(Text).map(t => t.props.children);
 
     expect(texts).toContain('Analysis');
-    expect(texts).toContain('Analytics Overview');
+    expect(root.findAllByType(ListOption).map(o => o.props.title)).toEqual([
+      'Procurement spending',
+      'Stock consumption',
+      'Forecasting',
+      'Anomalies',
+      'Supplier comparison',
+      'Equipment reference',
+    ]);
+    expect(root.findByType(Button).props.title).toBe('Export report');
   });
 
-  it('navigates back to Home when button is pressed', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(<AnalysisScreen />);
-    });
-
-    const root = renderer!.root;
-    const button = root.findByType(Button);
+  it('opens Procurement spending', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Procurement spending')!;
 
     await ReactTestRenderer.act(async () => {
-      button.props.onPress();
+      option.props.onPress();
     });
 
-    expect(mockNavigate).toHaveBeenCalledWith('Home');
+    expect(mockNavigate).toHaveBeenCalledWith('ProcurementSpending');
+  });
+
+  it('does not navigate for reports that are not built yet', async () => {
+    const root = await render();
+    const others = root
+      .findAllByType(ListOption)
+      .filter(o => o.props.title !== 'Procurement spending');
+
+    await ReactTestRenderer.act(async () => {
+      others.forEach(o => o.props.onPress());
+    });
+
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });

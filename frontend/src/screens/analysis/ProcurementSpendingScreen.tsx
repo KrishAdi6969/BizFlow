@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   Banner,
@@ -10,27 +10,23 @@ import {
   SelectField,
   TextField,
 } from '../../components';
+import { ApiLoadState } from '../../components/ApiLoadState';
+import { useApiResource } from '../../hooks/useApiResource';
+import { procurementService, SpendingBreakdown } from '../../services/procurementService';
 import { colors, fontSize, radius, spacing } from '../../theme';
 import {
   addDays,
-  breakdownBy,
-  Breakdown,
+  bucketLabel,
   DateRange,
   formatChange,
   formatCurrency,
-  formatDate,
+  formatIsoDate,
   GroupBy,
-  groupSpending,
-  inRange,
   parseIsoDate,
-  percentChange,
-  previousPeriod,
   startOfDay,
-  sumAmounts,
   toIsoDate,
   validateRange,
 } from '../../utils/procurementAnalytics';
-import { buildMockPurchases } from './procurementMockData';
 
 type Period = '7d' | '30d' | '3m' | '6m' | '12m' | 'custom';
 
@@ -61,21 +57,16 @@ function presetRange(days: number, today: Date): DateRange {
   return { start: addDays(end, -(days - 1)), end };
 }
 
-type Props = {
-  /** Injectable for tests; defaults to the current date. */
-  today?: Date;
-};
-
 /**
- * Procurement spending analysis (static preview with placeholder data).
+ * Procurement spending analysis.
  *
  * Lets a manager pick a period, see total procurement spend vs. the previous
  * equivalent period, chart it by day / week / month, and break it down by
- * supplier and inventory category.
+ * supplier and inventory category. Data comes from
+ * `GET /api/v1/analysis/procurement` (stock received × unit cost).
  */
-export function ProcurementSpendingScreen({ today: todayProp }: Props) {
-  const today = useMemo(() => startOfDay(todayProp ?? new Date()), [todayProp]);
-  const purchases = useMemo(() => buildMockPurchases(today), [today]);
+export function ProcurementSpendingScreen() {
+  const today = useMemo(() => startOfDay(new Date()), []);
 
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD.value);
   const [range, setRange] = useState<DateRange>(() => presetRange(DEFAULT_PERIOD.days, today));
@@ -84,6 +75,15 @@ export function ProcurementSpendingScreen({ today: todayProp }: Props) {
   const [startText, setStartText] = useState(toIsoDate(range.start));
   const [endText, setEndText] = useState(toIsoDate(range.end));
   const [rangeError, setRangeError] = useState('');
+
+  const start = toIsoDate(range.start);
+  const end = toIsoDate(range.end);
+  const load = useCallback(
+    (signal: AbortSignal) => procurementService.spending({ start, end, groupBy }, signal),
+    [start, end, groupBy],
+  );
+  const resource = useApiResource(load);
+  const report = resource.data;
 
   const choosePeriod = (value: string) => {
     setPeriod(value as Period);
@@ -107,24 +107,15 @@ export function ProcurementSpendingScreen({ today: todayProp }: Props) {
     setRange({ start: parseIsoDate(startText)!, end: parseIsoDate(endText)! });
   };
 
-  const stats = useMemo(() => {
-    const prevRange = previousPeriod(range);
-    const current = inRange(purchases, range);
-    const previous = inRange(purchases, prevRange);
-    const total = sumAmounts(current);
-    const prevTotal = sumAmounts(previous);
-    const buckets = groupSpending(purchases, range, groupBy);
-    return {
-      prevRange,
-      total,
-      prevTotal,
-      change: percentChange(total, prevTotal),
-      chartData: buckets.map(b => ({ key: b.key, label: b.label, value: b.total })),
-      average: total / Math.max(1, buckets.length),
-      suppliers: breakdownBy('supplier', current, previous),
-      categories: breakdownBy('category', current, previous),
-    };
-  }, [purchases, range, groupBy]);
+  const chartData = useMemo(
+    () =>
+      (report?.series ?? []).map(b => ({
+        key: b.periodStart,
+        label: bucketLabel(b.periodStart, groupBy),
+        value: b.total,
+      })),
+    [report, groupBy],
+  );
 
   const group = GROUPS.find(g => g.key === groupBy)!;
 
@@ -164,49 +155,62 @@ export function ProcurementSpendingScreen({ today: todayProp }: Props) {
         </View>
       ) : null}
 
-      {/* Total for the period, compared with the previous equivalent period */}
-      <View style={styles.summary} accessible accessibilityLabel="Total procurement spending">
-        <View style={styles.flex}>
-          <Text style={styles.label}>Total spend</Text>
-          <Text style={styles.total}>{formatCurrency(stats.total)}</Text>
-          <Text style={styles.muted}>
-            {formatDate(range.start)} – {formatDate(range.end)}
+      <ApiLoadState {...resource} />
+
+      {report && !resource.loading ? (
+        <>
+          {/* Total for the period, compared with the previous equivalent period */}
+          <View style={styles.summary} accessible accessibilityLabel="Total procurement spending">
+            <View style={styles.flex}>
+              <Text style={styles.label}>Total spend</Text>
+              <Text style={styles.total}>{formatCurrency(report.total)}</Text>
+              <Text style={styles.muted}>
+                {formatIsoDate(report.start)} – {formatIsoDate(report.end)} · {report.purchaseCount}{' '}
+                {report.purchaseCount === 1 ? 'purchase' : 'purchases'}
+              </Text>
+              <Text style={styles.muted}>
+                Previous period: {formatCurrency(report.previousTotal)}
+              </Text>
+            </View>
+            <ChangeText change={report.changePercent} />
+          </View>
+
+          <View style={styles.chips}>
+            {GROUPS.map(g => (
+              <FilterChip
+                key={g.key}
+                title={g.title}
+                selected={groupBy === g.key}
+                onPress={() => setGroupBy(g.key)}
+              />
+            ))}
+          </View>
+
+          <ChartCard
+            title={group.chartTitle}
+            footer={`Average ${formatCurrency(
+              report.total / Math.max(1, report.series.length),
+            )} per ${groupBy}`}
+          >
+            <BarChart
+              data={chartData}
+              formatValue={formatCurrency}
+              emptyText="No purchases in this period."
+            />
+          </ChartCard>
+
+          <Text style={styles.sectionTitle}>Suppliers</Text>
+          <AmountRows rows={report.suppliers} />
+
+          <Text style={styles.sectionTitle}>Categories</Text>
+          <AmountRows rows={report.categories} />
+
+          <Text style={styles.footnote}>
+            Spending is stock received × unit cost. % change compares with{' '}
+            {formatIsoDate(report.previousStart)} – {formatIsoDate(report.previousEnd)}.
           </Text>
-          <Text style={styles.muted}>
-            Previous period: {formatCurrency(stats.prevTotal)}
-          </Text>
-        </View>
-        <ChangeText change={stats.change} />
-      </View>
-
-      <View style={styles.chips}>
-        {GROUPS.map(g => (
-          <FilterChip
-            key={g.key}
-            title={g.title}
-            selected={groupBy === g.key}
-            onPress={() => setGroupBy(g.key)}
-          />
-        ))}
-      </View>
-
-      <ChartCard
-        title={group.chartTitle}
-        footer={`Average ${formatCurrency(stats.average)} per ${groupBy}`}
-      >
-        <BarChart data={stats.chartData} formatValue={formatCurrency} />
-      </ChartCard>
-
-      <Text style={styles.sectionTitle}>Suppliers</Text>
-      <AmountRows rows={stats.suppliers} />
-
-      <Text style={styles.sectionTitle}>Categories</Text>
-      <AmountRows rows={stats.categories} />
-
-      <Text style={styles.footnote}>
-        % change compares with the previous period of the same length. Showing sample data
-        until reporting is connected.
-      </Text>
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -227,7 +231,7 @@ function ChangeText({ change }: { change: number | null }) {
 }
 
 /** Grey name / amount rows, matching the supplier rows in the design. */
-function AmountRows({ rows }: { rows: Breakdown[] }) {
+function AmountRows({ rows }: { rows: SpendingBreakdown[] }) {
   if (rows.length === 0) {
     return <Text style={styles.empty}>No purchases in this period.</Text>;
   }
@@ -238,14 +242,14 @@ function AmountRows({ rows }: { rows: Breakdown[] }) {
           key={row.name}
           style={styles.row}
           accessible
-          accessibilityLabel={`${row.name}: ${formatCurrency(row.total)}, ${formatChange(row.change)}`}
+          accessibilityLabel={`${row.name}: ${formatCurrency(row.total)}, ${formatChange(row.changePercent)}`}
         >
           <Text style={styles.rowName} numberOfLines={1}>
             {row.name}
           </Text>
           <View style={styles.rowRight}>
             <Text style={styles.rowValue}>{formatCurrency(row.total)}</Text>
-            <ChangeText change={row.change} />
+            <ChangeText change={row.changePercent} />
           </View>
         </View>
       ))}
