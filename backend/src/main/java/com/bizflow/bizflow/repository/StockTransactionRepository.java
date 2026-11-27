@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.repository;
 
+import com.bizflow.bizflow.dto.ProcurementPurchase;
 import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.enums.StockTransactionType;
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Long> {
@@ -31,4 +33,23 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                         @Param("itemId") Long itemId,
                                         @Param("type") StockTransactionType type,
                                         Pageable pageable);
+
+    /**
+     * Stock receipts with a unit cost, received between {@code start} and {@code end} (inclusive),
+     * as purchases worth {@code quantity × unit cost}.
+     */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ProcurementPurchase(
+                t.transactionDate, t.supplier, c.name, t.quantityChange * t.unitCost)
+        FROM StockTransaction t
+        JOIN t.item i
+        LEFT JOIN i.category c
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.unitCost IS NOT NULL
+          AND t.transactionDate BETWEEN :start AND :end
+        """)
+    List<ProcurementPurchase> findPurchases(@Param("businessId") Long businessId,
+                                            @Param("start") LocalDate start,
+                                            @Param("end") LocalDate end);
 }

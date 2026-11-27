@@ -50,7 +50,8 @@ public class SecurityConfig {
                             // Lets error responses from public endpoints through instead of turning them into 401
                             .requestMatchers("/error").permitAll()
                             .requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
-                            .requestMatchers("/api/v1/equipment/**", "/api/v1/expenses/**", "/api/v1/expense/**")
+                            .requestMatchers("/api/v1/equipment/**", "/api/v1/expenses/**", "/api/v1/expense/**",
+                                    "/api/v1/analysis/**")
                                 .hasRole("BUSINESS_MANAGER")
                             .requestMatchers("/api/inventory/**").hasRole("INVENTORY_MANAGER")
                             .anyRequest().authenticated()

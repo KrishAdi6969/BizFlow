@@ -1,60 +1,51 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, Description, Screen } from '../../components';
-import { useAppNavigation } from '../../navigation/routes';
-import { colors, radius, spacing } from '../../theme';
+import { StyleSheet, View } from 'react-native';
+import { Button, ListOption, Screen } from '../../components';
+import { RootStackParamList, useAppNavigation } from '../../navigation/routes';
+import { spacing } from '../../theme';
+
+type Report = {
+  title: string;
+  /** Screen to open; reports without one are not built yet and do nothing when tapped. */
+  route?: keyof RootStackParamList;
+};
+
+const REPORTS: Report[] = [
+  { title: 'Procurement spending', route: 'ProcurementSpending' },
+  // TODO: add each route once its screen exists
+  { title: 'Stock consumption' },
+  { title: 'Forecasting' },
+  { title: 'Anomalies' },
+  { title: 'Supplier comparison' },
+  { title: 'Equipment reference' },
+];
 
 /**
- * Analysis and business intelligence view displaying performance metrics,
- * inventory trend forecasts, and procurement summaries.
+ * Analysis home: the list of reports a manager can open.
+ * Reached from the Analysis card on the Home dashboard.
  */
 export function AnalysisScreen() {
   const navigation = useAppNavigation();
 
+  const open = (report: Report) => {
+    if (report.route === 'ProcurementSpending') {
+      navigation.navigate('ProcurementSpending');
+    }
+  };
+
   return (
     <Screen title="Analysis">
-      <Description>
-        View intelligent trends, cash flow forecasts, and procurement analytics.
-      </Description>
+      {REPORTS.map(report => (
+        <ListOption key={report.title} title={report.title} onPress={() => open(report)} />
+      ))}
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Analytics Overview</Text>
-        <Text style={styles.cardBody}>
-          Interactive charts and business intelligence metrics will display here as reporting endpoints are wired.
-        </Text>
-      </View>
-
-      <View style={styles.actionContainer}>
-        <Button
-          title="Back to Dashboard"
-          variant="outline"
-          onPress={() => navigation.navigate('Home')}
-        />
+      <View style={styles.export}>
+        {/* TODO: wire report export */}
+        <Button title="Export report" onPress={() => {}} />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.inputBackground,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    marginTop: spacing.md,
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
-  cardBody: {
-    fontSize: 14,
-    color: colors.muted,
-    lineHeight: 20,
-  },
-  actionContainer: {
-    marginTop: spacing.xl,
-  },
+  export: { marginTop: spacing.lg },
 });
