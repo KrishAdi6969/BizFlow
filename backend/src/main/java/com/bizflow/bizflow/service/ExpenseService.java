@@ -6,9 +6,11 @@ import com.bizflow.bizflow.dto.InventoryExpenseOption;
 import com.bizflow.bizflow.dto.EquipmentExpenseOption;
 import com.bizflow.bizflow.dto.CreateMaintenanceExpenseRequest;
 import com.bizflow.bizflow.enums.ExpenseCategory;
+import com.bizflow.bizflow.dto.UpdateExpenseRequest;
 import java.util.List;
 
 public interface ExpenseService {
+    void update(String email, Long id, ExpenseCategory category, UpdateExpenseRequest request);
     List<EquipmentExpenseOption> equipmentOptions(String email);
     ExpenseResponse createMaintenance(String email, CreateMaintenanceExpenseRequest request);
     List<ExpenseResponse> list(String email, ExpenseCategory category, String month);

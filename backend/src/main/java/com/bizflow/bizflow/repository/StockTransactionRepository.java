@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.repository;
 
+import com.bizflow.bizflow.dto.ProcurementPurchase;
 import com.bizflow.bizflow.dto.DailyConsumption;
 import com.bizflow.bizflow.dto.ItemConsumptionTotal;
 import com.bizflow.bizflow.dto.ItemUnitCost;
@@ -37,6 +38,25 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                         @Param("itemId") Long itemId,
                                         @Param("type") StockTransactionType type,
                                         Pageable pageable);
+
+    /**
+     * Stock receipts with a unit cost, received between {@code start} and {@code end} (inclusive),
+     * as purchases worth {@code quantity × unit cost}.
+     */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ProcurementPurchase(
+                t.transactionDate, t.supplier, c.name, t.quantityChange * t.unitCost)
+        FROM StockTransaction t
+        JOIN t.item i
+        LEFT JOIN i.category c
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.unitCost IS NOT NULL
+          AND t.transactionDate BETWEEN :start AND :end
+        """)
+    List<ProcurementPurchase> findPurchases(@Param("businessId") Long businessId,
+                                            @Param("start") LocalDate start,
+                                            @Param("end") LocalDate end);
 
     /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
     @Query("""

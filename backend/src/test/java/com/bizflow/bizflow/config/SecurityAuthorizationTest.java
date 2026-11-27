@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(controllers = {AuthController.class, EquipmentController.class, OtherExpenseController.class,
         InventoryController.class, StockController.class, StockHistoryController.class, UserRoleController.class,
-        ConsumptionAnalysisController.class})
+        ProcurementAnalysisController.class, ConsumptionAnalysisController.class})
 @Import({SecurityConfig.class, JwtService.class, RestSecurityErrorHandler.class})
 @TestPropertySource(properties = {"app.rate-limit.auth.max-requests=3", "app.rate-limit.auth.window-seconds=60"})
 class SecurityAuthorizationTest {
@@ -47,6 +47,7 @@ class SecurityAuthorizationTest {
     private static final String EMAIL = "alice@bizflow.com";
     private static final long BUSINESS_ID = 20L;
     private static final int TOKEN_VERSION = 3;
+    private static final String PROCUREMENT = "/api/v1/analysis/procurement?start=2026-11-01&end=2026-11-30";
 
     @Autowired private MockMvc mvc;
     @Autowired private JwtService jwtService;
@@ -59,6 +60,7 @@ class SecurityAuthorizationTest {
     @MockitoBean private OtherExpenseService otherExpenseService;
     @MockitoBean private InventoryService inventoryService;
     @MockitoBean private StockService stockService;
+    @MockitoBean private ProcurementAnalysisService procurementAnalysisService;
     @MockitoBean private ConsumptionAnalysisService consumptionAnalysisService;
     @MockitoBean private InventoryRepository inventoryRepository;
     @MockitoBean private InventoryCategoryRepository inventoryCategoryRepository;
@@ -150,6 +152,7 @@ class SecurityAuthorizationTest {
             "ROLE_PLATFORM_ADMIN,    /api/v1/expenses/others,               200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/categories?businessId=1, 200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/transactions,           200",
+            "ROLE_PLATFORM_ADMIN,    " + PROCUREMENT + ", 200",
             "ROLE_PLATFORM_ADMIN,    /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 200",
             // BUSINESS_MANAGER: business data, not role management
             "ROLE_BUSINESS_MANAGER,  /api/v1/admin/users/5/roles,           403",
@@ -157,6 +160,7 @@ class SecurityAuthorizationTest {
             "ROLE_BUSINESS_MANAGER,  /api/v1/expenses/others,               200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/categories?businessId=1, 200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/transactions,           200",
+            "ROLE_BUSINESS_MANAGER,  " + PROCUREMENT + ", 200",
             "ROLE_BUSINESS_MANAGER,  /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 200",
             // INVENTORY_MANAGER: inventory only
             "ROLE_INVENTORY_MANAGER, /api/v1/admin/users/5/roles,           403",
@@ -164,12 +168,14 @@ class SecurityAuthorizationTest {
             "ROLE_INVENTORY_MANAGER, /api/v1/expenses/others,               403",
             "ROLE_INVENTORY_MANAGER, /api/inventory/categories?businessId=1, 200",
             "ROLE_INVENTORY_MANAGER, /api/inventory/transactions,           200",
+            "ROLE_INVENTORY_MANAGER, " + PROCUREMENT + ", 403",
             "ROLE_INVENTORY_MANAGER, /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 403",
             // Authenticated but no roles at all
             "NONE,                   /api/v1/admin/users/5/roles,           403",
             "NONE,                   /api/v1/equipment,                     403",
             "NONE,                   /api/inventory/categories?businessId=1, 403",
             "NONE,                   /api/inventory/transactions,           403",
+            "NONE,                   " + PROCUREMENT + ", 403",
             "NONE,                   /api/v1/analysis/consumption?from=2026-11-01&to=2026-11-14, 403",
     })
     void roleMatrix(String role, String path, int expectedStatus) throws Exception {

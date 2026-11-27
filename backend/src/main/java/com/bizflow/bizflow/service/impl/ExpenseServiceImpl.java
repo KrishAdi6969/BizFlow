@@ -117,6 +117,45 @@ public class ExpenseServiceImpl implements ExpenseService {
         return ExpenseResponse.from(expenseRepository.saveAndFlush(expense));
     }
 
+    @Override
+    @Transactional
+    public void update(String email, Long id, ExpenseCategory category, UpdateExpenseRequest request) {
+        Expense expense = expenseRepository.findByIdAndBusinessIdAndCategory(id, requireBusinessId(email), category)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense was not found."));
+        if (request.expenseDate().getYear() < 1900 || request.expenseDate().getYear() > 9999) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date must be between years 1900 and 9999.");
+        }
+
+        switch (category) {
+            case INVENTORY -> {
+                if (request.unitCost() == null || request.amount() != null || request.description() != null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a unit cost and purchase date.");
+                }
+                BigDecimal amount = expense.getQuantity().multiply(request.unitCost()).setScale(2, RoundingMode.HALF_UP);
+                if (amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Calculated total must be between 0.01 and 9999999999999.99.");
+                }
+                expense.setUnitCost(request.unitCost().setScale(2, RoundingMode.UNNECESSARY));
+                expense.setAmount(amount);
+            }
+            case MAINTENANCE -> {
+                if (request.amount() == null || request.unitCost() != null ||
+                        request.description() == null || request.description().isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide an amount, description and repair date.");
+                }
+                expense.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
+                expense.setDescription(request.description().strip());
+            }
+            case OTHERS -> {
+                if (request.amount() == null || request.unitCost() != null || request.description() != null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide an amount and date.");
+                }
+                expense.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
+            }
+        }
+        expense.setExpenseDate(request.expenseDate());
+    }
+
     private Long requireBusinessId(String email) {
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
