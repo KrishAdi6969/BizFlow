@@ -3,10 +3,16 @@ import {
   addDays,
   DateRange,
   parseIsoDate,
-  rangeLengthInDays,
   startOfDay,
   validateRange,
 } from './procurementAnalytics';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Number of calendar days in the range, inclusive of both ends. */
+export function rangeLengthInDays(range: DateRange): number {
+  return Math.round((startOfDay(range.end).getTime() - startOfDay(range.start).getTime()) / DAY_MS) + 1;
+}
 
 export type ConsumptionPeriod = '7d' | '30d' | '3m' | '6m' | '12m' | 'custom';
 
