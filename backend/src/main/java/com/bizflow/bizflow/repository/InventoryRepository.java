@@ -1,7 +1,10 @@
 package com.bizflow.bizflow.repository;
 
+import com.bizflow.bizflow.dto.ItemOption;
 import com.bizflow.bizflow.entity.Inventory;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -25,6 +28,20 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
                                @Param("q") String q,
                                @Param("lowOnly") boolean lowOnly,
                                @Param("categoryId") Long categoryId);
+
+    /**
+     * Picker options whose name contains {@code pattern} (already lower-cased and wrapped in %, with ! % _ escaped by !),
+     * alphabetical, one slice at a time.
+     */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ItemOption(i.id, i.name, i.sku, i.unit)
+        FROM Inventory i
+        WHERE i.businessId = :businessId
+          AND LOWER(i.name) LIKE :pattern ESCAPE '!'
+        ORDER BY i.name, i.id
+        """)
+    Slice<ItemOption> findOptions(@Param("businessId") Long businessId, @Param("pattern") String pattern,
+                                 Pageable pageable);
 
     Optional<Inventory> findByIdAndBusinessId(Long id, Long businessId);
 

@@ -1,6 +1,9 @@
 package com.bizflow.bizflow.repository;
 
 import com.bizflow.bizflow.dto.ProcurementPurchase;
+import com.bizflow.bizflow.dto.DailyConsumption;
+import com.bizflow.bizflow.dto.ItemConsumptionTotal;
+import com.bizflow.bizflow.dto.ItemUnitCost;
 import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.enums.StockTransactionType;
@@ -10,7 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Long> {
 
@@ -52,4 +57,115 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
     List<ProcurementPurchase> findPurchases(@Param("businessId") Long businessId,
                                             @Param("start") LocalDate start,
                                             @Param("end") LocalDate end);
+
+    /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ItemConsumptionTotal(i.id, i.name, i.unit, SUM(-t.quantityChange))
+        FROM StockTransaction t
+        JOIN t.item i
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.REMOVE
+          AND (:itemId IS NULL OR i.id = :itemId)
+          AND t.transactionDate BETWEEN :from AND :to
+        GROUP BY i.id, i.name, i.unit
+        """)
+    List<ItemConsumptionTotal> sumConsumedByItem(@Param("businessId") Long businessId,
+                                                 @Param("itemId") Long itemId,
+                                                 @Param("from") LocalDate from,
+                                                 @Param("to") LocalDate to);
+
+    /** Stock removed per day for one item between the dates, inclusive, oldest first. */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.DailyConsumption(t.transactionDate, SUM(-t.quantityChange))
+        FROM StockTransaction t
+        WHERE t.businessId = :businessId
+          AND t.item.id = :itemId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.REMOVE
+          AND t.transactionDate BETWEEN :from AND :to
+        GROUP BY t.transactionDate
+        ORDER BY t.transactionDate
+        """)
+    List<DailyConsumption> dailyConsumed(@Param("businessId") Long businessId,
+                                         @Param("itemId") Long itemId,
+                                         @Param("from") LocalDate from,
+                                         @Param("to") LocalDate to);
+
+    /** Every receipt that recorded a cost, newest first within each item. */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ItemUnitCost(t.item.id, t.unitCost)
+        FROM StockTransaction t
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.unitCost IS NOT NULL
+        ORDER BY t.item.id, t.transactionDate DESC, t.id DESC
+        """)
+    List<ItemUnitCost> findReceiptCostsNewestFirst(@Param("businessId") Long businessId);
+
+    /** Unit cost of each item's most recent receipt (by transaction date) that recorded a cost. */
+    default List<ItemUnitCost> latestUnitCosts(Long businessId) {
+        Map<Long, ItemUnitCost> latest = new LinkedHashMap<>();
+        for (ItemUnitCost cost : findReceiptCostsNewestFirst(businessId)) {
+            latest.putIfAbsent(cost.itemId(), cost);
+        }
+        return List.copyOf(latest.values());
+    }
+
+    /**
+     * Time-weighted average quantity on hand per item between the dates, inclusive. Each day counts the
+     * balance at the end of that day (the last movement recorded that day), carried forward until the next
+     * change; days before an item's first movement in the range count its balance from before the range.
+     * Only items with a balance or movement are returned. itemId is optional.
+     */
+    @Query(nativeQuery = true, value = """
+        WITH day_end AS (
+            SELECT item_id, transaction_date AS d, quantity_after,
+                   ROW_NUMBER() OVER (PARTITION BY item_id, transaction_date ORDER BY id DESC) AS rn
+            FROM inventory_transactions
+            WHERE business_id = :businessId
+              AND transaction_date BETWEEN :from AND :to
+              AND (:itemId IS NULL OR item_id = :itemId)
+        ),
+        changes AS (
+            SELECT item_id, d, quantity_after,
+                   LEAD(d) OVER (PARTITION BY item_id ORDER BY d) AS next_d
+            FROM day_end
+            WHERE rn = 1
+        ),
+        opening AS (
+            SELECT item_id, quantity_after
+            FROM (
+                SELECT item_id, quantity_after,
+                       ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY transaction_date DESC, id DESC) AS rn
+                FROM inventory_transactions
+                WHERE business_id = :businessId
+                  AND transaction_date < :from
+                  AND (:itemId IS NULL OR item_id = :itemId)
+            ) before_range
+            WHERE rn = 1
+        ),
+        held AS (
+            SELECT item_id,
+                   MIN(d) AS first_d,
+                   SUM(quantity_after * DATEDIFF(COALESCE(next_d, DATE_ADD(:to, INTERVAL 1 DAY)), d)) AS quantity_days
+            FROM changes
+            GROUP BY item_id
+        ),
+        items AS (
+            SELECT item_id FROM opening
+            UNION
+            SELECT item_id FROM held
+        )
+        SELECT items.item_id AS itemId,
+               (COALESCE(opening.quantity_after, 0)
+                    * DATEDIFF(COALESCE(held.first_d, DATE_ADD(:to, INTERVAL 1 DAY)), :from)
+                + COALESCE(held.quantity_days, 0))
+               / (DATEDIFF(:to, :from) + 1) AS averageOnHand
+        FROM items
+        LEFT JOIN opening ON opening.item_id = items.item_id
+        LEFT JOIN held ON held.item_id = items.item_id
+        """)
+    List<ItemAverageStock> averageOnHand(@Param("businessId") Long businessId,
+                                         @Param("itemId") Long itemId,
+                                         @Param("from") LocalDate from,
+                                         @Param("to") LocalDate to);
 }
