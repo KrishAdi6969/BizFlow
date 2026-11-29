@@ -220,4 +220,65 @@
             <dropIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date"/>
         </rollback>
     </changeSet>
+
+    <!-- Procurement anomalies a manager has reviewed (Story #42). The purchase details and reasons are a snapshot
+         taken at review time so the audit history stays intact if stock records change later. -->
+    <changeSet id="create-anomaly_review-table" author="somasundaram.ramasamy">
+        <createTable tableName="anomaly_review">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_anomaly_review_business"
+                             referencedTableName="business" referencedColumnNames="id"/>
+            </column>
+            <column name="transaction_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit" type="VARCHAR(50)"/>
+            <column name="supplier" type="VARCHAR(100)"/>
+            <column name="purchaser" type="VARCHAR(255)"/>
+            <column name="purchase_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_cost" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="anomaly_types" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reasons" type="VARCHAR(2000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="outcome" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="reviewed_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_anomaly_review_reviewer"
+                             referencedTableName="users" referencedColumnNames="id"/>
+            </column>
+            <column name="reviewed_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="anomaly_review" columnNames="business_id, transaction_id"
+                             constraintName="uq_anomaly_review_business_transaction"/>
+        <createIndex tableName="anomaly_review" indexName="idx_anomaly_review_business_reviewed">
+            <column name="business_id"/>
+            <column name="reviewed_at"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="anomaly_review"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

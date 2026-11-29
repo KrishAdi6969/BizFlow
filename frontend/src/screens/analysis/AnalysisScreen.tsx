@@ -14,7 +14,7 @@ const REPORTS: Report[] = [
   { title: 'Stock consumption', route: 'StockConsumption' },
   // TODO: add each route once its screen exists
   { title: 'Forecasting' },
-  { title: 'Anomalies' },
+  { title: 'Anomalies', route: 'Anomalies' },
   { title: 'Supplier comparison' },
   { title: 'Equipment reference' },
 ];
@@ -27,7 +27,11 @@ export function AnalysisScreen() {
   const navigation = useAppNavigation();
 
   const open = (report: Report) => {
-    if (report.route === 'ProcurementSpending' || report.route === 'StockConsumption') {
+    if (
+      report.route === 'ProcurementSpending' ||
+      report.route === 'StockConsumption' ||
+      report.route === 'Anomalies'
+    ) {
       navigation.navigate(report.route);
     }
   };

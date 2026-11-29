@@ -63,6 +63,19 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ProcurementSpending');
   });
 
+  it('opens Anomalies', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Anomalies')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Anomalies');
+  });
+
   it('opens Stock consumption', async () => {
     const root = await render();
     const option = root
@@ -80,7 +93,13 @@ describe('AnalysisScreen', () => {
     const root = await render();
     const others = root
       .findAllByType(ListOption)
-      .filter(o => !['Procurement spending', 'Stock consumption'].includes(o.props.title));
+      .filter(
+        o => ![
+            'Procurement spending',
+            'Stock consumption',
+            'Anomalies',
+          ].includes(o.props.title),
+      );
 
     await ReactTestRenderer.act(async () => {
       others.forEach(o => o.props.onPress());

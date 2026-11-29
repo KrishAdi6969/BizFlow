@@ -1,6 +1,7 @@
 package com.bizflow.bizflow.repository;
 
 import com.bizflow.bizflow.dto.ProcurementPurchase;
+import com.bizflow.bizflow.dto.PurchaseRecord;
 import com.bizflow.bizflow.dto.DailyConsumption;
 import com.bizflow.bizflow.dto.ItemConsumptionTotal;
 import com.bizflow.bizflow.dto.ItemUnitCost;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public interface StockTransactionRepository extends JpaRepository<StockTransaction, Long> {
 
@@ -57,6 +59,47 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
     List<ProcurementPurchase> findPurchases(@Param("businessId") Long businessId,
                                             @Param("start") LocalDate start,
                                             @Param("end") LocalDate end);
+
+    /**
+     * Stock receipts with a unit cost, received between {@code start} and {@code end} (inclusive), oldest first,
+     * with the item and the person who recorded each one. itemId is optional.
+     */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.PurchaseRecord(
+                t.id, i.id, i.name, i.unit, t.supplier, t.quantityChange, t.unitCost, t.transactionDate,
+                s.firstName, s.lastName, u.email)
+        FROM StockTransaction t
+        JOIN t.item i
+        LEFT JOIN User u ON u.id = t.userId
+        LEFT JOIN Staff s ON s.userId = t.userId AND s.businessId = t.businessId
+        WHERE t.businessId = :businessId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.unitCost IS NOT NULL
+          AND (:itemId IS NULL OR i.id = :itemId)
+          AND t.transactionDate BETWEEN :start AND :end
+        ORDER BY t.transactionDate, t.id
+        """)
+    List<PurchaseRecord> findPurchaseRecords(@Param("businessId") Long businessId,
+                                             @Param("itemId") Long itemId,
+                                             @Param("start") LocalDate start,
+                                             @Param("end") LocalDate end);
+
+    /** One stock receipt with a unit cost, if it belongs to the business. */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.PurchaseRecord(
+                t.id, i.id, i.name, i.unit, t.supplier, t.quantityChange, t.unitCost, t.transactionDate,
+                s.firstName, s.lastName, u.email)
+        FROM StockTransaction t
+        JOIN t.item i
+        LEFT JOIN User u ON u.id = t.userId
+        LEFT JOIN Staff s ON s.userId = t.userId AND s.businessId = t.businessId
+        WHERE t.businessId = :businessId
+          AND t.id = :transactionId
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.unitCost IS NOT NULL
+        """)
+    Optional<PurchaseRecord> findPurchaseRecord(@Param("businessId") Long businessId,
+                                                @Param("transactionId") Long transactionId);
 
     /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
     @Query("""
