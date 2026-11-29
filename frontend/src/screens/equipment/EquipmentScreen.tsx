@@ -9,10 +9,12 @@ import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen, TextField } from '../../components';
 import { useForm } from '../../hooks/useForm';
-import { colors, fontSize, radius, spacing } from '../../theme';
+import { useResponsive } from '../../hooks/useResponsive';
+import { cardRadius, colors, fontSize, shadows, spacing } from '../../theme';
 import { validateRequired } from '../../utils/validation';
 
 export function EquipmentScreen() {
+  const { isTablet } = useResponsive();
   const load = useCallback(
     (signal: AbortSignal) => equipmentService.list(signal),
     [],
@@ -24,30 +26,51 @@ export function EquipmentScreen() {
   return (
     <Screen title="Equipment">
       <ApiLoadState {...resource} />
-      {!resource.loading && !resource.error && (
-        <EquipmentForm
-          key={formVersion}
-          onSave={() => {
-            resource.retry();
-            setFormVersion(current => current + 1);
-          }}
-        />
-      )}
-      {!resource.loading && !resource.error && equipment.length === 0 && (
-        <Text style={styles.notice}>
-          No equipment yet. Add your first item above.
-        </Text>
-      )}
-      {equipment.length > 0 && <Text style={styles.heading}>Equipment</Text>}
-      {equipment.map(entry => (
-        <View key={entry.id} style={styles.card}>
-          <View style={styles.details}>
-            <Text style={styles.name}>{entry.name}</Text>
-            <Text style={styles.company}>{entry.company}</Text>
+      {/* On tablets, show the Add Equipment form beside the single-column list */}
+      <View
+        testID="equipment-content-layout"
+        style={[styles.splitLayout, isTablet && styles.splitLayoutTablet]}
+      >
+        {!resource.loading && !resource.error && (
+          <View style={[styles.formCard, isTablet && styles.formPaneTablet]}>
+            <EquipmentForm
+              key={formVersion}
+              onSave={() => {
+                resource.retry();
+                setFormVersion(current => current + 1);
+              }}
+            />
           </View>
-          <Text style={styles.cost}>{entry.cost.toFixed(2)}</Text>
+        )}
+
+        <View style={isTablet ? styles.listPaneTablet : undefined}>
+          {!resource.loading && !resource.error && equipment.length === 0 && (
+            <Text style={styles.notice}>
+              No equipment yet. Add your first item above.
+            </Text>
+          )}
+          {equipment.length > 0 && (
+            <Text style={[styles.heading, isTablet && styles.headingTablet]}>
+              Equipment
+            </Text>
+          )}
+          <View style={styles.list}>
+            {equipment.map(entry => (
+              <View
+                key={entry.id}
+                testID="equipment-list-item"
+                style={styles.card}
+              >
+                <View style={styles.details}>
+                  <Text style={styles.name}>{entry.name}</Text>
+                  <Text style={styles.company}>{entry.company}</Text>
+                </View>
+                <Text style={styles.cost}>{entry.cost.toFixed(2)}</Text>
+              </View>
+            ))}
+          </View>
         </View>
-      ))}
+      </View>
     </Screen>
   );
 }
@@ -121,6 +144,19 @@ function EquipmentForm({ onSave }: { onSave: (entry: Equipment) => void }) {
 }
 
 const styles = StyleSheet.create({
+  splitLayout: { gap: spacing.lg },
+  splitLayoutTablet: { flexDirection: 'row', alignItems: 'flex-start' },
+  formPaneTablet: { width: 340 },
+  listPaneTablet: { flex: 1 },
+  formCard: {
+    width: '100%',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
+    padding: spacing.lg,
+    ...shadows.card,
+  },
   notice: {
     color: colors.muted,
     fontSize: fontSize.small,
@@ -130,19 +166,23 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: fontSize.title,
     fontWeight: '600',
-    marginVertical: spacing.md,
+    marginBottom: spacing.md,
   },
+  headingTablet: { marginTop: 0 },
+  list: { gap: spacing.sm },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.lg,
-    backgroundColor: colors.inputBackground,
-    borderRadius: radius,
-    marginBottom: spacing.sm,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
+    ...shadows.card,
   },
   details: { flex: 1, gap: spacing.xs },
   name: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
   company: { color: colors.muted, fontSize: fontSize.body },
-  cost: { color: colors.text, fontSize: fontSize.body, fontWeight: '500' },
+  cost: { color: colors.text, fontSize: fontSize.body, fontWeight: '600' },
 });

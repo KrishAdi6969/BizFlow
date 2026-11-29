@@ -251,17 +251,23 @@ describe('InventoryList', () => {
     ]);
   });
 
-  it('renders inventory items in a single column on phone viewports', async () => {
+  it('stacks the search toolbar and omits maxWidth cap on phone viewports', async () => {
     mockFetchItems.mockResolvedValue(THREE_ITEMS);
     jest
       .spyOn(ResponsiveModule, 'useResponsive')
       .mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
 
     const r = await renderList();
-    const rows = r.root.findAll(
-      node => node.type === View && node.props.testID === 'inventory-list-row',
+    // Items always render as a single-column vertical list for clean scanning.
+    const items = r.root.findAll(
+      node => node.type === View && node.props.testID === 'inventory-list-item',
     );
-    expect(rows).toHaveLength(3);
+    expect(items).toHaveLength(3);
+
+    const toolbar = r.root.find(
+      node => node.type === View && node.props.testID === 'inventory-toolbar',
+    );
+    expect(StyleSheet.flatten(toolbar.props.style).flexDirection).not.toBe('row');
 
     const container = r.root.find(
       node => node.type === View && node.props.testID === 'screen-content-container',
@@ -273,17 +279,23 @@ describe('InventoryList', () => {
     });
   });
 
-  it('renders inventory items in a 2-column grid and caps category dialog width on tablets', async () => {
+  it('aligns search and filters in a toolbar row and caps dialog width on tablets', async () => {
     mockFetchItems.mockResolvedValue(THREE_ITEMS);
     jest
       .spyOn(ResponsiveModule, 'useResponsive')
       .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
 
     const r = await renderList();
-    const rows = r.root.findAll(
-      node => node.type === View && node.props.testID === 'inventory-list-row',
+    // Items remain single-column on tablets while search + filter chips sit side-by-side.
+    const items = r.root.findAll(
+      node => node.type === View && node.props.testID === 'inventory-list-item',
     );
-    expect(rows).toHaveLength(2);
+    expect(items).toHaveLength(3);
+
+    const toolbar = r.root.find(
+      node => node.type === View && node.props.testID === 'inventory-toolbar',
+    );
+    expect(StyleSheet.flatten(toolbar.props.style).flexDirection).toBe('row');
 
     const container = r.root.find(
       node => node.type === View && node.props.testID === 'screen-content-container',

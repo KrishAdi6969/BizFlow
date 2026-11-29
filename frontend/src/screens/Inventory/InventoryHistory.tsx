@@ -8,7 +8,6 @@ import { Button } from '../../components/Button';
 import { FilterChip } from '../../components/FilterChip';
 import { Screen } from '../../components/Screen';
 import { useAuth } from '../../context/AuthContext';
-import { chunkIntoRows, useResponsive } from '../../hooks/useResponsive';
 import {
   fetchHistory,
   SessionExpiredError,
@@ -66,7 +65,6 @@ export function InventoryHistory() {
   const sku: string | null = route.params?.sku ?? null;
   const unit: string = route.params?.unit ?? '';
   const { token, businessId, signOut } = useAuth();
-  const { listColumns } = useResponsive();
 
   const [type, setType] = useState<StockTransactionType | undefined>();
   const [entries, setEntries] = useState<StockHistoryEntry[]>([]);
@@ -136,58 +134,44 @@ export function InventoryHistory() {
       ) : null}
 
       <View style={styles.list}>
-        {chunkIntoRows(entries, listColumns).map((row, rowIndex) => (
-          <View key={`row-${rowIndex}`} style={styles.gridRow}>
-            {row.map((entry, colIndex) => {
-              const isLatest = rowIndex === 0 && colIndex === 0;
-              return (
-                <View key={entry.id} style={styles.gridCell}>
-                  <View style={[styles.card, isLatest && styles.latest]}>
-                    <View style={styles.header}>
-                      <Text style={styles.title}>{TITLES[entry.type]}</Text>
-                      <Text
-                        style={[
-                          styles.change,
-                          entry.quantityChange < 0 ? styles.changeNegative : styles.changePositive,
-                        ]}
-                      >
-                        {entry.quantityChange > 0 ? '+' : ''}
-                        {itemCount(entry.quantityChange)}
-                      </Text>
-                    </View>
+        {entries.map((entry, index) => (
+          <View key={entry.id} style={[styles.card, index === 0 && styles.latest]}>
+            <View style={styles.header}>
+              <Text style={styles.title}>{TITLES[entry.type]}</Text>
+              <Text
+                style={[
+                  styles.change,
+                  entry.quantityChange < 0 ? styles.changeNegative : styles.changePositive,
+                ]}
+              >
+                {entry.quantityChange > 0 ? '+' : ''}
+                {itemCount(entry.quantityChange)}
+              </Text>
+            </View>
 
-                    {/* On a single item's history the item is already in the title */}
-                    {itemId === undefined ? (
-                      <Text style={styles.item}>
-                        {packLabel(entry.itemName, entry.sku, entry.unit)}
-                      </Text>
-                    ) : null}
+            {/* On a single item's history the item is already in the title */}
+            {itemId === undefined ? (
+              <Text style={styles.item}>
+                {packLabel(entry.itemName, entry.sku, entry.unit)}
+              </Text>
+            ) : null}
 
-                    <Text style={styles.stock}>
-                      In stock: {entry.quantityBefore} → {itemCount(entry.quantityAfter)}
-                    </Text>
+            <Text style={styles.stock}>
+              In stock: {entry.quantityBefore} → {itemCount(entry.quantityAfter)}
+            </Text>
 
-                    {details(entry).map(line => (
-                      <Text key={line} style={styles.meta}>
-                        {line}
-                      </Text>
-                    ))}
+            {details(entry).map(line => (
+              <Text key={line} style={styles.meta}>
+                {line}
+              </Text>
+            ))}
 
-                    <View style={styles.footer}>
-                      <Text style={styles.meta}>
-                        {formatDate(entry.transactionDate)} · by {entry.recordedBy}
-                      </Text>
-                      {isLatest ? <Text style={styles.badge}>Latest</Text> : null}
-                    </View>
-                  </View>
-                </View>
-              );
-            })}
-            {/* Pad odd trailing rows on tablets so cards keep equal widths */}
-            {row.length < listColumns &&
-              Array.from({ length: listColumns - row.length }).map((_, idx) => (
-                <View key={`spacer-${idx}`} style={styles.gridCell} />
-              ))}
+            <View style={styles.footer}>
+              <Text style={styles.meta}>
+                {formatDate(entry.transactionDate)} · by {entry.recordedBy}
+              </Text>
+              {index === 0 ? <Text style={styles.badge}>Latest</Text> : null}
+            </View>
           </View>
         ))}
       </View>
@@ -204,12 +188,9 @@ export function InventoryHistory() {
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   list: { gap: spacing.sm, marginBottom: spacing.sm },
-  gridRow: { flexDirection: 'row', gap: spacing.sm },
-  gridCell: { flex: 1 },
   loader: { marginVertical: spacing.lg },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
   card: {
-    flex: 1,
     padding: spacing.md,
     backgroundColor: colors.white,
     borderWidth: 1,

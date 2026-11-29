@@ -7,7 +7,7 @@ import { InventoryRow } from '../../components/InventoryRow';
 import { ListOption } from '../../components/ListOption';
 import { Screen } from '../../components/Screen';
 import { SearchField } from '../../components/SearchField';
-import { chunkIntoRows, useResponsive } from '../../hooks/useResponsive';
+import { useResponsive } from '../../hooks/useResponsive';
 import { useAppNavigation } from '../../navigation/routes';
 import { useCategoryPicker } from '../../hooks/useCategoryPicker';
 import { useInventoryItems } from '../../hooks/useInventoryItems';
@@ -17,7 +17,7 @@ import { itemCount, packLabel } from '../../utils/inventoryFormat';
 
 export function InventoryList() {
   const navigation = useAppNavigation();
-  const { isTablet, listColumns, modalMaxWidth } = useResponsive();
+  const { isTablet, modalMaxWidth } = useResponsive();
 
   // Filters
   const [query, setQuery] = useState('');
@@ -32,38 +32,45 @@ export function InventoryList() {
     picker.closePicker();
   };
 
-  const itemRows = chunkIntoRows(items, listColumns);
   return (
     <>
       <Screen title="Inventory">
-        <SearchField
-          placeholder="Search by name or SKU..."
-          value={query}
-          onChangeText={setQuery}
-        />
+        {/* On tablets, pair search and filter chips into a single horizontal toolbar */}
+        <View
+          testID="inventory-toolbar"
+          style={[styles.toolbar, isTablet && styles.toolbarTablet]}
+        >
+          <View style={isTablet ? styles.searchWrapTablet : undefined}>
+            <SearchField
+              placeholder="Search by name or SKU..."
+              value={query}
+              onChangeText={setQuery}
+            />
+          </View>
 
-        <View style={styles.chips}>
-          <FilterChip
-            title="All"
-            selected={!lowOnly && !category}
-            onPress={() => {
-              setLowOnly(false);
-              setCategory(null);
-            }}
-          />
-          <FilterChip
-            title="Low stock"
-            selected={lowOnly}
-            onPress={() => setLowOnly(!lowOnly)}
-          />
-          <FilterChip
-            title={category?.name ?? 'Category'}
-            selected={category !== null}
-            onPress={picker.openPicker}
-          />
-          {/* Location is out of scope for now
-          <FilterChip title="Location" onPress={() => {}} />
-          */}
+          <View style={[styles.chips, isTablet && styles.chipsTablet]}>
+            <FilterChip
+              title="All"
+              selected={!lowOnly && !category}
+              onPress={() => {
+                setLowOnly(false);
+                setCategory(null);
+              }}
+            />
+            <FilterChip
+              title="Low stock"
+              selected={lowOnly}
+              onPress={() => setLowOnly(!lowOnly)}
+            />
+            <FilterChip
+              title={category?.name ?? 'Category'}
+              selected={category !== null}
+              onPress={picker.openPicker}
+            />
+            {/* Location is out of scope for now
+            <FilterChip title="Location" onPress={() => {}} />
+            */}
+          </View>
         </View>
 
         <View style={styles.list}>
@@ -77,27 +84,14 @@ export function InventoryList() {
             <Text style={styles.empty}>No items found.</Text>
           ) : null}
 
-          {itemRows.map((row, rowIndex) => (
-            <View
-              key={`row-${rowIndex}`}
-              testID="inventory-list-row"
-              style={styles.gridRow}
-            >
-              {row.map(item => (
-                <View key={item.itemId} style={styles.gridCell}>
-                  <InventoryRow
-                    name={packLabel(item.name, item.sku, item.unit)}
-                    quantity={itemCount(item.quantity)}
-                    low={item.low}
-                    onPress={() => navigation.navigate('ItemDetail', { itemId: item.itemId })}
-                  />
-                </View>
-              ))}
-              {/* Pad odd trailing rows on tablets so cards keep equal widths */}
-              {row.length < listColumns &&
-                Array.from({ length: listColumns - row.length }).map((_, idx) => (
-                  <View key={`spacer-${idx}`} style={styles.gridCell} />
-                ))}
+          {items.map(item => (
+            <View key={item.itemId} testID="inventory-list-item">
+              <InventoryRow
+                name={packLabel(item.name, item.sku, item.unit)}
+                quantity={itemCount(item.quantity)}
+                low={item.low}
+                onPress={() => navigation.navigate('ItemDetail', { itemId: item.itemId })}
+              />
             </View>
           ))}
         </View>
@@ -168,10 +162,16 @@ export function InventoryList() {
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  toolbar: { marginBottom: spacing.md },
+  toolbarTablet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  searchWrapTablet: { flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chipsTablet: { marginBottom: spacing.md },
   list: { gap: spacing.sm },
-  gridRow: { flexDirection: 'row', gap: spacing.sm },
-  gridCell: { flex: 1 },
   actions: { marginTop: spacing.md, gap: spacing.sm },
   actionsRow: { flexDirection: 'row' },
   actionCell: { flex: 1 },
