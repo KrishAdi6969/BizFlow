@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import * as ResponsiveModule from '../../hooks/useResponsive';
 import { colors } from '../../theme';
@@ -80,5 +80,30 @@ describe('Screen', () => {
     const style = StyleSheet.flatten(container.props.style);
     expect(style.maxWidth).toBe(480);
     expect(style.backgroundColor).toBe(colors.white);
+  });
+
+  // Checks that scroll={false} omits the outer ScrollView so list screens can keep
+  // headers/footers pinned while scrolling only their inner list container.
+  it('renders a fixed flex container without an outer ScrollView when scroll is false', async () => {
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <Screen scroll={false}>
+          <Text>Fixed screen</Text>
+        </Screen>,
+      );
+    });
+
+    expect(renderer!.root.findAllByType(ScrollView)).toHaveLength(0);
+    const container = renderer!.root.findByProps({
+      testID: 'screen-content-container',
+    });
+    const style = StyleSheet.flatten(container.props.style);
+    expect(style.flex).toBe(1);
+    expect(style.maxWidth).toBe(840);
   });
 });

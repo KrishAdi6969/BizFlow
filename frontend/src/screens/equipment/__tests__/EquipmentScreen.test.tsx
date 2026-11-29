@@ -5,9 +5,9 @@ jest.mock('../../../components/Button', () => ({
   Button: require('../../../components').Button,
 }));
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Renderer, { act } from 'react-test-renderer';
-import { Banner, Button, TextField } from '../../../components';
+import { Banner, Button, Screen, TextField } from '../../../components';
 import * as ResponsiveModule from '../../../hooks/useResponsive';
 import { equipmentService } from '../../../services/equipmentService';
 import { EquipmentScreen } from '../EquipmentScreen';
@@ -126,9 +126,15 @@ test('uses a 2-pane form + single-column list layout on tablets and stacks on ph
   expect(StyleSheet.flatten(phoneLayout.props.style).flexDirection).not.toBe('row');
   await act(async () => tree.unmount());
 
-  // Tablet viewport: form sits beside the single-column equipment list.
+  // Tablet viewport: form sits beside an independently scrollable single-column equipment list.
   responsiveSpy.mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
   await render();
+  expect(tree.root.findByType(Screen).props.scroll).toBe(false);
+  expect(
+    tree.root.find(
+      node => node.type === ScrollView && node.props.testID === 'equipment-list-scroll',
+    ),
+  ).toBeDefined();
   const tabletItems = tree.root.findAll(
     node => node.type === View && node.props.testID === 'equipment-list-item',
   );

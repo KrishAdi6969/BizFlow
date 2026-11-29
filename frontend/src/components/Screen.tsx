@@ -25,6 +25,12 @@ type Props = {
    * - `'form'`: centers content in an elevated card up to `formMaxWidth` (480px) on tablets.
    */
   variant?: 'default' | 'form';
+  /**
+   * When true (default), wraps children in a scrollable `ScrollView`.
+   * Set to `false` on list screens that keep toolbars/actions pinned and manage
+   * their own inner scrollable list container.
+   */
+  scroll?: boolean;
 };
 
 /**
@@ -59,9 +65,29 @@ type Props = {
  * }
  * ```
  */
-export function Screen({ children, title, variant = 'default' }: Props) {
+export function Screen({
+  children,
+  title,
+  variant = 'default',
+  scroll = true,
+}: Props) {
   const { isTablet, contentMaxWidth, formMaxWidth } = useResponsive();
   const isForm = variant === 'form';
+
+  const content = (
+    <View
+      testID="screen-content-container"
+      style={[
+        styles.inner,
+        !scroll && styles.innerFixed,
+        isTablet && styles.centered,
+        isTablet && { maxWidth: isForm ? formMaxWidth : contentMaxWidth },
+        isTablet && isForm && styles.tabletFormCard,
+      ]}
+    >
+      {children}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -70,26 +96,27 @@ export function Screen({ children, title, variant = 'default' }: Props) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {title && <ScreenHeader title={title} />}
-        <ScrollView
-          contentContainerStyle={[
-            styles.scrollContent,
-            isTablet && styles.tabletScrollContent,
-            isTablet && isForm && !title && styles.tabletFormScrollCenter,
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
+        {scroll ? (
+          <ScrollView
+            contentContainerStyle={[
+              styles.scrollContent,
+              isTablet && styles.tabletScrollContent,
+              isTablet && isForm && !title && styles.tabletFormScrollCenter,
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {content}
+          </ScrollView>
+        ) : (
           <View
-            testID="screen-content-container"
             style={[
-              styles.inner,
-              isTablet && styles.centered,
-              isTablet && { maxWidth: isForm ? formMaxWidth : contentMaxWidth },
-              isTablet && isForm && styles.tabletFormCard,
+              styles.fixedContent,
+              isTablet && styles.tabletScrollContent,
             ]}
           >
-            {children}
+            {content}
           </View>
-        </ScrollView>
+        )}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -108,6 +135,11 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     paddingTop: spacing.lg,
   },
+  fixedContent: {
+    flex: 1,
+    padding: spacing.xl,
+    paddingTop: spacing.lg,
+  },
   tabletScrollContent: {
     paddingHorizontal: spacing.xxl,
     paddingVertical: spacing.xl,
@@ -118,6 +150,9 @@ const styles = StyleSheet.create({
   },
   inner: {
     width: '100%',
+  },
+  innerFixed: {
+    flex: 1,
   },
   centered: {
     alignSelf: 'center',

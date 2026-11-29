@@ -34,7 +34,8 @@ export function InventoryList() {
 
   return (
     <>
-      <Screen title="Inventory">
+      {/* Pin search, filters, and bottom actions while scrolling only the item list */}
+      <Screen title="Inventory" scroll={false}>
         {/* On tablets, pair search and filter chips into a single horizontal toolbar */}
         <View
           testID="inventory-toolbar"
@@ -73,7 +74,12 @@ export function InventoryList() {
           </View>
         </View>
 
-        <View style={styles.list}>
+        <ScrollView
+          testID="inventory-list-scroll"
+          style={styles.listScroll}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+        >
           {error ? <Banner message={error} variant="error" /> : null}
 
           {loading ? (
@@ -94,7 +100,7 @@ export function InventoryList() {
               />
             </View>
           ))}
-        </View>
+        </ScrollView>
 
         <View style={[styles.actions, isTablet && styles.actionsRow]}>
           <View style={isTablet ? styles.actionCell : undefined}>
@@ -171,7 +177,8 @@ const styles = StyleSheet.create({
   searchWrapTablet: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chipsTablet: { marginBottom: spacing.md },
-  list: { gap: spacing.sm },
+  listScroll: { flex: 1 },
+  list: { gap: spacing.sm, paddingBottom: spacing.sm },
   actions: { marginTop: spacing.md, gap: spacing.sm },
   actionsRow: { flexDirection: 'row' },
   actionCell: { flex: 1 },

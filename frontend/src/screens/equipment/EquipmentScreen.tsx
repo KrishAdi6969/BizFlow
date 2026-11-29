@@ -6,7 +6,7 @@ import {
 import { useApiResource } from '../../hooks/useApiResource';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen, TextField } from '../../components';
 import { useForm } from '../../hooks/useForm';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -23,10 +23,29 @@ export function EquipmentScreen() {
   const equipment = resource.data ?? [];
   const [formVersion, setFormVersion] = useState(0);
 
+  const equipmentItems = (
+    <>
+      {!resource.loading && !resource.error && equipment.length === 0 && (
+        <Text style={styles.notice}>
+          No equipment yet. Add your first item above.
+        </Text>
+      )}
+      {equipment.map(entry => (
+        <View key={entry.id} testID="equipment-list-item" style={styles.card}>
+          <View style={styles.details}>
+            <Text style={styles.name}>{entry.name}</Text>
+            <Text style={styles.company}>{entry.company}</Text>
+          </View>
+          <Text style={styles.cost}>{entry.cost.toFixed(2)}</Text>
+        </View>
+      ))}
+    </>
+  );
+
   return (
-    <Screen title="Equipment">
+    /* On tablets, pin the form pane on the left and scroll only the equipment list on the right */
+    <Screen title="Equipment" scroll={!isTablet}>
       <ApiLoadState {...resource} />
-      {/* On tablets, show the Add Equipment form beside the single-column list */}
       <View
         testID="equipment-content-layout"
         style={[styles.splitLayout, isTablet && styles.splitLayoutTablet]}
@@ -44,31 +63,23 @@ export function EquipmentScreen() {
         )}
 
         <View style={isTablet ? styles.listPaneTablet : undefined}>
-          {!resource.loading && !resource.error && equipment.length === 0 && (
-            <Text style={styles.notice}>
-              No equipment yet. Add your first item above.
-            </Text>
-          )}
           {equipment.length > 0 && (
             <Text style={[styles.heading, isTablet && styles.headingTablet]}>
               Equipment
             </Text>
           )}
-          <View style={styles.list}>
-            {equipment.map(entry => (
-              <View
-                key={entry.id}
-                testID="equipment-list-item"
-                style={styles.card}
-              >
-                <View style={styles.details}>
-                  <Text style={styles.name}>{entry.name}</Text>
-                  <Text style={styles.company}>{entry.company}</Text>
-                </View>
-                <Text style={styles.cost}>{entry.cost.toFixed(2)}</Text>
-              </View>
-            ))}
-          </View>
+          {isTablet ? (
+            <ScrollView
+              testID="equipment-list-scroll"
+              style={styles.listScroll}
+              contentContainerStyle={styles.list}
+              keyboardShouldPersistTaps="handled"
+            >
+              {equipmentItems}
+            </ScrollView>
+          ) : (
+            <View style={styles.list}>{equipmentItems}</View>
+          )}
         </View>
       </View>
     </Screen>
@@ -145,9 +156,10 @@ function EquipmentForm({ onSave }: { onSave: (entry: Equipment) => void }) {
 
 const styles = StyleSheet.create({
   splitLayout: { gap: spacing.lg },
-  splitLayoutTablet: { flexDirection: 'row', alignItems: 'flex-start' },
-  formPaneTablet: { width: 340 },
+  splitLayoutTablet: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
+  formPaneTablet: { width: 340, alignSelf: 'flex-start' },
   listPaneTablet: { flex: 1 },
+  listScroll: { flex: 1 },
   formCard: {
     width: '100%',
     backgroundColor: colors.white,

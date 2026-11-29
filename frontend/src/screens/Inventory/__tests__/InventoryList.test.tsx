@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Modal, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import * as ResponsiveModule from '../../../hooks/useResponsive';
 import { AddEditItem } from '../AddEditItem';
@@ -286,7 +286,12 @@ describe('InventoryList', () => {
       .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
 
     const r = await renderList();
-    // Items remain single-column on tablets while search + filter chips sit side-by-side.
+    // Items remain single-column inside their own scrollable container while toolbar/actions stay pinned.
+    const listScroll = r.root.find(
+      node => node.type === ScrollView && node.props.testID === 'inventory-list-scroll',
+    );
+    expect(listScroll).toBeDefined();
+
     const items = r.root.findAll(
       node => node.type === View && node.props.testID === 'inventory-list-item',
     );

@@ -1,6 +1,6 @@
 import type { RouteProp } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
@@ -112,7 +112,10 @@ export function InventoryHistory() {
   );
 
   return (
-    <Screen title={itemName ? `History: ${packLabel(itemName, sku, unit)}` : 'Inventory history'}>
+    <Screen
+      title={itemName ? `History: ${packLabel(itemName, sku, unit)}` : 'Inventory history'}
+      scroll={false}
+    >
       <View style={styles.chips}>
         {FILTERS.map(filter => (
           <FilterChip
@@ -129,11 +132,15 @@ export function InventoryHistory() {
 
       {error ? <Banner message={error} variant="error" /> : null}
 
-      {!loading && !error && entries.length === 0 ? (
-        <Text style={styles.empty}>No transactions yet.</Text>
-      ) : null}
+      <ScrollView
+        style={styles.listScroll}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+      >
+        {!loading && !error && entries.length === 0 ? (
+          <Text style={styles.empty}>No transactions yet.</Text>
+        ) : null}
 
-      <View style={styles.list}>
         {entries.map((entry, index) => (
           <View key={entry.id} style={[styles.card, index === 0 && styles.latest]}>
             <View style={styles.header}>
@@ -174,20 +181,21 @@ export function InventoryHistory() {
             </View>
           </View>
         ))}
-      </View>
 
-      {loading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : null}
+        {loading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : null}
 
-      {hasMore && !loading ? (
-        <Button title="Load more" variant="outline" onPress={() => load(page + 1)} />
-      ) : null}
+        {hasMore && !loading ? (
+          <Button title="Load more" variant="outline" onPress={() => load(page + 1)} />
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  list: { gap: spacing.sm, marginBottom: spacing.sm },
+  listScroll: { flex: 1 },
+  list: { gap: spacing.sm, paddingBottom: spacing.md },
   loader: { marginVertical: spacing.lg },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
   card: {

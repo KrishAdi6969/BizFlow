@@ -2,7 +2,7 @@ import { useApiResource } from '../../hooks/useApiResource';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RouteProp, useIsFocused, useRoute } from '@react-navigation/native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen, SelectField } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -205,8 +205,12 @@ export function ExpensesScreen() {
     );
   }
 
-  const expenseList = (
-    <View style={styles.list}>
+  // Pin tabs, filters, and footer actions on list tabs (and on tablets for Others)
+  // so only the expense rows scroll; phones scroll the full page on Others for keyboard room.
+  const useFixedScroll = category !== 'Others' || isTablet;
+
+  const expenseItems = (
+    <>
       {visible.map(expense => {
         const edit = editParams(expense);
         return (
@@ -253,11 +257,24 @@ export function ExpensesScreen() {
           : !resource.loading && !resource.error) && (
           <Text style={styles.hint}>No expenses for this month.</Text>
         )}
-    </View>
+    </>
+  );
+
+  const expenseList = useFixedScroll ? (
+    <ScrollView
+      testID="expense-list-scroll"
+      style={styles.listScroll}
+      contentContainerStyle={styles.list}
+      keyboardShouldPersistTaps="handled"
+    >
+      {expenseItems}
+    </ScrollView>
+  ) : (
+    <View style={styles.list}>{expenseItems}</View>
   );
 
   return (
-    <Screen title="Expenses">
+    <Screen title="Expenses" scroll={!useFixedScroll}>
       {tabs}
       <SelectField
         label="Month"
@@ -348,10 +365,11 @@ const styles = StyleSheet.create({
   tabText: { fontSize: fontSize.small, color: colors.muted, fontWeight: '500' },
   activeText: { color: colors.primary, fontWeight: '600' },
   splitLayout: { gap: spacing.lg },
-  splitLayoutTablet: { flexDirection: 'row', alignItems: 'flex-start' },
-  formPaneTablet: { width: 340 },
+  splitLayoutTablet: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
+  formPaneTablet: { width: 340, alignSelf: 'flex-start' },
   listPaneTablet: { flex: 1 },
-  list: { gap: spacing.sm, marginBottom: spacing.sm },
+  listScroll: { flex: 1 },
+  list: { gap: spacing.sm, paddingBottom: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

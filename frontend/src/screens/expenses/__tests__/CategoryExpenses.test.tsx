@@ -8,7 +8,7 @@ import { ExpensesScreen } from '../ExpensesScreen';
 import { expenseService } from '../../../services/expenseService';
 import { AddInventoryExpenseScreen } from '../AddInventoryExpenseScreen';
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Renderer, { act } from 'react-test-renderer';
 import { Banner, Button, Screen, SelectField, TextField } from '../../../components';
 import {
@@ -379,11 +379,17 @@ test('keeps expense rows single-column and splits the Others tab into 2 panes on
   ];
   jest.mocked(expenseService.list).mockResolvedValue(sampleExpenses);
 
-  // Tablet viewport: Inventory tab renders 3 single-column ledger rows.
+  // Tablet viewport: Inventory tab renders 3 single-column ledger rows inside a scrollable list.
   const responsiveSpy = jest
     .spyOn(ResponsiveModule, 'useResponsive')
     .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
   await renderForm(<ExpensesScreen />);
+  expect(tree.root.findByType(Screen).props.scroll).toBe(false);
+  expect(
+    tree.root.find(
+      node => node.type === ScrollView && node.props.testID === 'expense-list-scroll',
+    ),
+  ).toBeDefined();
   const tabletItems = tree.root.findAll(
     node => node.type === View && node.props.testID === 'expense-list-item',
   );
