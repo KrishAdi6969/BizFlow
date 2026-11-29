@@ -51,7 +51,7 @@ public class SecurityConfig {
                             .requestMatchers("/error").permitAll()
                             .requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
                             .requestMatchers("/api/v1/equipment/**", "/api/v1/expenses/**", "/api/v1/expense/**",
-                                    "/api/v1/analysis/**")
+                                    "/api/v1/analysis/**", "/api/v1/audit/**")
                                 .hasRole("BUSINESS_MANAGER")
                             .requestMatchers("/api/inventory/**").hasRole("INVENTORY_MANAGER")
                             .anyRequest().authenticated()

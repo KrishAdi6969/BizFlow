@@ -518,4 +518,22 @@
                                  referencedTableName="audit_report" referencedColumnNames="id"
                                  constraintName="fk_audit_report_file_report" onDelete="CASCADE"/>
     </changeSet>
+
+    <!-- Manual audit entries share audit_report with PDF uploads: they have no file, but carry the typed-in details -->
+    <changeSet id="add-manual-fields-to-audit-report" author="somasundaram.ramasamy">
+        <dropNotNullConstraint tableName="audit_report" columnName="filename" columnDataType="VARCHAR(255)"/>
+        <addColumn tableName="audit_report">
+            <column name="audit_date" type="DATE"/>
+            <column name="auditor" type="VARCHAR(100)"/>
+            <column name="findings" type="VARCHAR(2000)"/>
+            <column name="amount" type="DECIMAL(15,2)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="audit_report" columnName="amount"/>
+            <dropColumn tableName="audit_report" columnName="findings"/>
+            <dropColumn tableName="audit_report" columnName="auditor"/>
+            <dropColumn tableName="audit_report" columnName="audit_date"/>
+            <addNotNullConstraint tableName="audit_report" columnName="filename" columnDataType="VARCHAR(255)"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

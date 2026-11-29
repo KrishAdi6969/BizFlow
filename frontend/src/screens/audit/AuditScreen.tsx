@@ -81,7 +81,7 @@ export function AuditScreen() {
       {!loading && !error && reports.length === 0 && (
         <Text style={auditStyles.label}>No saved reports yet.</Text>
       )}
-      {reports.map(report => (
+      {!loading && !error && reports.map(report => (
         <Pressable
           key={report.id}
           accessibilityRole="button"

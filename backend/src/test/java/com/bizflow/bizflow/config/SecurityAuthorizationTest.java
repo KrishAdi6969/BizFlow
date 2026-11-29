@@ -29,6 +29,7 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -37,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Exercises the real security filter chain (JWT filter, role rules, rate limiter, 401/403 handlers)
  * against the real controllers, with services mocked out. No database needed.
  */
-@WebMvcTest(controllers = {AuthController.class, EquipmentController.class, OtherExpenseController.class,
+@WebMvcTest(controllers = {AuthController.class, EquipmentController.class, AuditReportController.class, OtherExpenseController.class,
         InventoryController.class, StockController.class, StockHistoryController.class, UserRoleController.class,
         ProcurementAnalysisController.class, ConsumptionAnalysisController.class})
 @Import({SecurityConfig.class, JwtService.class, RestSecurityErrorHandler.class})
@@ -57,6 +58,7 @@ class SecurityAuthorizationTest {
     @MockitoBean private AuthorizationService authorizationService;
     @MockitoBean private GoogleAuthService googleAuthService;
     @MockitoBean private EquipmentService equipmentService;
+    @MockitoBean private AuditReportService auditReportService;
     @MockitoBean private OtherExpenseService otherExpenseService;
     @MockitoBean private InventoryService inventoryService;
     @MockitoBean private StockService stockService;
@@ -149,6 +151,7 @@ class SecurityAuthorizationTest {
             // PLATFORM_ADMIN: full access
             "ROLE_PLATFORM_ADMIN,    /api/v1/admin/users/5/roles,           200",
             "ROLE_PLATFORM_ADMIN,    /api/v1/equipment,                     200",
+            "ROLE_PLATFORM_ADMIN,    /api/v1/audit/reports,                 200",
             "ROLE_PLATFORM_ADMIN,    /api/v1/expenses/others,               200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/categories?businessId=1, 200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/transactions,           200",
@@ -157,6 +160,7 @@ class SecurityAuthorizationTest {
             // BUSINESS_MANAGER: business data, not role management
             "ROLE_BUSINESS_MANAGER,  /api/v1/admin/users/5/roles,           403",
             "ROLE_BUSINESS_MANAGER,  /api/v1/equipment,                     200",
+            "ROLE_BUSINESS_MANAGER,  /api/v1/audit/reports,                 200",
             "ROLE_BUSINESS_MANAGER,  /api/v1/expenses/others,               200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/categories?businessId=1, 200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/transactions,           200",
@@ -165,6 +169,7 @@ class SecurityAuthorizationTest {
             // INVENTORY_MANAGER: inventory only
             "ROLE_INVENTORY_MANAGER, /api/v1/admin/users/5/roles,           403",
             "ROLE_INVENTORY_MANAGER, /api/v1/equipment,                     403",
+            "ROLE_INVENTORY_MANAGER, /api/v1/audit/reports,                 403",
             "ROLE_INVENTORY_MANAGER, /api/v1/expenses/others,               403",
             "ROLE_INVENTORY_MANAGER, /api/inventory/categories?businessId=1, 200",
             "ROLE_INVENTORY_MANAGER, /api/inventory/transactions,           200",
@@ -173,6 +178,7 @@ class SecurityAuthorizationTest {
             // Authenticated but no roles at all
             "NONE,                   /api/v1/admin/users/5/roles,           403",
             "NONE,                   /api/v1/equipment,                     403",
+            "NONE,                   /api/v1/audit/reports,                 403",
             "NONE,                   /api/inventory/categories?businessId=1, 403",
             "NONE,                   /api/inventory/transactions,           403",
             "NONE,                   " + PROCUREMENT + ", 403",
@@ -196,6 +202,19 @@ class SecurityAuthorizationTest {
         mvc.perform(withRoles(post("/api/inventory/categories?businessId=" + BUSINESS_ID), roles)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Dry goods\"}"))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    @ParameterizedTest(name = "{0} deletes audit report = {1}")
+    @CsvSource({
+            "ROLE_PLATFORM_ADMIN,    204",
+            "ROLE_BUSINESS_MANAGER,  204",
+            "ROLE_INVENTORY_MANAGER, 403",
+            "NONE,                   403",
+    })
+    void deleteAuditReport_Should_BeLimitedToBusinessManagers(String role, int expectedStatus) throws Exception {
+        String[] roles = "NONE".equals(role) ? new String[0] : new String[]{role};
+        mvc.perform(withRoles(delete("/api/v1/audit/reports/5"), roles))
                 .andExpect(status().is(expectedStatus));
     }
 

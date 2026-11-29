@@ -4,20 +4,8 @@ import { Text } from 'react-native';
 import { AuditScreen } from '../AuditScreen';
 import { AuditReportsProvider } from '../AuditReports';
 import { AuditButton } from '../auditStyles';
+import { auditReportService } from '../../../services/auditReportService';
 
-jest.mock('../../../services/auditReportService', () => ({
-  auditReportService: {
-    list: jest.fn().mockResolvedValue([
-      {
-        id: 'saved-1',
-        title: 'Quarterly Audit',
-        source: 'pdf',
-        filename: 'Quarterly Audit.pdf',
-        date: '15/01/2026',
-      },
-    ]),
-  },
-}));
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -38,41 +26,109 @@ jest.mock('../../../navigation/routes', () => ({
   }),
 }));
 
+jest.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ token: 'token', businessId: '7' }),
+}));
+
+jest.mock('../../../services/auditReportService', () => ({
+  auditReportService: { list: jest.fn(), createManual: jest.fn() },
+}));
+
+const list = jest.mocked(auditReportService.list);
+
+async function render() {
+  let renderer: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <AuditReportsProvider>
+        <AuditScreen />
+      </AuditReportsProvider>,
+    );
+  });
+  return renderer!;
+}
+
+function texts(renderer: ReactTestRenderer.ReactTestRenderer) {
+  return renderer.root.findAllByType(Text).map(t => t.props.children);
+}
+
 describe('AuditScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    list.mockResolvedValue([]);
   });
 
-  it('renders the saved report list', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
+  it('renders the empty saved report list', async () => {
+    const renderer = await render();
+
+    expect(texts(renderer)).toContain('Audit');
+    expect(texts(renderer)).toContain('Saved reports');
+    expect(texts(renderer)).toContain('No saved reports yet.');
+  });
+
+  it('shows reports saved in the backend and opens their details', async () => {
+    list.mockResolvedValue([
+      {
+        id: '5',
+        source: 'manual',
+        title: 'Q3 audit',
+        date: '01/09/2026',
+        auditor: 'KPMG',
+        findings: '',
+        amount: '',
+      },
+    ]);
+    const renderer = await render();
+
+    expect(texts(renderer)).toContain('Q3 audit');
+    expect(texts(renderer)).not.toContain('No saved reports yet.');
+
+    const report = renderer.root.findAll(
+      node =>
+        node.props.accessibilityRole === 'button' &&
+        typeof node.props.onPress === 'function' &&
+        node.findAllByType(Text).some(t => t.props.children === 'Q3 audit'),
+    )[0];
     await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <AuditReportsProvider>
-          <AuditScreen />
-        </AuditReportsProvider>,
-      );
+      report.props.onPress();
     });
+    expect(mockNavigate).toHaveBeenCalledWith('AuditReportDetails', {
+      reportId: '5',
+    });
+  });
 
-    const root = renderer!.root;
-    const texts = root.findAllByType(Text).map(t => t.props.children);
+  it('shows uploaded PDFs by filename', async () => {
+    list.mockResolvedValue([
+      {
+        id: 'saved-1',
+        title: 'Quarterly Audit',
+        source: 'pdf',
+        filename: 'Quarterly Audit.pdf',
+        uploadedOn: '15/01/2026',
+        date: '',
+        auditor: '',
+        findings: '',
+        amount: '',
+      },
+    ]);
+    const renderer = await render();
 
-    expect(texts).toContain('Audit');
-    expect(texts).toContain('Saved reports');
-    expect(texts).toContain('Quarterly Audit.pdf');
+    expect(texts(renderer)).toContain('Audit');
+    expect(texts(renderer)).toContain('Saved reports');
+    expect(texts(renderer)).toContain('Quarterly Audit.pdf');
+  });
+
+  it('shows the load error instead of an empty list', async () => {
+    list.mockRejectedValue(new Error('Cannot reach the server.'));
+    const renderer = await render();
+
+    expect(texts(renderer)).toContain('Cannot reach the server.');
+    expect(texts(renderer)).not.toContain('No saved reports yet.');
   });
 
   it('opens the upload screen when Upload PDF is pressed', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <AuditReportsProvider>
-          <AuditScreen />
-        </AuditReportsProvider>,
-      );
-    });
-
-    const root = renderer!.root;
-    const button = root
+    const renderer = await render();
+    const button = renderer.root
       .findAllByType(AuditButton)
       .find(item => item.props.title === 'Upload PDF')!;
 

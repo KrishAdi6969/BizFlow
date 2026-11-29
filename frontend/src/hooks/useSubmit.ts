@@ -16,7 +16,7 @@ import { useState } from 'react';
  *
  * const handleDelete = () => {
  *   run(async () => {
- *     await auditService.deleteReport(reportId);
+ *     await auditReportService.remove(reportId);
  *     navigation.goBack();
  *   });
  * };

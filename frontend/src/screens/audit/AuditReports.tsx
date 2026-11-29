@@ -1,37 +1,31 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { SavedAuditReport } from '../../services/auditReportService';
 
-type ManualAuditReport = {
-  id: string;
-  title: string;
-  date: string;
-  source: 'manual';
-  auditor: string;
-  findings: string;
-  amount: string;
-};
+/** A saved report: uploaded as a PDF or entered manually; both come from the backend. */
+export type AuditReport = SavedAuditReport;
 
-export type AuditReport = SavedAuditReport | ManualAuditReport;
-
+/**
+ * Audit reports shared by the audit screens. The Audit screen fills it from the backend
+ * (`setSavedReports`); the manual entry and details screens add and remove reports.
+ */
 const AuditReportsContext = createContext<{
   reports: AuditReport[];
-  setSavedReports: (reports: SavedAuditReport[]) => void;
-  addReport: (report: ManualAuditReport) => void;
+  setSavedReports: (reports: AuditReport[]) => void;
+  addReport: (report: AuditReport) => void;
   deleteReport: (id: string) => void;
 } | null>(null);
 
 export function AuditReportsProvider({ children }: { children: ReactNode }) {
-  const [savedReports, setSavedReports] = useState<SavedAuditReport[]>([]);
-  const [manualReports, setManualReports] = useState<ManualAuditReport[]>([]);
+  const [reports, setSavedReports] = useState<AuditReport[]>([]);
 
   return (
     <AuditReportsContext.Provider
       value={{
-        reports: [...manualReports, ...savedReports],
+        reports,
         setSavedReports,
-        addReport: report => setManualReports(current => [report, ...current]),
+        addReport: report => setSavedReports(current => [report, ...current]),
         deleteReport: id =>
-          setManualReports(current =>
+          setSavedReports(current =>
             current.filter(report => report.id !== id),
           ),
       }}
