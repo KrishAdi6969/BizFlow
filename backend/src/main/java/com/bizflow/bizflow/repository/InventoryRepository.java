@@ -56,4 +56,7 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
 
     boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCaseAndIdNot(Long businessId, String name, String sku,
                                                                                String unit, Long id);
+
+    /** Every item of the business, alphabetical. */
+    List<Inventory> findByBusinessIdOrderByNameAsc(Long businessId);
 }

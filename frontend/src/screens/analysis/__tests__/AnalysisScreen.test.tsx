@@ -63,6 +63,19 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ProcurementSpending');
   });
 
+  it('opens Forecasting', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Forecasting')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Forecast');
+  });
+
   it('opens Anomalies', async () => {
     const root = await render();
     const option = root
@@ -97,6 +110,7 @@ describe('AnalysisScreen', () => {
         o => ![
             'Procurement spending',
             'Stock consumption',
+            'Forecasting',
             'Anomalies',
           ].includes(o.props.title),
       );

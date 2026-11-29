@@ -5,6 +5,7 @@ import com.bizflow.bizflow.dto.PurchaseRecord;
 import com.bizflow.bizflow.dto.DailyConsumption;
 import com.bizflow.bizflow.dto.ItemConsumptionTotal;
 import com.bizflow.bizflow.dto.ItemUnitCost;
+import com.bizflow.bizflow.dto.ItemUsageStats;
 import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.entity.StockTransaction;
 import com.bizflow.bizflow.enums.StockTransactionType;
@@ -100,6 +101,27 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
         """)
     Optional<PurchaseRecord> findPurchaseRecord(@Param("businessId") Long businessId,
                                                 @Param("transactionId") Long transactionId);
+
+    /**
+     * Per item with any stock movement up to {@code to}: quantity removed and number of removals on or after
+     * {@code from}, and the date of its first movement ever.
+     */
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.ItemUsageStats(
+                t.item.id,
+                SUM(CASE WHEN t.type = com.bizflow.bizflow.enums.StockTransactionType.REMOVE
+                          AND t.transactionDate >= :from THEN -t.quantityChange ELSE 0 END),
+                SUM(CASE WHEN t.type = com.bizflow.bizflow.enums.StockTransactionType.REMOVE
+                          AND t.transactionDate >= :from THEN 1L ELSE 0L END),
+                MIN(t.transactionDate))
+        FROM StockTransaction t
+        WHERE t.businessId = :businessId
+          AND t.transactionDate <= :to
+        GROUP BY t.item.id
+        """)
+    List<ItemUsageStats> usageStats(@Param("businessId") Long businessId,
+                                    @Param("from") LocalDate from,
+                                    @Param("to") LocalDate to);
 
     /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
     @Query("""

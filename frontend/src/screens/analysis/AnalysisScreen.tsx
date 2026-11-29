@@ -12,9 +12,9 @@ type Report = {
 const REPORTS: Report[] = [
   { title: 'Procurement spending', route: 'ProcurementSpending' },
   { title: 'Stock consumption', route: 'StockConsumption' },
-  // TODO: add each route once its screen exists
-  { title: 'Forecasting' },
+  { title: 'Forecasting', route: 'Forecast' },
   { title: 'Anomalies', route: 'Anomalies' },
+  // TODO: add each route once its screen exists
   { title: 'Supplier comparison' },
   { title: 'Equipment reference' },
 ];
@@ -30,7 +30,8 @@ export function AnalysisScreen() {
     if (
       report.route === 'ProcurementSpending' ||
       report.route === 'StockConsumption' ||
-      report.route === 'Anomalies'
+      report.route === 'Anomalies' ||
+      report.route === 'Forecast'
     ) {
       navigation.navigate(report.route);
     }
