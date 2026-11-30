@@ -1,156 +1,120 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# BizFlow Frontend (React Native / TypeScript)
 
-# Getting Started
+*[← Back to Project Root README](../README.md)*
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+React Native 0.87 (TypeScript) mobile client for BizFlow, supporting Android phones and responsive tablet split-pane layouts.
 
-## Step 1: Start Metro
+## Table of Contents
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+- [Running the application](#running-the-application)
+  - [1. Prerequisites & Installation](#1-prerequisites--installation)
+  - [2. Environment Configuration](#2-environment-configuration)
+  - [3. Install Dependencies & Start Metro](#3-install-dependencies--start-metro)
+  - [4. Build & Run on Android](#4-build--run-on-android)
+- [Testing, Linting & Type Checking](#testing-linting--type-checking)
+- [Module API Integration Notes](#module-api-integration-notes)
+  - [Expenses API Integration](#expenses-api-integration)
+  - [Equipment API Integration](#equipment-api-integration)
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+---
 
-```sh
-# Using npm
-npm start
+## Running the application
 
-# OR using Yarn
-yarn start
+### 1. Prerequisites & Installation
+
+| Tool | Required Version | Install Command (macOS) | Install (Windows / Linux) | Verify Command |
+| :--- | :--- | :--- | :--- | :--- |
+| **Node.js & npm** | **Node `>= 22.13`** *(required by React Native 0.87)* | `brew install node@22` or `nvm install 22` | `nvm install 22` ([nvm-windows](https://github.com/coreybutler/nvm-windows) / [nvm](https://github.com/nvm-sh/nvm)) | `node -v && npm -v` |
+| **Watchman** *(macOS)* | Latest | `brew install watchman` | N/A | `watchman -v` |
+| **Android Studio & SDK** | Android SDK 34+, JDK 17/21 | `brew install --cask android-studio` and configure `ANDROID_HOME` | Install [Android Studio](https://developer.android.com/studio) and set `ANDROID_HOME` | `adb version` |
+
+For full React Native Android environment setup details, see the official [React Native Environment Setup guide](https://reactnative.dev/docs/set-up-your-environment).
+
+### 2. Environment Configuration
+
+Create `frontend/.env` from `frontend/.env.example`:
+
+```bash
+cd frontend
+cp .env.example .env
 ```
 
-## Step 2: Build and run your app
+Configure the variables in `.env`:
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+```env
+BIZ_URL=http://localhost:9090
+GOOGLE_WEB_CLIENT_ID=
+```
 
-### Android
+- `BIZ_URL` defaults to port `9090`. Android emulators automatically map `localhost` to `10.0.2.2` inside `authService`.
+- Leave `GOOGLE_WEB_CLIENT_ID` empty until a Google OAuth Web client ID is configured; the app then displays `"Google sign-in isn't configured yet."` gracefully. For Android Google Sign-In, also register an Android OAuth client in Google Cloud Console with the app package name and debug/release keystore SHA-1.
+- Separate `.env.dev` and `.env.prod` files can be used with `npm run start:dev` and `npm run start:prod`.
 
-```sh
-# Using npm
+### 3. Install Dependencies & Start Metro
+
+From the `frontend/` directory:
+
+```bash
+npm install
+```
+
+Start the **Metro** bundler for the desired environment:
+
+```bash
+npm start            # Uses .env (local backend)
+# npm run start:dev  # Uses .env.dev
+# npm run start:prod # Uses .env.prod
+```
+
+### 4. Build & Run on Android
+
+With Metro running and an Android emulator booted (or a USB-debugging device connected), open a new terminal in `frontend/` and run:
+
+```bash
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
+To force a full reload on Android, press `R` twice or open the Dev Menu (`Ctrl + M` on Windows/Linux, `Cmd + M` on macOS) and select **Reload**.
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+---
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## Testing, Linting & Type Checking
 
-```sh
-bundle install
+From the `frontend/` directory:
+
+```bash
+# ESLint check
+npm run lint
+
+# TypeScript strict type check
+npx tsc --noEmit
+
+# Run Jest test suites
+npm test -- --ci --watchAll=false
 ```
 
-Then, and every time you update your native dependencies, run:
+---
 
-```sh
-bundle exec pod install
-```
+## Module API Integration Notes
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+### Expenses API Integration
 
-```sh
-# Using npm
-npm run ios
+Inventory and Maintenance expenses load business-scoped data via `authService.authenticatedFetch` (JWT and `BUSINESS_ID` headers):
 
-# OR using Yarn
-yarn ios
-```
+- **Inventory list:** `GET /api/v1/expenses?category=INVENTORY&month=YYYY-MM`
+- **Maintenance list:** `GET /api/v1/expenses?category=MAINTENANCE` (all repair dates)
+- **Item dropdown:** `GET /api/v1/expenses/options/inventory` (ID, name, quantity)
+- **Equipment dropdown:** `GET /api/v1/expenses/options/equipment` (ID, name)
+- **Save inventory:** `POST /api/v1/expenses/inventory` (`inventoryItemId`, `unitCost`, `purchaseDate`)
+- **Save maintenance:** `POST /api/v1/expenses/maintenance` (`equipmentId`, `repairDate`, `amount`, `description`)
+- **Edit expense:** `PUT /api/v1/expenses/{id}`
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+Forms display `DD/MM/YYYY` and submit ISO `YYYY-MM-DD` dates. Inventory quantity is read-only (the backend recalculates and stores the total; the UI shows a preview). Lists and dropdowns include loading, retry, empty, and error states, abort in-flight requests on screen exit, and time out after 15 seconds. Failed saves preserve user inputs.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+### Equipment API Integration
 
-## Step 3: Modify your app
+Open **Home → Equipment** after logging in. The screen calls `GET /api/v1/equipment` on entry and after each save, and `POST /api/v1/equipment` with `name`, `company`, and `cost` using the same JWT/`BUSINESS_ID` auth helper and 15-second timeout:
 
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
-
-## Expenses API integration
-
-Inventory and Maintenance now load real business-scoped data using the existing
-`authService.authenticatedFetch` (JWT and BUSINESS_ID headers). Configure the
-backend host with the existing `BIZ_URL` environment value; the default port is
-9090 and Android emulator localhost is mapped to 10.0.2.2 by the auth service.
-
-- Inventory: `GET /api/v1/expenses?category=INVENTORY&month=YYYY-MM`.
-- Maintenance: `GET /api/v1/expenses?category=MAINTENANCE` (all repair dates).
-- Item dropdown: `GET /api/v1/expenses/options/inventory` (ID, name, quantity).
-- Equipment dropdown: `GET /api/v1/expenses/options/equipment` (ID, name).
-- Save inventory: `POST /api/v1/expenses/inventory` with inventoryItemId,
-  unitCost, and purchaseDate.
-- Save maintenance: `POST /api/v1/expenses/maintenance` with equipmentId,
-  repairDate, amount, and description.
-
-Forms display DD/MM/YYYY but send ISO YYYY-MM-DD dates. Inventory quantity is
-read-only; the backend reads current quantity again and calculates the stored
-total. The on-screen calculation is a preview. Successful inventory saves select
-the returned purchase month. Both forms return only after the server confirms
-saving; the list reloads when it regains focus. Failed saves preserve inputs.
-Dropdowns and lists include loading, retry, empty, and error states. List and
-dropdown requests are aborted when leaving screens; API requests time out after
-15 seconds.
-
-Local verification:
-
-1. Start the backend and database, then sign in with an existing business account.
-2. Open Home > Expenses. Compare Inventory's selected month and Maintenance's
-   all-date list against the API responses.
-3. Add inventory expense: verify the dropdown quantity is read-only, save a
-   positive cost and valid purchase date, and confirm the returned total.
-4. Add maintenance expense: select equipment, enter date, amount, and description,
-   save, and verify the new record and read-only repair date in the list.
-5. Leave and reopen Expenses to verify persistence. Test an empty inventory or
-   equipment list, network errors and Retry, invalid dates, and zero amounts.
-
-The existing Others API, History, and owner/manager access checks from development
-are preserved. Backend tests and files are not modified by this frontend change.
-
-## Equipment API integration
-
-Open Home > Equipment after logging in with a business account. The screen uses
-`GET /api/v1/equipment` on entry and after a successful save, and
-`POST /api/v1/equipment` with name, company, and cost. Both use the same existing
-JWT and BUSINESS_ID authentication helper as expenses.
-
-Name and Company are required and limited to 50 and 255 characters. Cost must
-be positive with at most 13 integer digits and two decimal places. Failed saves
-preserve entered values and display the server error; successful saves clear the
-form and refresh the saved list. Equipment remains in the backend database after
-leaving the screen or restarting the app. Empty/loading/error/retry states are
-provided, with the same 15-second timeout as expenses.
-
-To verify locally, save equipment, leave and reopen the screen, and confirm it
-remains. Then open Expenses > Maintenance > Add maintenance expense and confirm
-the equipment appears in the API-loaded dropdown. Test zero costs and overlong
-names, then stop the backend to verify errors and Retry.
+- `name` (max 50 chars) and `company` (max 255 chars) are required.
+- `cost` must be positive with at most 13 integer digits and 2 decimal places.
+- Successful saves clear the form and refresh the list; failed saves preserve entered values and show the server error.
