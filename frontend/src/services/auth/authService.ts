@@ -22,7 +22,7 @@ import {
  * On Android emulator, change localhost to 10.0.2.2 so it connects.
  */
 export function getApiBaseUrl(): string {
-  let url = (BIZ_URL || "http://192.168.2.190:9090").trim();
+  let url = (BIZ_URL || "http://localhost:9090").trim();
   url = url.replace(/\/+$/, '');
 
   if (Platform.OS === 'android') {
