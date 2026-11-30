@@ -11,4 +11,6 @@ public interface InventoryCategoryRepository extends JpaRepository<InventoryCate
     List<InventoryCategory> findByBusinessIdOrderByName(Long businessId);
 
     Optional<InventoryCategory> findByIdAndBusinessId(Long id, Long businessId);
+
+    boolean existsByBusinessIdAndNameIgnoreCase(Long businessId, String name);
 }

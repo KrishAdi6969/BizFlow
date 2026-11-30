@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { Screen } from '../../components/Screen';
 import { SelectField } from '../../components/SelectField';
 import { TextField } from '../../components/TextField';
+import { TextLink } from '../../components/TextLink';
 import { useAuth } from '../../context/AuthContext';
 import {
   Auth,
@@ -60,13 +61,15 @@ export function AddEditItem() {
   [signOut],
   );
 
-  // Load categories for the dropdown
-  useEffect(() => {
-    if (!auth) return;
-    fetchCategories(auth)
-      .then(list => setCategories(Array.isArray(list) ? list : []))
-      .catch(handleApiError);
-  }, [auth, handleApiError]);
+  // Load categories for the dropdown, again on return from the Categories screen so new ones show up
+  useFocusEffect(
+    useCallback(() => {
+      if (!auth) return;
+      fetchCategories(auth)
+        .then(list => setCategories(Array.isArray(list) ? list : []))
+        .catch(handleApiError);
+    }, [auth, handleApiError]),
+  );
 
   // Edit mode: fill the form from the API
   useEffect(() => {
@@ -147,6 +150,11 @@ export function AddEditItem() {
         options={categoryOptions}
         onChange={setCategory}
       />
+      <TextLink
+        title="+ Add category"
+        onPress={() => navigation.navigate('Categories')}
+        style={styles.addCategory}
+      />
 
       {/* SKU and unit together describe one pack, e.g. 1 + kg = a 1 kg bag */}
       <View style={styles.pack}>
@@ -203,4 +211,5 @@ const styles = StyleSheet.create({
   pack: { flexDirection: 'row', gap: spacing.sm },
   sku: { flex: 3 },
   unit: { flex: 2 },
+  addCategory: { marginTop: -spacing.xs, marginBottom: spacing.md },
 });

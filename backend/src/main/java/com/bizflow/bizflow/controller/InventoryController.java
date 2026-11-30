@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.CategoryRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.dto.InventoryItemResponse;
 import com.bizflow.bizflow.dto.InventoryRow;
@@ -50,6 +51,12 @@ public class InventoryController {
         return categoryRepo.findByBusinessIdOrderByName(businessId).stream()
                 .map(c -> new OptionResponse(c.getId(), c.getName()))
                 .toList();
+    }
+
+    @PostMapping("/categories")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OptionResponse createCategory(@RequestParam Long businessId, @Valid @RequestBody CategoryRequest req) {
+        return inventoryService.createCategory(businessId, req);
     }
 
     @GetMapping("/items/{id}")

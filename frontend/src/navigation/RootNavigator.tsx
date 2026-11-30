@@ -25,6 +25,7 @@ import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { ExpenseHistoryScreen } from '../screens/expenses/ExpenseHistoryScreen';
 import { RootStackParamList } from './routes';
 import { InventoryList } from '../screens/Inventory/InventoryList';
+import { Categories } from '../screens/Inventory/Categories';
 import { InventoryItemDetail } from '../screens/Inventory/InventoryItemDetail';
 import { AddEditItem } from '../screens/Inventory/AddEditItem';
 import { ReceiveStock } from '../screens/Inventory/ReceiveStock';
@@ -105,6 +106,7 @@ export function RootNavigator() {
                 />
 
                 <Stack.Screen name="InventoryList" component={InventoryList} />
+                <Stack.Screen name="Categories" component={Categories} />
                 <Stack.Screen name="ItemDetail" component={InventoryItemDetail} />
                 <Stack.Screen name="AddEditItem" component={AddEditItem} />
                 <Stack.Screen name="ReceiveStock" component={ReceiveStock} />

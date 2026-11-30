@@ -161,6 +161,13 @@ export function InventoryList() {
             onPress={() => navigation.navigate('InventoryHistory')}
           />
         </View>
+        <View style={styles.add}>
+          <Button
+            title="Categories"
+            variant="outline"
+            onPress={() => navigation.navigate('Categories')}
+          />
+        </View>
       </Screen>
 
       {/* Modal sits outside Screen so it isn't inside the ScrollView */}
