@@ -2,10 +2,10 @@ import { EquipmentScreen } from '../screens/equipment/EquipmentScreen';
 import { AddMaintenanceExpenseScreen } from '../screens/expenses/AddMaintenanceExpenseScreen';
 import { ExpensesProvider } from '../context/ExpensesContext';
 import { AddInventoryExpenseScreen } from '../screens/expenses/AddInventoryExpenseScreen';
+import { EditExpenseScreen } from '../screens/expenses/EditExpenseScreen';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
-import { GoogleSignUpScreen } from '../screens/auth/GoogleSignUpScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { NewPasswordScreen } from '../screens/auth/NewPasswordScreen';
 import { ResetPasswordScreen } from '../screens/auth/ResetPasswordScreen';
@@ -16,6 +16,7 @@ import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { NotificationHistoryScreen } from '../screens/settings/NotificationHistoryScreen';
 import { AnalysisScreen } from '../screens/analysis/AnalysisScreen';
 import { ProcurementSpendingScreen } from '../screens/analysis/ProcurementSpendingScreen';
+import { StockConsumptionScreen } from '../screens/analysis/StockConsumptionScreen';
 import { AuditScreen } from '../screens/audit/AuditScreen';
 import { AuditReportsProvider } from '../screens/audit/AuditReports';
 import { AuditUploadScreen } from '../screens/audit/AuditUploadScreen';
@@ -85,6 +86,7 @@ export function RootNavigator() {
                 name="ProcurementSpending"
                 component={ProcurementSpendingScreen}
               />
+                <Stack.Screen name="StockConsumption" component={StockConsumptionScreen} />
 
                 <Stack.Screen name="Audit" component={AuditScreen} />
                 <Stack.Screen name="AuditUpload" component={AuditUploadScreen} />
@@ -104,6 +106,10 @@ export function RootNavigator() {
                   name="AddInventoryExpense"
                   component={AddInventoryExpenseScreen}
                 />
+                <Stack.Screen
+                  name="EditExpense"
+                  component={EditExpenseScreen}
+                />
 
                 <Stack.Screen name="InventoryList" component={InventoryList} />
                 <Stack.Screen name="Categories" component={Categories} />
@@ -118,10 +124,6 @@ export function RootNavigator() {
               <>
                 <Stack.Screen name="Login" component={LoginScreen} />
                 <Stack.Screen name="SignUp" component={SignUpScreen} />
-                <Stack.Screen
-                  name="GoogleSignUp"
-                  component={GoogleSignUpScreen}
-                />
                 <Stack.Screen
                   name="ResetPassword"
                   component={ResetPasswordScreen}

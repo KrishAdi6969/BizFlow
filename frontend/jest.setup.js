@@ -7,6 +7,8 @@ jest.mock(
   '@env',
   () => ({
     BIZ_URL: 'http://localhost:9090',
+    GOOGLE_WEB_CLIENT_ID: '',
+    GOOGLE_IOS_CLIENT_ID: '',
   }),
   { virtual: true },
 );

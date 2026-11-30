@@ -22,6 +22,21 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<!--
+		Google Sign-In redirect URL scheme. PLACEHOLDER until the iOS OAuth client exists:
+		replace it with the "reversed client ID" of GOOGLE_IOS_CLIENT_ID, i.e. for
+		1234-abcd.apps.googleusercontent.com use com.googleusercontent.apps.1234-abcd
+		(see .env.example). Google sign-in stays disabled while GOOGLE_IOS_CLIENT_ID is empty.
+	-->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.825578183219-adpisn59v0jqgcfjl82jqes65m27f5f4</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>

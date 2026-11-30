@@ -193,4 +193,31 @@
             <dropTable tableName="alerts"/>
         </rollback>
     </changeSet>
+
+    <!-- Google sign-in: link users to their Google account ("sub"); Google-only users have no password yet -->
+    <changeSet id="add-google_sub-and-nullable-password-to-users-table" author="flora.egwu">
+        <addColumn tableName="users">
+            <column name="google_sub" type="VARCHAR(255)"/>
+        </addColumn>
+        <addUniqueConstraint tableName="users" columnNames="google_sub" constraintName="uq_users_google_sub"/>
+        <dropNotNullConstraint tableName="users" columnName="password" columnDataType="VARCHAR(255)"/>
+        <rollback>
+            <!-- Fails if Google-only users without a password exist; set or remove them first -->
+            <addNotNullConstraint tableName="users" columnName="password" columnDataType="VARCHAR(255)"/>
+            <dropUniqueConstraint tableName="users" constraintName="uq_users_google_sub"/>
+            <dropColumn tableName="users" columnName="google_sub"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="add-business-type-date-index-to-inventory_transactions" author="flora.egwu">
+        <comment>Stock consumption analysis filters removals by business and transaction date range.</comment>
+        <createIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date">
+            <column name="business_id"/>
+            <column name="type"/>
+            <column name="transaction_date"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

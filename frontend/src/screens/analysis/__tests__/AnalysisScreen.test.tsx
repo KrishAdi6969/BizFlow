@@ -63,11 +63,24 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ProcurementSpending');
   });
 
+  it('opens Stock consumption', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Stock consumption')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('StockConsumption');
+  });
+
   it('does not navigate for reports that are not built yet', async () => {
     const root = await render();
     const others = root
       .findAllByType(ListOption)
-      .filter(o => o.props.title !== 'Procurement spending');
+      .filter(o => !['Procurement spending', 'Stock consumption'].includes(o.props.title));
 
     await ReactTestRenderer.act(async () => {
       others.forEach(o => o.props.onPress());

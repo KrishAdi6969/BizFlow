@@ -65,6 +65,11 @@ export type LinkedCategory = 'Inventory' | 'Maintenance';
 export type InventoryOption = { id: number; name: string; quantity: number };
 export type EquipmentOption = { id: number; name: string };
 const root = '/api/v1/expenses';
+type ExpenseUpdate = { expenseDate: string } & (
+  | { category: 'Inventory'; unitCost: number }
+  | { category: 'Maintenance'; amount: number; description: string }
+  | { category: 'Others'; amount: number }
+);
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object') {
@@ -113,25 +118,38 @@ function expense(value: unknown): Expense {
   }
   const name = text(item.name);
   const date = displayDate(text(item.expenseDate));
+  const inventory =
+    category === 'Inventory'
+      ? { quantity: number(item.quantity), unitCost: number(item.unitCost) }
+      : undefined;
   return {
     id: String(number(item.id)),
     category,
     name,
     month: text(item.month),
     amount: number(item.amount),
-    description:
-      category === 'Inventory'
-        ? `${name}   ${number(item.quantity)} x ${number(item.unitCost).toFixed(
-            2,
-          )}`
-        : text(item.description),
-    ...(category === 'Inventory'
-      ? { purchaseDate: date }
+    description: inventory
+      ? `${name}   ${inventory.quantity} x ${inventory.unitCost.toFixed(2)}`
+      : text(item.description),
+    ...(inventory
+      ? { purchaseDate: date, ...inventory }
       : { repairDate: date, equipmentId: String(number(item.equipmentId)) }),
   };
 }
 export const expenseService = {
   ...legacyExpenseService,
+  async update(
+    id: string,
+    { category, ...body }: ExpenseUpdate,
+  ): Promise<void> {
+    await requestJson(
+      `${root}/${category.toUpperCase()}/${encodeURIComponent(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      },
+    );
+  },
   async list(
     category: LinkedCategory,
     month?: string,

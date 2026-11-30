@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { authService } from '../services/auth/authService';
 import { isTokenExpired } from '../utils/jwt';
 
 export type UserRole =
@@ -41,7 +42,7 @@ type AuthContextValue = {
     token?: string,
     businessId?: string,
   ) => Promise<void> | void;
-  /** Clears session state and returns user to the Login screen. */
+  /** Clears session state (and any Google sign-in) and returns user to the Login screen. */
   signOut: () => Promise<void> | void;
   /** Updates current user account information. */
   updateUser: (updates: Partial<AuthUser>) => Promise<void> | void;
@@ -172,6 +173,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setToken(null);
         setBusinessId(null);
+        // Safety net (signInWithGoogle already signs out after the token exchange).
+        // Best effort, never throws: the next Google sign-in shows the account picker.
+        authService.signOutOfGoogle();
 
         try {
           await Promise.all([
