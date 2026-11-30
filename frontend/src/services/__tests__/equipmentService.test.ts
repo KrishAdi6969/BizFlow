@@ -57,3 +57,22 @@ test('surfaces equipment errors and rejects malformed records', async () => {
     'Invalid equipment API response',
   );
 });
+
+test('reads the latest repair date and records a new one', async () => {
+  respond([{ ...saved, lastRepairDate: '2026-11-15' }, { ...saved, id: 2, lastRepairDate: null }]);
+  await expect(equipmentService.list()).resolves.toEqual([
+    { ...saved, cost: 120, lastRepairDate: '2026-11-15' },
+    { ...saved, id: 2, cost: 120 },
+  ]);
+  respond({ ...saved, lastRepairDate: '2026-11-20' });
+  await expect(
+    equipmentService.updateRepairDate(1, '2026-11-20'),
+  ).resolves.toMatchObject({ lastRepairDate: '2026-11-20' });
+  expect(mockFetch).toHaveBeenLastCalledWith(
+    `${API_BASE_URL}/api/v1/equipment/1/repair-date`,
+    expect.objectContaining({
+      method: 'PUT',
+      body: JSON.stringify({ repairDate: '2026-11-20' }),
+    }),
+  );
+});

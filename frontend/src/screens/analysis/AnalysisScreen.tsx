@@ -16,7 +16,7 @@ const REPORTS: Report[] = [
   { title: 'Anomalies', route: 'Anomalies' },
   // TODO: add each route once its screen exists
   { title: 'Supplier comparison' },
-  { title: 'Equipment reference' },
+  { title: 'Equipment reference', route: 'EquipmentReference' },
 ];
 
 /**
@@ -31,7 +31,8 @@ export function AnalysisScreen() {
       report.route === 'ProcurementSpending' ||
       report.route === 'StockConsumption' ||
       report.route === 'Anomalies' ||
-      report.route === 'Forecast'
+      report.route === 'Forecast' ||
+      report.route === 'EquipmentReference'
     ) {
       navigation.navigate(report.route);
     }

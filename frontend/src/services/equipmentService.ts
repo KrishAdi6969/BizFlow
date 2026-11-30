@@ -5,8 +5,10 @@ export type Equipment = {
   name: string;
   company: string;
   cost: number;
+  /** Latest repair/maintenance date (`YYYY-MM-DD`), if one has been recorded. */
+  lastRepairDate?: string;
 };
-export type CreateEquipment = Omit<Equipment, 'id'>;
+export type CreateEquipment = Omit<Equipment, 'id' | 'lastRepairDate'>;
 const root = '/api/v1/equipment';
 function equipment(value: unknown): Equipment {
   if (
@@ -22,7 +24,10 @@ function equipment(value: unknown): Equipment {
     (typeof value.cost !== 'number' && typeof value.cost !== 'string') ||
     value.cost === '' ||
     !Number.isFinite(Number(value.cost)) ||
-    Number(value.cost) <= 0
+    Number(value.cost) <= 0 ||
+    ('lastRepairDate' in value &&
+      value.lastRepairDate != null &&
+      typeof value.lastRepairDate !== 'string')
   ) {
     throw new Error('Invalid equipment API response. Please try again.');
   }
@@ -31,6 +36,9 @@ function equipment(value: unknown): Equipment {
     name: value.name,
     company: value.company,
     cost: Number(value.cost),
+    ...('lastRepairDate' in value && typeof value.lastRepairDate === 'string'
+      ? { lastRepairDate: value.lastRepairDate }
+      : {}),
   };
 }
 export const equipmentService = {
@@ -40,6 +48,18 @@ export const equipmentService = {
       throw new Error('Invalid equipment API list.');
     }
     return data.map(equipment);
+  },
+  /**
+   * Records the latest repair/maintenance date (Analysis > Equipment reference).
+   * @param repairDate `YYYY-MM-DD`
+   */
+  async updateRepairDate(id: number, repairDate: string): Promise<Equipment> {
+    return equipment(
+      await requestJson(`${root}/${id}/repair-date`, {
+        method: 'PUT',
+        body: JSON.stringify({ repairDate }),
+      }),
+    );
   },
   async create(entry: CreateEquipment): Promise<Equipment> {
     return equipment(

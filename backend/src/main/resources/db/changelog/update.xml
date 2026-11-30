@@ -281,4 +281,14 @@
             <dropTable tableName="anomaly_review"/>
         </rollback>
     </changeSet>
+
+    <changeSet id="add-last_repair_date-to-equipments" author="somasundaram.ramasamy">
+        <comment>Latest repair/maintenance date recorded on the Analysis page; maintenance expenses use it.</comment>
+        <addColumn tableName="equipments">
+            <column name="last_repair_date" type="DATE"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="equipments" columnName="last_repair_date"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

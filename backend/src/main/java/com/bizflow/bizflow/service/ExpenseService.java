@@ -14,6 +14,8 @@ public interface ExpenseService {
     List<EquipmentExpenseOption> equipmentOptions(String email);
     ExpenseResponse createMaintenance(String email, CreateMaintenanceExpenseRequest request);
     List<ExpenseResponse> list(String email, ExpenseCategory category, String month);
+    /** Months ({@code YYYY-MM}, newest first) in which the user's business has any expense. */
+    List<String> months(String email);
     List<InventoryExpenseOption> inventoryOptions(String email);
     ExpenseResponse createInventory(String email, CreateInventoryExpenseRequest request);
 }

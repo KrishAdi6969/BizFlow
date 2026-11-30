@@ -1,4 +1,4 @@
-import { expenseService, apiDate } from '../../services/expenseService';
+import { expenseService } from '../../services/expenseService';
 import { useApiResource } from '../../hooks/useApiResource';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import {
@@ -9,13 +9,12 @@ import {
   TextField,
 } from '../../components';
 import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
-import {
-  validatePurchaseDate,
-  validateUnitCost,
-} from '../../utils/expenseValidation';
+import { validateUnitCost } from '../../utils/expenseValidation';
 import { validateRequired } from '../../utils/validation';
+import { colors, fontSize, spacing } from '../../theme';
 
 export function AddMaintenanceExpenseScreen() {
   const load = useCallback(
@@ -30,9 +29,8 @@ export function AddMaintenanceExpenseScreen() {
   const saving = useRef(false);
   const navigation = useAppNavigation();
   const { field, handleSubmit, submitting, submitError } = useForm(
-    { repairDate: '', amount: '', description: '' },
+    { amount: '', description: '' },
     values => ({
-      repairDate: validatePurchaseDate(values.repairDate),
       amount: validateUnitCost(values.amount),
       description:
         validateRequired(values.description, 'Description') ||
@@ -59,13 +57,19 @@ export function AddMaintenanceExpenseScreen() {
             }))}
             onChange={setEquipmentId}
           />
+          {/* Filled from Analysis > Equipment reference; not editable here. */}
           <TextField
-            label="Repair date"
-            placeholder="DD/MM/YYYY"
-            maxLength={10}
-            keyboardType="numbers-and-punctuation"
-            {...field('repairDate')}
+            label="Latest repair date"
+            value={item.lastRepairDate ?? 'Not recorded'}
+            editable={false}
+            accessibilityState={{ disabled: true }}
           />
+          {!item.lastRepairDate && (
+            <Text style={styles.notice}>
+              Record the latest repair date for {item.name} in Analysis &gt;
+              Equipment reference before adding a maintenance expense.
+            </Text>
+          )}
           <TextField
             label="Amount"
             placeholder="0.00"
@@ -76,15 +80,15 @@ export function AddMaintenanceExpenseScreen() {
           <Button
             title="Save"
             loading={submitting}
+            disabled={!item.lastRepairDate}
             onPress={handleSubmit(async values => {
-              if (saving.current) {
+              if (saving.current || !item.lastRepairDate) {
                 return;
               }
               saving.current = true;
               try {
                 await expenseService.createMaintenance({
                   equipmentId: item.id,
-                  repairDate: apiDate(values.repairDate),
                   amount: Number(values.amount),
                   description: values.description.trim(),
                 });
@@ -100,3 +104,11 @@ export function AddMaintenanceExpenseScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  notice: {
+    color: colors.muted,
+    fontSize: fontSize.small,
+    marginBottom: spacing.md,
+  },
+});

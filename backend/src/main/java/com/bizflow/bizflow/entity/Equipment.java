@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "equipments")
@@ -24,4 +25,8 @@ public class Equipment extends BaseEntity {
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
+
+    /** Latest repair/maintenance date, set from the Analysis page. Null until one is recorded. */
+    @Column(name = "last_repair_date")
+    private LocalDate lastRepairDate;
 }

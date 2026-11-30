@@ -18,6 +18,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
             Long businessId, ExpenseCategory category, LocalDate start, LocalDate end);
 
+    @Query("SELECT DISTINCT e.expenseDate FROM Expense e WHERE e.businessId = :businessId")
+    List<LocalDate> findDistinctExpenseDatesByBusinessId(@Param("businessId") Long businessId);
+
     @Query("SELECT new com.bizflow.bizflow.dto.CategoryDto(e.category, SUM(e.amount)) FROM Expense e where e.businessId = :businessId and e.expenseDate >= :startDate and e.expenseDate <= :endDate GROUP BY e.category")
     List<CategoryDto> getHistoryDetails(@Param("businessId") Long businessId, @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 }

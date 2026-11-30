@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -42,11 +43,13 @@ public class ExpenseServiceImpl implements ExpenseService {
         Long userId = authRepository.findUserByEmailAndEnabled(email, true)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
                 .getId();
-        if (request.repairDate().getYear() < 1900 || request.repairDate().getYear() > 9999) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Repair date must be between years 1900 and 9999.");
-        }
         var equipment = equipmentRepository.findByIdAndBusinessId(request.equipmentId(), businessId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment was not found."));
+        // The repair date is not editable on the Expense page: it always comes from the Analysis page.
+        if (equipment.getLastRepairDate() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Record the latest repair date for this equipment on the Analysis page first.");
+        }
         Expense expense = new Expense();
         expense.setBusinessId(businessId);
         expense.setUserId(userId);
@@ -55,7 +58,7 @@ public class ExpenseServiceImpl implements ExpenseService {
         expense.setName(equipment.getName());
         expense.setDescription(request.description());
         expense.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
-        expense.setExpenseDate(request.repairDate());
+        expense.setExpenseDate(equipment.getLastRepairDate());
         return ExpenseResponse.from(expenseRepository.saveAndFlush(expense));
     }
 
@@ -65,18 +68,22 @@ public class ExpenseServiceImpl implements ExpenseService {
         if (category == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expense category is required.");
         }
-        List<Expense> expenses;
-        if (month == null) {
-            expenses = expenseRepository.findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(businessId, category);
-        } else {
-            if (!month.matches("\\d{4}-(0[1-9]|1[0-2])") || Integer.parseInt(month.substring(0, 4)) < 1900) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Month must use YYYY-MM format, from year 1900 onward.");
-            }
-            YearMonth selected = YearMonth.parse(month);
-            expenses = expenseRepository.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
-                    businessId, category, selected.atDay(1), selected.atEndOfMonth());
-        }
+        YearMonth selected = ExpenseMonth.parse(month);
+        List<Expense> expenses = selected == null
+                ? expenseRepository.findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(businessId, category)
+                : expenseRepository.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+                        businessId, category, selected.atDay(1), selected.atEndOfMonth());
         return expenses.stream().map(ExpenseResponse::from).toList();
+    }
+
+    @Override
+    public List<String> months(String email) {
+        return expenseRepository.findDistinctExpenseDatesByBusinessId(requireBusinessId(email)).stream()
+                .map(YearMonth::from)
+                .distinct()
+                .sorted(Comparator.reverseOrder())
+                .map(YearMonth::toString)
+                .toList();
     }
 
     @Override
@@ -153,7 +160,10 @@ public class ExpenseServiceImpl implements ExpenseService {
                 expense.setAmount(request.amount().setScale(2, RoundingMode.UNNECESSARY));
             }
         }
-        expense.setExpenseDate(request.expenseDate());
+        // A maintenance expense's repair date comes from the Analysis page and is not editable here.
+        if (category != ExpenseCategory.MAINTENANCE) {
+            expense.setExpenseDate(request.expenseDate());
+        }
     }
 
     private Long requireBusinessId(String email) {

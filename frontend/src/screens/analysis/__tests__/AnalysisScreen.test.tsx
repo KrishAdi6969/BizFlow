@@ -102,6 +102,19 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('StockConsumption');
   });
 
+  it('opens Equipment reference', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Equipment reference')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('EquipmentReference');
+  });
+
   it('does not navigate for reports that are not built yet', async () => {
     const root = await render();
     const others = root
@@ -112,6 +125,7 @@ describe('AnalysisScreen', () => {
             'Stock consumption',
             'Forecasting',
             'Anomalies',
+            'Equipment reference',
           ].includes(o.props.title),
       );
 

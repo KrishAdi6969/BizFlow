@@ -8,5 +8,6 @@ import java.util.List;
 public interface OtherExpenseService {
     OtherExpenseResponse create(String email, CreateOtherExpenseRequest request);
 
-    List<OtherExpenseResponse> list(String email);
+    /** @param month optional {@code YYYY-MM}; when given, only that month's expenses are returned */
+    List<OtherExpenseResponse> list(String email, String month);
 }

@@ -19,6 +19,7 @@ import { ProcurementSpendingScreen } from '../screens/analysis/ProcurementSpendi
 import { StockConsumptionScreen } from '../screens/analysis/StockConsumptionScreen';
 import { AnomaliesScreen } from '../screens/analysis/AnomaliesScreen';
 import { ForecastScreen } from '../screens/analysis/ForecastScreen';
+import { EquipmentReferenceScreen } from '../screens/analysis/EquipmentReferenceScreen';
 import { AuditScreen } from '../screens/audit/AuditScreen';
 import { AuditReportsProvider } from '../screens/audit/AuditReports';
 import { AuditUploadScreen } from '../screens/audit/AuditUploadScreen';
@@ -91,6 +92,10 @@ export function RootNavigator() {
                 <Stack.Screen name="StockConsumption" component={StockConsumptionScreen} />
                 <Stack.Screen name="Anomalies" component={AnomaliesScreen} />
                 <Stack.Screen name="Forecast" component={ForecastScreen} />
+                <Stack.Screen
+                  name="EquipmentReference"
+                  component={EquipmentReferenceScreen}
+                />
 
                 <Stack.Screen name="Audit" component={AuditScreen} />
                 <Stack.Screen name="AuditUpload" component={AuditUploadScreen} />

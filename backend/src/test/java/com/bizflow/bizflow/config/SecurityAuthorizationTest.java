@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Exercises the real security filter chain (JWT filter, role rules, rate limiter, 401/403 handlers)
  * against the real controllers, with services mocked out. No database needed.
  */
-@WebMvcTest(controllers = {AuthController.class, EquipmentController.class, AuditReportController.class, OtherExpenseController.class,
+@WebMvcTest(controllers = {AuthController.class, EquipmentController.class, AuditReportController.class, ExpenseController.class, OtherExpenseController.class,
         InventoryController.class, StockController.class, StockHistoryController.class, UserRoleController.class,
         ProcurementAnalysisController.class, ConsumptionAnalysisController.class})
 @Import({SecurityConfig.class, JwtService.class, RestSecurityErrorHandler.class})
@@ -60,6 +60,7 @@ class SecurityAuthorizationTest {
     @MockitoBean private EquipmentService equipmentService;
     @MockitoBean private AuditReportService auditReportService;
     @MockitoBean private OtherExpenseService otherExpenseService;
+    @MockitoBean private ExpenseService expenseService;
     @MockitoBean private InventoryService inventoryService;
     @MockitoBean private StockService stockService;
     @MockitoBean private ProcurementAnalysisService procurementAnalysisService;
@@ -153,6 +154,7 @@ class SecurityAuthorizationTest {
             "ROLE_PLATFORM_ADMIN,    /api/v1/equipment,                     200",
             "ROLE_PLATFORM_ADMIN,    /api/v1/audit/reports,                 200",
             "ROLE_PLATFORM_ADMIN,    /api/v1/expenses/others,               200",
+            "ROLE_PLATFORM_ADMIN,    /api/v1/expenses/months,               200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/categories?businessId=1, 200",
             "ROLE_PLATFORM_ADMIN,    /api/inventory/transactions,           200",
             "ROLE_PLATFORM_ADMIN,    " + PROCUREMENT + ", 200",
@@ -162,6 +164,7 @@ class SecurityAuthorizationTest {
             "ROLE_BUSINESS_MANAGER,  /api/v1/equipment,                     200",
             "ROLE_BUSINESS_MANAGER,  /api/v1/audit/reports,                 200",
             "ROLE_BUSINESS_MANAGER,  /api/v1/expenses/others,               200",
+            "ROLE_BUSINESS_MANAGER,  /api/v1/expenses/months,               200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/categories?businessId=1, 200",
             "ROLE_BUSINESS_MANAGER,  /api/inventory/transactions,           200",
             "ROLE_BUSINESS_MANAGER,  " + PROCUREMENT + ", 200",
@@ -171,6 +174,7 @@ class SecurityAuthorizationTest {
             "ROLE_INVENTORY_MANAGER, /api/v1/equipment,                     403",
             "ROLE_INVENTORY_MANAGER, /api/v1/audit/reports,                 403",
             "ROLE_INVENTORY_MANAGER, /api/v1/expenses/others,               403",
+            "ROLE_INVENTORY_MANAGER, /api/v1/expenses/months,               403",
             "ROLE_INVENTORY_MANAGER, /api/inventory/categories?businessId=1, 200",
             "ROLE_INVENTORY_MANAGER, /api/inventory/transactions,           200",
             "ROLE_INVENTORY_MANAGER, " + PROCUREMENT + ", 403",
@@ -179,6 +183,7 @@ class SecurityAuthorizationTest {
             "NONE,                   /api/v1/admin/users/5/roles,           403",
             "NONE,                   /api/v1/equipment,                     403",
             "NONE,                   /api/v1/audit/reports,                 403",
+            "NONE,                   /api/v1/expenses/months,               403",
             "NONE,                   /api/inventory/categories?businessId=1, 403",
             "NONE,                   /api/inventory/transactions,           403",
             "NONE,                   " + PROCUREMENT + ", 403",
