@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Banner } from '../../components/Banner';
 import { Screen } from '../../components/Screen';
 import type { RootStackParamList } from '../../navigation/routes';
+import { auditReportService } from '../../services/auditReportService';
+import { auditReportFields } from './auditFields';
 import { useAuditReports } from './AuditReports';
 import { AuditButton, auditStyles } from './auditStyles';
 
@@ -11,7 +14,31 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AuditReportDetails'>;
 export function AuditReportDetailsScreen({ navigation, route }: Props) {
   const { reports, deleteReport } = useAuditReports();
   const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string>();
   const report = reports.find(item => item.id === route.params.reportId);
+
+  async function confirmDelete(id: string) {
+    if (deleting) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError(undefined);
+    try {
+      await auditReportService.remove(id);
+      setConfirming(false);
+      deleteReport(id);
+      navigation.goBack();
+    } catch (error) {
+      setConfirming(false);
+      setDeleting(false);
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : 'The report could not be deleted. Please try again.',
+      );
+    }
+  }
 
   if (!report) {
     return (
@@ -23,42 +50,44 @@ export function AuditReportDetailsScreen({ navigation, route }: Props) {
 
   return (
     <Screen title={report.title}>
+      {!!deleteError && <Banner variant="error" message={deleteError} />}
       <ReportField
         label="Source"
         value={report.source === 'pdf' ? 'PDF upload' : 'Manual entry'}
       />
-      <ReportField label="Date" value={report.date} />
-      {report.source === 'pdf' ? (
+      {report.source === 'pdf' && (
         <>
+          <ReportField label="File" value={report.filename} />
+          <ReportField label="Uploaded" value={report.uploadedOn} />
           <Text style={[auditStyles.heading, styles.fieldsHeading]}>
-            Extracted fields (provisional)
+            Extracted from PDF
           </Text>
-          <Text style={styles.notice}>
-            Extraction fields are not specified - provisional.
-          </Text>
-        </>
-      ) : (
-        <>
-          <ReportField label="Auditor" value={report.auditor} />
-          {!!report.findings && (
-            <ReportField
-              label="Findings (provisional)"
-              value={report.findings}
-            />
-          )}
-          {!!report.amount && (
-            <ReportField label="Amount (provisional)" value={report.amount} />
+          {!auditReportFields.some(
+            field => field.name !== 'title' && report[field.name],
+          ) && (
+            <Text style={styles.notice}>
+              No audit details could be read from this PDF. It may be a scanned
+              image, or not label its fields (for example "Auditor: Jane Doe").
+            </Text>
           )}
         </>
       )}
-      {report.source === 'manual' && (
-        <AuditButton
-          title="Delete report"
-          variant="danger"
-          onPress={() => setConfirming(true)}
-          style={styles.manualDelete}
-        />
+      {auditReportFields.map(field =>
+        report.source === 'manual' && !report[field.name] ? null : (
+          <ReportField
+            key={field.name}
+            label={field.label}
+            value={report[field.name] || NOT_FOUND}
+            missing={!report[field.name]}
+          />
+        ),
       )}
+      <AuditButton
+        title="Delete report"
+        variant="danger"
+        onPress={() => setConfirming(true)}
+        style={styles.deleteButton}
+      />
       <Modal
         transparent
         visible={confirming}
@@ -76,21 +105,21 @@ export function AuditReportDetailsScreen({ navigation, route }: Props) {
               Delete report?
             </Text>
             <Text style={auditStyles.label}>
-              {report.title} will be removed from saved reports.
+              {report.source === 'pdf'
+                ? `${report.title} and its uploaded PDF will be removed from saved reports.`
+                : `${report.title} will be removed from saved reports.`}
             </Text>
             <AuditButton
               title="Cancel"
               variant="outline"
+              disabled={deleting}
               onPress={() => setConfirming(false)}
             />
             <AuditButton
-              title="Delete report"
+              title={deleting ? 'Deleting...' : 'Delete report'}
               variant="danger"
-              onPress={() => {
-                setConfirming(false);
-                deleteReport(report.id);
-                navigation.goBack();
-              }}
+              disabled={deleting}
+              onPress={() => confirmDelete(report.id)}
             />
           </View>
         </View>
@@ -99,11 +128,21 @@ export function AuditReportDetailsScreen({ navigation, route }: Props) {
   );
 }
 
-function ReportField({ label, value }: { label: string; value: string }) {
+const NOT_FOUND = 'Not found in PDF';
+
+function ReportField({
+  label,
+  value,
+  missing = false,
+}: {
+  label: string;
+  value: string;
+  missing?: boolean;
+}) {
   return (
     <View style={styles.field}>
       <Text style={auditStyles.label}>{label}</Text>
-      <Text style={auditStyles.value}>{value}</Text>
+      <Text style={[auditStyles.value, missing && styles.missing]}>{value}</Text>
     </View>
   );
 }
@@ -117,8 +156,9 @@ const styles = StyleSheet.create({
     borderBottomColor: '#cbd5e1',
   },
   fieldsHeading: { marginTop: 6, marginBottom: 11 },
+  missing: { color: '#64748b', fontStyle: 'italic' },
   notice: {
-    minHeight: 60,
+    marginBottom: 11,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 8,
@@ -127,7 +167,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
-  manualDelete: { marginTop: 24 },
+  deleteButton: { marginTop: 24 },
   modal: {
     flex: 1,
     alignItems: 'center',

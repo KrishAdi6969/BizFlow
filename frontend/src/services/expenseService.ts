@@ -32,9 +32,16 @@ export type OtherExpense = {
 };
 
 const legacyExpenseService = {
-  /** Lists the business's "Others" expenses, newest first. */
-  getOthers: async (): Promise<OtherExpense[]> => {
-    const response = await apiFetch('/api/v1/expenses/others');
+  /**
+   * Lists the business's "Others" expenses, newest first.
+   * @param month optional `YYYY-MM`; when given, only that month's expenses are returned
+   */
+  getOthers: async (month?: string): Promise<OtherExpense[]> => {
+    const response = await apiFetch(
+      `/api/v1/expenses/others${
+        month ? `?month=${encodeURIComponent(month)}` : ''
+      }`,
+    );
     return response.json();
   },
 
@@ -63,7 +70,12 @@ import type { Expense } from '../context/ExpensesContext';
 
 export type LinkedCategory = 'Inventory' | 'Maintenance';
 export type InventoryOption = { id: number; name: string; quantity: number };
-export type EquipmentOption = { id: number; name: string };
+export type EquipmentOption = {
+  id: number;
+  name: string;
+  /** Latest repair date from the Analysis page, `DD/MM/YYYY`; absent until recorded. */
+  lastRepairDate?: string;
+};
 const root = '/api/v1/expenses';
 type ExpenseUpdate = { expenseDate: string } & (
   | { category: 'Inventory'; unitCost: number }
@@ -164,6 +176,10 @@ export const expenseService = {
       ),
     ).map(expense);
   },
+  /** Months (`YYYY-MM`, newest first) in which the business has any expense. */
+  async months(signal?: AbortSignal): Promise<string[]> {
+    return array(await requestJson(`${root}/months`, { signal })).map(text);
+  },
   async inventoryOptions(signal?: AbortSignal): Promise<InventoryOption[]> {
     return array(
       await requestJson(`${root}/options/inventory`, { signal }),
@@ -181,7 +197,13 @@ export const expenseService = {
       await requestJson(`${root}/options/equipment`, { signal }),
     ).map(value => {
       const item = record(value);
-      return { id: number(item.id), name: text(item.name) };
+      return {
+        id: number(item.id),
+        name: text(item.name),
+        ...(item.lastRepairDate == null
+          ? {}
+          : { lastRepairDate: displayDate(text(item.lastRepairDate)) }),
+      };
     });
   },
   async createInventory(body: {
@@ -196,10 +218,10 @@ export const expenseService = {
       }),
     );
   },
+  /** The repair date is not sent: the backend uses the equipment's latest repair date. */
   async createMaintenance(body: {
     equipmentId: number;
     amount: number;
-    repairDate: string;
     description: string;
   }): Promise<Expense> {
     return expense(

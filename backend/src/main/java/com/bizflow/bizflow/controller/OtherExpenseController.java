@@ -24,7 +24,7 @@ public class OtherExpenseController {
     }
 
     @GetMapping("/others")
-    public List<OtherExpenseResponse> list(Principal principal) {
-        return otherExpenseService.list(principal == null ? null : principal.getName());
+    public List<OtherExpenseResponse> list(Principal principal, @RequestParam(required = false) String month) {
+        return otherExpenseService.list(principal == null ? null : principal.getName(), month);
     }
 }

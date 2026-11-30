@@ -36,15 +36,18 @@ jest.mock('../../../services/expenseService', () => ({
     createInventory: jest.fn(),
     createMaintenance: jest.fn(),
     list: jest.fn(),
-    getOthers: jest.fn().mockResolvedValue([]),
+    months: jest.fn(),
+    getOthers: jest.fn(),
     addOther: (request: unknown) => mockAddOther(request),
   },
 }));
 beforeEach(() => {
   jest.mocked(expenseService.list).mockResolvedValue([]);
+  jest.mocked(expenseService.months).mockResolvedValue([]);
+  jest.mocked(expenseService.getOthers).mockResolvedValue([]);
   jest.mocked(expenseService.equipmentOptions).mockResolvedValue([
-    { id: 1, name: 'Oven' },
-    { id: 2, name: 'Fridge' },
+    { id: 1, name: 'Oven', lastRepairDate: '01/09/2026' },
+    { id: 2, name: 'Fridge', lastRepairDate: '15/09/2026' },
   ]);
   jest
     .mocked(expenseService.inventoryOptions)
@@ -117,31 +120,57 @@ afterEach(async () => {
   jest.clearAllMocks();
 });
 
-test('maintenance rejects invalid inputs and saves equipment, repair date, and amount', async () => {
+function repairDateField() {
+  return tree.root
+    .findAllByType(TextField)
+    .find(field => field.props.label === 'Latest repair date')!;
+}
+
+test('maintenance shows the equipment repair date read-only and saves equipment and amount', async () => {
   await renderForm(<AddMaintenanceExpenseScreen />);
-  const count = state.expenses.length;
+  // Automatically shows the selected equipment's date from the Analysis page
+  expect(repairDateField().props).toMatchObject({
+    value: '01/09/2026',
+    editable: false,
+  });
+  expect(repairDateField().props.onChangeText).toBeUndefined();
+
   await fill('Description', 'Fridge inspection');
-  await fill('Repair date', '31/02/2026');
   await fill('Amount', '0');
   await press('Save');
-  expect(state.expenses).toHaveLength(count);
+  expect(expenseService.createMaintenance).not.toHaveBeenCalled();
   expect(mockGoBack).not.toHaveBeenCalled();
-  expect(
-    tree.root
-      .findAllByType(TextField)
-      .find(field => field.props.label === 'Repair date')!.props.error,
-  ).toBeDefined();
+
   await act(async () => tree.root.findByType(SelectField).props.onChange('2'));
-  await fill('Repair date', '15/09/2026');
+  expect(repairDateField().props.value).toBe('15/09/2026');
   await fill('Amount', '80.25');
   await press('Save');
   expect(expenseService.createMaintenance).toHaveBeenCalledWith({
     equipmentId: 2,
-    repairDate: '2026-09-15',
     description: 'Fridge inspection',
     amount: 80.25,
   });
   expect(mockGoBack).toHaveBeenCalledTimes(1);
+});
+
+test('maintenance cannot be saved until a repair date is recorded on the Analysis page', async () => {
+  jest
+    .mocked(expenseService.equipmentOptions)
+    .mockResolvedValueOnce([{ id: 1, name: 'Oven' }]);
+  await renderForm(<AddMaintenanceExpenseScreen />);
+  expect(repairDateField().props).toMatchObject({
+    value: 'Not recorded',
+    editable: false,
+  });
+  expect(
+    tree.root
+      .findAllByType(Button)
+      .find(button => button.props.title === 'Save')!.props.disabled,
+  ).toBe(true);
+  await fill('Description', 'Inspection');
+  await fill('Amount', '10');
+  await press('Save');
+  expect(expenseService.createMaintenance).not.toHaveBeenCalled();
 });
 
 test('Others validates date and amount, saves entered category, and resets the form', async () => {
@@ -191,7 +220,6 @@ test('failed save keeps values and stays on the maintenance form', async () => {
     .mockRejectedValueOnce(new Error('Equipment was not found.'));
   await renderForm(<AddMaintenanceExpenseScreen />);
   await fill('Description', 'Repair');
-  await fill('Repair date', '16/10/2026');
   await fill('Amount', '80');
   await press('Save');
   expect(tree.root.findByType(Banner).props.message).toBe(
@@ -229,7 +257,7 @@ test('list filters use the category API and retry failures without showing sampl
   );
   expect(expenseService.list).toHaveBeenLastCalledWith(
     'Maintenance',
-    undefined,
+    state.month,
     expect.anything(),
   );
   const calls = jest.mocked(expenseService.list).mock.calls.length;
@@ -239,4 +267,104 @@ test('list filters use the category API and retry failures without showing sampl
       .props.onPress(),
   );
   expect(expenseService.list).toHaveBeenCalledTimes(calls);
+});
+
+test('selecting a month from the drop-down shows only that month on every tab', async () => {
+  jest.mocked(expenseService.months).mockResolvedValue(['2026-10', '2025-12']);
+  jest.mocked(expenseService.getOthers).mockResolvedValue([
+    {
+      id: 9,
+      category: 'OTHERS',
+      name: 'Utilities',
+      description: 'December power bill',
+      amount: 120,
+      expenseDate: '2025-12-20',
+      userId: 1,
+    },
+  ]);
+  await renderForm(<ExpensesScreen />);
+
+  const options = tree.root.findByType(SelectField).props.options as {
+    value: string;
+    label: string;
+  }[];
+  // Months that have expenses, across years, newest first, plus the current month
+  expect(options.map(option => option.value)).toEqual(
+    expect.arrayContaining(['2026-10', '2025-12', state.month]),
+  );
+  expect(options.map(option => option.value)).toEqual(
+    [...options.map(option => option.value)].sort().reverse(),
+  );
+  expect(options.find(option => option.value === '2025-12')!.label).toBe(
+    'December 2025',
+  );
+
+  await act(async () =>
+    tree.root.findByType(SelectField).props.onChange('2025-12'),
+  );
+  expect(state.month).toBe('2025-12');
+  expect(expenseService.list).toHaveBeenLastCalledWith(
+    'Inventory',
+    '2025-12',
+    expect.anything(),
+  );
+
+  await act(async () =>
+    tree.root
+      .findAllByProps({ accessibilityLabel: 'Maintenance' })[0]
+      .props.onPress(),
+  );
+  expect(tree.root.findByType(SelectField).props.value).toBe('2025-12');
+  expect(expenseService.list).toHaveBeenLastCalledWith(
+    'Maintenance',
+    '2025-12',
+    expect.anything(),
+  );
+
+  await act(async () =>
+    tree.root
+      .findAllByProps({ accessibilityLabel: 'Others' })[0]
+      .props.onPress(),
+  );
+  expect(expenseService.getOthers).toHaveBeenLastCalledWith('2025-12');
+  expect(
+    tree.root.findAll(node => node.props.children === 'December power bill'),
+  ).not.toHaveLength(0);
+});
+
+test('a month with no expenses says so', async () => {
+  await renderForm(<ExpensesScreen />);
+  await act(async () =>
+    tree.root.findByType(SelectField).props.onChange('2026-01'),
+  );
+  expect(
+    tree.root.findAll(
+      node => node.props.children === 'No expenses for this month.',
+    ),
+  ).not.toHaveLength(0);
+});
+
+test('maintenance expense details show the saved repair date as DD/MM/YYYY', async () => {
+  jest.mocked(expenseService.list).mockResolvedValue([
+    {
+      id: '5',
+      category: 'Maintenance',
+      month: '2026-11',
+      name: 'Oven',
+      description: 'Replaced belt',
+      amount: 80,
+      repairDate: '15/11/2026',
+      equipmentId: '1',
+    },
+  ]);
+  await renderForm(<ExpensesScreen />);
+  await act(async () =>
+    tree.root
+      .findAllByProps({ accessibilityLabel: 'Maintenance' })[0]
+      .props.onPress(),
+  );
+  const texts = tree.root
+    .findAll(node => Array.isArray(node.props.children))
+    .map(node => node.props.children.join(''));
+  expect(texts).toContain('Repair date: 15/11/2026');
 });

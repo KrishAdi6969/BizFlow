@@ -100,9 +100,14 @@ test('fetches inventory and equipment dropdowns', async () => {
   await expect(expenseService.inventoryOptions()).resolves.toEqual([
     { id: 3, name: 'Flour', quantity: 12.5 },
   ]);
-  respond([{ id: 4, name: 'Oven' }]);
+  respond([
+    { id: 4, name: 'Oven', lastRepairDate: null },
+    { id: 5, name: 'Fridge', lastRepairDate: '2026-11-15' },
+  ]);
+  // The latest repair date from the Analysis page arrives in DD/MM/YYYY
   await expect(expenseService.equipmentOptions()).resolves.toEqual([
     { id: 4, name: 'Oven' },
+    { id: 5, name: 'Fridge', lastRepairDate: '15/11/2026' },
   ]);
 });
 test('creates inventory with server-computed total', async () => {
@@ -130,10 +135,10 @@ test('creates maintenance with the backend request contract', async () => {
     },
     201,
   );
+  // No repair date: the backend uses the equipment's latest repair date
   const body = {
     equipmentId: 4,
     amount: 80,
-    repairDate: '2026-10-16',
     description: 'Repair',
   };
   await expenseService.createMaintenance(body);
@@ -150,5 +155,39 @@ test('displays backend validation errors and rejects network failures', async ()
   mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   await expect(expenseService.inventoryOptions()).rejects.toThrow(
     'Cannot reach the server',
+  );
+});
+
+test('lists Others for the selected month only', async () => {
+  const respondJson = () =>
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => [],
+      text: async () => '[]',
+    });
+  respondJson();
+  await expenseService.getOthers('2025-12');
+  expect(mockFetch).toHaveBeenLastCalledWith(
+    `${API_BASE_URL}/api/v1/expenses/others?month=2025-12`,
+    expect.anything(),
+  );
+  respondJson();
+  await expenseService.getOthers();
+  expect(mockFetch).toHaveBeenLastCalledWith(
+    `${API_BASE_URL}/api/v1/expenses/others`,
+    expect.anything(),
+  );
+});
+
+test('loads the months that have expenses', async () => {
+  respond(['2026-11', '2025-12']);
+  await expect(expenseService.months()).resolves.toEqual([
+    '2026-11',
+    '2025-12',
+  ]);
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/expenses/months`,
+    expect.anything(),
   );
 });

@@ -104,8 +104,9 @@ export function EditExpenseScreen() {
         keyboardType="numbers-and-punctuation"
         placeholder="DD/MM/YYYY"
         maxLength={10}
-        editable={!submitting}
         {...field('date')}
+        // A maintenance repair date comes from the Analysis page and is not editable here.
+        editable={!submitting && !maintenance}
       />
       {maintenance && (
         <TextField

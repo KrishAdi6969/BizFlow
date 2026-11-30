@@ -41,6 +41,11 @@ public class ExpenseController {
         return expenseService.list(principal == null ? null : principal.getName(), category, month);
     }
 
+    @GetMapping("/months")
+    public List<String> months(Principal principal) {
+        return expenseService.months(principal == null ? null : principal.getName());
+    }
+
     @GetMapping("/options/inventory")
     public List<InventoryExpenseOption> inventoryOptions(Principal principal) {
         return expenseService.inventoryOptions(principal == null ? null : principal.getName());

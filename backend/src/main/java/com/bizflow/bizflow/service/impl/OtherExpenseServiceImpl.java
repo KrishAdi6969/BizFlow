@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.RoundingMode;
+import java.time.YearMonth;
 import java.util.List;
 
 @Service
@@ -46,10 +47,14 @@ public class OtherExpenseServiceImpl implements OtherExpenseService {
     }
 
     @Override
-    public List<OtherExpenseResponse> list(String email) {
-        return expenseRepository.findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(requireBusinessId(email), CATEGORY).stream()
-                .map(OtherExpenseResponse::from)
-                .toList();
+    public List<OtherExpenseResponse> list(String email, String month) {
+        Long businessId = requireBusinessId(email);
+        YearMonth selected = ExpenseMonth.parse(month);
+        List<Expense> expenses = selected == null
+                ? expenseRepository.findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(businessId, CATEGORY)
+                : expenseRepository.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+                        businessId, CATEGORY, selected.atDay(1), selected.atEndOfMonth());
+        return expenses.stream().map(OtherExpenseResponse::from).toList();
     }
 
     private Long requireBusinessId(String email) {

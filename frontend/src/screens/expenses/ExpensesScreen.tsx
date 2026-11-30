@@ -1,6 +1,6 @@
 import { useApiResource } from '../../hooks/useApiResource';
 import { ApiLoadState } from '../../components/ApiLoadState';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RouteProp, useIsFocused, useRoute } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen, SelectField } from '../../components';
@@ -17,13 +17,31 @@ import { colors, fontSize, radius, spacing } from '../../theme';
 
 type Category = ExpenseCategory;
 const categories: Category[] = ['Inventory', 'Maintenance', 'Others'];
-const months = Array.from({ length: 12 }, (_, month) => ({
-  value: `${new Date().getFullYear()}-${String(month + 1).padStart(2, '0')}`,
-  label: new Date(new Date().getFullYear(), month, 1).toLocaleDateString('en', {
-    month: 'long',
-    year: 'numeric',
-  }),
-}));
+
+function currentMonth(): string {
+  const today = new Date();
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
+    2,
+    '0',
+  )}`;
+}
+
+/** `2026-11` -> `November 2026` */
+function monthLabel(value: string): string {
+  return new Date(
+    Number(value.slice(0, 4)),
+    Number(value.slice(5)) - 1,
+    1,
+  ).toLocaleDateString('en', { month: 'long', year: 'numeric' });
+}
+
+/** Months with expenses plus the current and selected month, newest first. */
+export function monthOptions(selected: string, withExpenses: string[] = []) {
+  return [...new Set([selected, currentMonth(), ...withExpenses])]
+    .sort()
+    .reverse()
+    .map(value => ({ value, label: monthLabel(value) }));
+}
 
 function editParams(
   expense: Expense,
@@ -87,7 +105,7 @@ export function ExpensesScreen() {
     (signal: AbortSignal) =>
       expenseService.list(
         category === 'Maintenance' ? 'Maintenance' : 'Inventory',
-        category === 'Inventory' ? month : undefined,
+        month,
         signal,
       ),
     [category, month],
@@ -95,12 +113,24 @@ export function ExpensesScreen() {
   const resource = useApiResource(
     category === 'Others' || !canViewExpenses ? null : load,
   );
+  const loadMonths = useCallback(
+    (signal: AbortSignal) => expenseService.months(signal),
+    [],
+  );
+  const monthsResource = useApiResource(canViewExpenses ? loadMonths : null);
+  const retryMonths = monthsResource.retry;
   const visible = category === 'Others' ? others : resource.data ?? [];
   const total = visible.reduce((sum, expense) => sum + expense.amount, 0);
 
+  // Ignores a slower response for a month the user has already switched away from.
+  const othersRequest = useRef(0);
   const loadOthers = useCallback(async () => {
+    const request = ++othersRequest.current;
     try {
-      const items = await expenseService.getOthers();
+      const items = await expenseService.getOthers(month);
+      if (request !== othersRequest.current) {
+        return;
+      }
       setOthers(
         items.map(item => {
           const [year, mm, dd] = item.expenseDate.split('-');
@@ -117,9 +147,11 @@ export function ExpensesScreen() {
       );
       setOthersError(undefined);
     } catch (error) {
-      setOthersError((error as Error).message);
+      if (request === othersRequest.current) {
+        setOthersError((error as Error).message);
+      }
     }
-  }, []);
+  }, [month]);
 
   useEffect(() => {
     if (focused && category === 'Others' && canViewExpenses) {
@@ -174,31 +206,12 @@ export function ExpensesScreen() {
   return (
     <Screen title="Expenses">
       {tabs}
-      {category === 'Inventory' && (
-        <SelectField
-          label="Month"
-          value={month}
-          options={[
-            ...new Set([
-              month,
-              ...months.map(option => option.value),
-              ...visible.map(expense => expense.month),
-            ]),
-          ]
-            .sort()
-            .map(value => ({
-              value,
-              label: new Date(
-                Number(value.slice(0, 4)),
-                Number(value.slice(5)) - 1,
-                1,
-              ).toLocaleDateString('en', { month: 'long', year: 'numeric' }),
-            }))}
-          onChange={value => {
-            setMonth(value);
-          }}
-        />
-      )}
+      <SelectField
+        label="Month"
+        value={month}
+        options={monthOptions(month, monthsResource.data)}
+        onChange={setMonth}
+      />
       {category !== 'Others' && <ApiLoadState {...resource} />}
       {visible.map(expense => {
         const edit = editParams(expense);
@@ -244,11 +257,7 @@ export function ExpensesScreen() {
         (category === 'Others'
           ? !othersError
           : !resource.loading && !resource.error) && (
-          <Text style={styles.hint}>
-            {category === 'Inventory'
-              ? 'No expenses for this month.'
-              : 'No expenses yet.'}
-          </Text>
+          <Text style={styles.hint}>No expenses for this month.</Text>
         )}
       {category === 'Inventory' && (
         <Text style={styles.hint}>Qty from inventory (read-only)</Text>
@@ -260,7 +269,12 @@ export function ExpensesScreen() {
         </View>
       )}
       {category === 'Others' ? (
-        <OtherExpenseForm onAdded={loadOthers} />
+        <OtherExpenseForm
+          onAdded={() => {
+            loadOthers();
+            retryMonths();
+          }}
+        />
       ) : (
         <Button
           title={

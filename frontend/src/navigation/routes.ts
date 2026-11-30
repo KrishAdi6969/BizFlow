@@ -39,6 +39,9 @@ export type RootStackParamList = {
   Analysis: undefined;
   ProcurementSpending: undefined;
   StockConsumption: undefined;
+  Anomalies: undefined;
+  Forecast: undefined;
+  EquipmentReference: undefined;
   Audit: undefined;
   AuditUpload: undefined;
   AuditManualEntry: undefined;

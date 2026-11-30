@@ -36,6 +36,32 @@ export async function apiFetch(
   return response;
 }
 
+/**
+ * HTTP error from the backend. `fieldErrors` holds the per-field validation messages that
+ * the backend's ErrorResponse sends in `errors` for a 400 (e.g. `{ title: 'Required' }`).
+ */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fieldErrors: Record<string, string> = {},
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+function fieldErrorsOf(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object') {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
 export async function requestJson(
   path: string,
   { timeoutMs = 15000, ...options }: RequestInit & { timeoutMs?: number } = {},
@@ -77,18 +103,21 @@ export async function requestJson(
       data = null;
     }
     if (!response.ok) {
+      const body: Record<string, unknown> =
+        data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
       const message =
-        data &&
-        typeof data === 'object' &&
-        'errorMessage' in data &&
-        typeof data.errorMessage === 'string'
-          ? data.errorMessage
-          : undefined;
-      throw new Error(
+        typeof body.errorMessage === 'string'
+          ? body.errorMessage
+          : typeof body.message === 'string'
+            ? body.message
+            : undefined;
+      throw new ApiError(
         message ||
           (response.status === 401 || response.status === 403
             ? 'Access denied. Sign out and log in again with a business account.'
             : 'The server could not complete the request. Please try again.'),
+        response.status,
+        fieldErrorsOf(body.errors),
       );
     }
     return data;

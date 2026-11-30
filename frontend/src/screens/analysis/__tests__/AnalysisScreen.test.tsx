@@ -63,6 +63,32 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('ProcurementSpending');
   });
 
+  it('opens Forecasting', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Forecasting')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Forecast');
+  });
+
+  it('opens Anomalies', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Anomalies')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('Anomalies');
+  });
+
   it('opens Stock consumption', async () => {
     const root = await render();
     const option = root
@@ -76,11 +102,32 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('StockConsumption');
   });
 
+  it('opens Equipment reference', async () => {
+    const root = await render();
+    const option = root
+      .findAllByType(ListOption)
+      .find(o => o.props.title === 'Equipment reference')!;
+
+    await ReactTestRenderer.act(async () => {
+      option.props.onPress();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith('EquipmentReference');
+  });
+
   it('does not navigate for reports that are not built yet', async () => {
     const root = await render();
     const others = root
       .findAllByType(ListOption)
-      .filter(o => !['Procurement spending', 'Stock consumption'].includes(o.props.title));
+      .filter(
+        o => ![
+            'Procurement spending',
+            'Stock consumption',
+            'Forecasting',
+            'Anomalies',
+            'Equipment reference',
+          ].includes(o.props.title),
+      );
 
     await ReactTestRenderer.act(async () => {
       others.forEach(o => o.props.onPress());

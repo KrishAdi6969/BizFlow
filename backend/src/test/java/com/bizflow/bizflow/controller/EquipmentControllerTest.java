@@ -2,6 +2,7 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.CreateEquipmentRequest;
 import com.bizflow.bizflow.dto.EquipmentResponse;
+import com.bizflow.bizflow.dto.UpdateRepairDateRequest;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
 import com.bizflow.bizflow.exception.handler.EquipmentExceptionHandler;
 import com.bizflow.bizflow.service.EquipmentService;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
@@ -102,8 +104,27 @@ class EquipmentControllerTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(403));
     }
 
+    @Test
+    void recordsTheLatestRepairDate() throws Exception {
+        when(service.updateRepairDate(eq(EMAIL), eq(10L), any())).thenReturn(response());
+        mvc.perform(put("/api/v1/equipment/10/repair-date").principal(() -> EMAIL)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"repairDate\":\"2026-11-15\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lastRepairDate").value("2026-11-15"));
+        verify(service).updateRepairDate(EMAIL, 10L, new UpdateRepairDateRequest(LocalDate.of(2026, 11, 15)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"repairDate\":null}", "{\"repairDate\":\"15/11/2026\"}", "{\"repairDate\":\"2026-02-30\"}"})
+    void rejectsAMissingOrMalformedRepairDate(String body) throws Exception {
+        mvc.perform(put("/api/v1/equipment/10/repair-date").principal(() -> EMAIL)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
     private EquipmentResponse response() {
         return new EquipmentResponse(10L, "Oven", "Samsung", new BigDecimal("1200.50"),
-                Instant.parse("2026-10-20T12:00:00Z"), 3L);
+                Instant.parse("2026-10-20T12:00:00Z"), 3L, LocalDate.of(2026, 11, 15));
     }
 }
