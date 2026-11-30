@@ -165,6 +165,10 @@ export const fetchItems = (
 export const fetchCategories = (auth: Auth) =>
   request<Option[]>('GET', '/api/inventory/categories', auth);
 
+/** Names must be unique within the business (ignoring case); a duplicate is rejected with a message. */
+export const createCategory = (auth: Auth, name: string) =>
+  request<Option>('POST', '/api/inventory/categories', auth, {}, { name });
+
 export const fetchItem = (auth: Auth, id: number) =>
   request<ItemDetail>('GET', `/api/inventory/items/${id}`, auth);
 

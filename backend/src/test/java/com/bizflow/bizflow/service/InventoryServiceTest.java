@@ -1,6 +1,8 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.dto.CategoryRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
+import com.bizflow.bizflow.dto.OptionResponse;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.InventoryCategory;
 import com.bizflow.bizflow.repository.InventoryCategoryRepository;
@@ -143,6 +145,36 @@ class InventoryServiceTest {
         service.update(BUSINESS_ID, 5L, request("Rice", "5", "kg", null));
 
         verifyNoInteractions(stockService);
+    }
+
+    @Test
+    void addingACategorySavesTheTrimmedNameForTheBusiness() {
+        when(categoryRepo.existsByBusinessIdAndNameIgnoreCase(BUSINESS_ID, "Dry goods")).thenReturn(false);
+        when(categoryRepo.save(any())).thenAnswer(invocation -> {
+            InventoryCategory saved = invocation.getArgument(0);
+            saved.setId(CATEGORY_ID);
+            return saved;
+        });
+
+        OptionResponse response = service.createCategory(BUSINESS_ID, new CategoryRequest("  Dry goods "));
+
+        ArgumentCaptor<InventoryCategory> saved = ArgumentCaptor.forClass(InventoryCategory.class);
+        verify(categoryRepo).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("Dry goods");
+        assertThat(saved.getValue().getBusinessId()).isEqualTo(BUSINESS_ID);
+        assertThat(response).isEqualTo(new OptionResponse(CATEGORY_ID, "Dry goods"));
+    }
+
+    @Test
+    void addingACategoryNameTheBusinessAlreadyUsesIsAConflict() {
+        when(categoryRepo.existsByBusinessIdAndNameIgnoreCase(BUSINESS_ID, "dry GOODS")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.createCategory(BUSINESS_ID, new CategoryRequest("dry GOODS")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
+                    assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(e.getReason()).isEqualTo("A category with this name already exists");
+                });
+        verify(categoryRepo, never()).save(any());
     }
 
     private void givenCategory() {

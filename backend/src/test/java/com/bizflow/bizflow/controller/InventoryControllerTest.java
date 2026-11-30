@@ -1,6 +1,8 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.CategoryRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
+import com.bizflow.bizflow.dto.OptionResponse;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
 import com.bizflow.bizflow.repository.InventoryCategoryRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
@@ -9,9 +11,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 
@@ -83,6 +87,48 @@ class InventoryControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.sku").exists());
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void addsACategoryAndReturnsIt() throws Exception {
+        when(service.createCategory(7L, new CategoryRequest("Dry goods"))).thenReturn(new OptionResponse(3L, "Dry goods"));
+
+        mvc.perform(post("/api/inventory/categories").param("businessId", "7").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Dry goods\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.name").value("Dry goods"));
+    }
+
+    @ParameterizedTest(name = "name = {0}")
+    @CsvSource(value = {"''", "'   '", "null"}, nullValues = "null")
+    void rejectsABlankCategoryName(String name) throws Exception {
+        String json = name == null ? "{\"name\":null}" : "{\"name\":\"" + name + "\"}";
+        mvc.perform(post("/api/inventory/categories").param("businessId", "7").contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").value("Category name is required"));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void rejectsACategoryNameLongerThan100Characters() throws Exception {
+        mvc.perform(post("/api/inventory/categories").param("businessId", "7").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "a".repeat(101) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.name").exists());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void aDuplicateCategoryNameIsAConflict() throws Exception {
+        when(service.createCategory(7L, new CategoryRequest("Dry goods")))
+                .thenThrow(new ResponseStatusException(HttpStatus.CONFLICT, "A category with this name already exists"));
+
+        mvc.perform(post("/api/inventory/categories").param("businessId", "7").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Dry goods\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("A category with this name already exists"));
     }
 
     private static String body(String sku, String quantity, String minLevel) {

@@ -1,6 +1,8 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.dto.CategoryRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
+import com.bizflow.bizflow.dto.OptionResponse;
 import com.bizflow.bizflow.dto.InventoryItemResponse;
 import com.bizflow.bizflow.entity.InventoryCategory;
 import com.bizflow.bizflow.entity.Inventory;
@@ -61,6 +63,20 @@ public class InventoryService {
         apply(item, req, sku, businessId);   // quantity is deliberately not changed here
         alertNotifier.notifyOnMinLevelChanged(item, previousMinLevel);
         return InventoryItemResponse.from(item);
+    }
+
+    /** Adds a category to the business. A name already used by the business (any letter case) is a conflict. */
+    @Transactional
+    public OptionResponse createCategory(Long businessId, CategoryRequest req) {
+        String name = req.name().trim();
+        if (categoryRepo.existsByBusinessIdAndNameIgnoreCase(businessId, name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A category with this name already exists");
+        }
+        InventoryCategory category = new InventoryCategory();
+        category.setBusinessId(businessId);
+        category.setName(name);
+        InventoryCategory saved = categoryRepo.save(category);
+        return new OptionResponse(saved.getId(), saved.getName());
     }
 
     private void apply(Inventory item, InventoryItemRequest req, String sku, Long businessId) {
