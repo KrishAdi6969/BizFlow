@@ -49,6 +49,48 @@ function respond(body: unknown, status = 200) {
   });
 }
 
+test('loads supplier prices for a selected item and range', async () => {
+  respond({
+    unit: 'kg',
+    suppliers: [
+      {
+        name: 'Supplier A',
+        latestUnitCost: '3.00',
+        latestReceiptDate: '2026-10-23',
+        quantityReceived: '40.500',
+        priceTrend: [{ monthStart: '2026-10-01', weightedUnitCost: '2.75' }],
+        dailyPriceTrend: [{ date: '2026-10-23', weightedUnitCost: '3.00' }],
+      },
+    ],
+  });
+
+  await expect(
+    analysisService.compareSuppliers({
+      itemId: 42,
+      start: '2026-10-01',
+      end: '2026-11-30',
+    }),
+  ).resolves.toEqual({
+    unit: 'kg',
+    suppliers: [
+      {
+        name: 'Supplier A',
+        latestUnitCost: 3,
+        latestReceiptDate: '2026-10-23',
+        quantityReceived: 40.5,
+        priceTrend: [{ monthStart: '2026-10-01', weightedUnitCost: 2.75 }],
+        dailyPriceTrend: [{ date: '2026-10-23', weightedUnitCost: 3 }],
+      },
+    ],
+  });
+  expect(mockFetch).toHaveBeenCalledWith(
+    `${API_BASE_URL}/api/v1/analysis/suppliers?itemId=42&start=2026-10-01&end=2026-11-30`,
+    expect.objectContaining({
+      headers: expect.objectContaining({ BUSINESS_ID: '7' }),
+    }),
+  );
+});
+
 beforeEach(async () => {
   mockFetch.mockReset();
   globalThis.fetch = mockFetch;
@@ -96,11 +138,21 @@ test('sends the item and grouping when given', async () => {
 test('converts decimal strings to numbers', async () => {
   respond({
     ...report,
-    items: [{ ...report.items[0], total: '28.500', perWeek: '14.25', turnover: '2.04' }],
+    items: [
+      {
+        ...report.items[0],
+        total: '28.500',
+        perWeek: '14.25',
+        turnover: '2.04',
+      },
+    ],
     series: [{ start: '2026-11-01', end: '2026-11-01', quantity: '4.5' }],
   });
 
-  const result = await analysisService.consumption({ from: '2026-11-01', to: '2026-11-14' });
+  const result = await analysisService.consumption({
+    from: '2026-11-01',
+    to: '2026-11-14',
+  });
 
   expect(result.items[0]).toEqual(
     expect.objectContaining({ total: 28.5, perWeek: 14.25, turnover: 2.04 }),
@@ -125,7 +177,10 @@ test('rejects a malformed response', async () => {
 });
 
 test('searches items for the picker one page at a time', async () => {
-  respond({ items: [{ itemId: 42, name: 'Flour', sku: '25', unit: 'kg' }], hasMore: true });
+  respond({
+    items: [{ itemId: 42, name: 'Flour', sku: '25', unit: 'kg' }],
+    hasMore: true,
+  });
 
   await expect(analysisService.searchItems(' flo ', 1)).resolves.toEqual({
     items: [{ itemId: 42, name: 'Flour', sku: '25', unit: 'kg' }],

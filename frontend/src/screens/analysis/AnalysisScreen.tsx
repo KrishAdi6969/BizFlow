@@ -1,12 +1,16 @@
 import { StyleSheet, View } from 'react-native';
 import { Button, ListOption, Screen } from '../../components';
-import { RootStackParamList, useAppNavigation } from '../../navigation/routes';
+import { useAppNavigation } from '../../navigation/routes';
 import { spacing } from '../../theme';
 
 type Report = {
   title: string;
-  /** Screen to open; reports without one are not built yet and do nothing when tapped. */
-  route?: keyof RootStackParamList;
+  route:
+    | 'ProcurementSpending'
+    | 'StockConsumption'
+    | 'Forecast'
+    | 'Anomalies'
+    | 'SupplierComparison';
 };
 
 const REPORTS: Report[] = [
@@ -14,9 +18,7 @@ const REPORTS: Report[] = [
   { title: 'Stock consumption', route: 'StockConsumption' },
   { title: 'Forecasting', route: 'Forecast' },
   { title: 'Anomalies', route: 'Anomalies' },
-  // TODO: add each route once its screen exists
-  { title: 'Supplier comparison' },
-  { title: 'Equipment reference', route: 'EquipmentReference' },
+  { title: 'Supplier comparison', route: 'SupplierComparison' },
 ];
 
 /**
@@ -26,27 +28,21 @@ const REPORTS: Report[] = [
 export function AnalysisScreen() {
   const navigation = useAppNavigation();
 
-  const open = (report: Report) => {
-    if (
-      report.route === 'ProcurementSpending' ||
-      report.route === 'StockConsumption' ||
-      report.route === 'Anomalies' ||
-      report.route === 'Forecast' ||
-      report.route === 'EquipmentReference'
-    ) {
-      navigation.navigate(report.route);
-    }
-  };
-
   return (
     <Screen title="Analysis">
       {REPORTS.map(report => (
-        <ListOption key={report.title} title={report.title} onPress={() => open(report)} />
+        <ListOption
+          key={report.title}
+          title={report.title}
+          onPress={() => navigation.navigate(report.route)}
+        />
       ))}
 
       <View style={styles.export}>
-        {/* TODO: wire report export */}
-        <Button title="Export report" onPress={() => {}} />
+        <Button
+          title="Export report"
+          onPress={() => navigation.navigate('ExportReport')}
+        />
       </View>
     </Screen>
   );

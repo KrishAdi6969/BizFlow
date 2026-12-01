@@ -45,7 +45,12 @@ export type ConsumptionReport = {
 };
 
 /** An inventory item as a picker option. `sku` is the pack size, e.g. "25" for a 25 kg bag. */
-export type ItemOption = { itemId: number; name: string; sku: string | null; unit: string };
+export type ItemOption = {
+  itemId: number;
+  name: string;
+  sku: string | null;
+  unit: string;
+};
 
 export type ItemOptionPage = { items: ItemOption[]; hasMore: boolean };
 
@@ -56,7 +61,26 @@ export type ConsumptionQuery = {
   groupBy?: ConsumptionGrouping;
 };
 
+export type SupplierComparisonQuery = {
+  itemId: number;
+  start: string;
+  end: string;
+};
+export type SupplierComparison = {
+  unit: string;
+  suppliers: {
+    name: string;
+    latestUnitCost: number | null;
+    latestReceiptDate: string;
+    quantityReceived: number;
+    priceTrend: { monthStart: string; weightedUnitCost: number }[];
+    dailyPriceTrend: { date: string; weightedUnitCost: number }[];
+  }[];
+};
+
 const INVALID = 'Invalid consumption API response. Please try again.';
+const INVALID_SUPPLIERS =
+  'Invalid supplier comparison response. Please try again.';
 
 type Json = Record<string, unknown>;
 
@@ -65,17 +89,18 @@ function isObject(value: unknown): value is Json {
 }
 
 /** BigDecimal can arrive as a number or a string; anything else is a bad response. */
-function num(value: unknown): number {
-  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+function num(value: unknown, error = INVALID): number {
+  const n =
+    typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
   if (typeof n !== 'number' || !Number.isFinite(n)) {
-    throw new Error(INVALID);
+    throw new Error(error);
   }
   return n;
 }
 
-function str(value: unknown): string {
+function str(value: unknown, error = INVALID): string {
   if (typeof value !== 'string') {
-    throw new Error(INVALID);
+    throw new Error(error);
   }
   return value;
 }
@@ -91,7 +116,8 @@ function item(value: unknown): ItemConsumption {
     total: num(value.total),
     perWeek: num(value.perWeek),
     previousTotal: num(value.previousTotal),
-    changePercent: value.changePercent == null ? null : num(value.changePercent),
+    changePercent:
+      value.changePercent == null ? null : num(value.changePercent),
     averageOnHand: num(value.averageOnHand),
     turnover: value.turnover == null ? null : num(value.turnover),
     top: value.top === true,
@@ -102,7 +128,11 @@ function point(value: unknown): ConsumptionPoint {
   if (!isObject(value)) {
     throw new Error(INVALID);
   }
-  return { start: str(value.start), end: str(value.end), quantity: num(value.quantity) };
+  return {
+    start: str(value.start),
+    end: str(value.end),
+    quantity: num(value.quantity),
+  };
 }
 
 function option(value: unknown): ItemOption {
@@ -120,12 +150,18 @@ function option(value: unknown): ItemOption {
 function query(params: Record<string, string | number | undefined>): string {
   return Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .map(
+      ([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`,
+    )
     .join('&');
 }
 
 function report(value: unknown): ConsumptionReport {
-  if (!isObject(value) || !Array.isArray(value.items) || !Array.isArray(value.series)) {
+  if (
+    !isObject(value) ||
+    !Array.isArray(value.items) ||
+    !Array.isArray(value.series)
+  ) {
     throw new Error(INVALID);
   }
   return {
@@ -141,12 +177,77 @@ function report(value: unknown): ConsumptionReport {
 }
 
 export const analysisService = {
+  async compareSuppliers(
+    params: SupplierComparisonQuery,
+    signal?: AbortSignal,
+  ): Promise<SupplierComparison> {
+    const data = await requestJson(
+      `/api/v1/analysis/suppliers?${query(params)}`,
+      { signal },
+    );
+    if (!isObject(data) || !Array.isArray(data.suppliers)) {
+      throw new Error(INVALID_SUPPLIERS);
+    }
+    return {
+      unit: str(data.unit, INVALID_SUPPLIERS),
+      suppliers: data.suppliers.map(supplier => {
+        if (
+          !isObject(supplier) ||
+          !Array.isArray(supplier.priceTrend) ||
+          !Array.isArray(supplier.dailyPriceTrend)
+        ) {
+          throw new Error(INVALID_SUPPLIERS);
+        }
+        return {
+          name: str(supplier.name, INVALID_SUPPLIERS),
+          latestUnitCost:
+            supplier.latestUnitCost === null
+              ? null
+              : num(supplier.latestUnitCost, INVALID_SUPPLIERS),
+          latestReceiptDate: str(supplier.latestReceiptDate, INVALID_SUPPLIERS),
+          quantityReceived: num(supplier.quantityReceived, INVALID_SUPPLIERS),
+          dailyPriceTrend: supplier.dailyPriceTrend.map(point => {
+            if (!isObject(point)) {
+              throw new Error(INVALID_SUPPLIERS);
+            }
+            const date = str(point.date, INVALID_SUPPLIERS);
+            if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) {
+              throw new Error(INVALID_SUPPLIERS);
+            }
+            return {
+              date,
+              weightedUnitCost: num(point.weightedUnitCost, INVALID_SUPPLIERS),
+            };
+          }),
+          priceTrend: supplier.priceTrend.map(point => {
+            if (!isObject(point)) {
+              throw new Error(INVALID_SUPPLIERS);
+            }
+            const monthStart = str(point.monthStart, INVALID_SUPPLIERS);
+            if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) {
+              throw new Error(INVALID_SUPPLIERS);
+            }
+            return {
+              monthStart,
+              weightedUnitCost: num(point.weightedUnitCost, INVALID_SUPPLIERS),
+            };
+          }),
+        };
+      }),
+    };
+  },
+
   /** Stock consumption (used, wasted and sold) for the signed-in business. */
   async consumption(
     consumptionQuery: ConsumptionQuery,
     signal?: AbortSignal,
   ): Promise<ConsumptionReport> {
-    return report(await requestJson(`/api/v1/analysis/consumption?${query(consumptionQuery)}`, { signal }));
+    return report(
+      await requestJson(
+        `/api/v1/analysis/consumption?${query(consumptionQuery)}`,
+        { signal },
+      ),
+    );
   },
 
   /** Items whose name contains `q`, alphabetical, one page at a time (server-side, so it scales). */
@@ -157,7 +258,11 @@ export const analysisService = {
     signal?: AbortSignal,
   ): Promise<ItemOptionPage> {
     const data = await requestJson(
-      `/api/v1/analysis/consumption/items?${query({ q: q.trim(), page, size })}`,
+      `/api/v1/analysis/consumption/items?${query({
+        q: q.trim(),
+        page,
+        size,
+      })}`,
       { signal },
     );
     if (!isObject(data) || !Array.isArray(data.items)) {
