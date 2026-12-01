@@ -140,21 +140,32 @@ async function request<T>(
   });
 
   const raw = await res.text();
-  console.log('RESPONSE', method, path, res.status, raw);
-  
-  if (res.status === 401 || res.status === 403) throw new SessionExpiredError();
+  if (res.status === 401 || res.status === 403) {
+    throw new SessionExpiredError();
+  }
 
-  // const data = await res.json().catch(() => null);
-  // if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
-  // return data as T;
-  let data: any = null;
+  let data: unknown = null;
   try {
     data = raw ? JSON.parse(raw) : null;
   } catch {
     data = null;
   }
-if (!res.ok) throw new Error(data?.errorMessage ?? data?.message ?? 'Something went wrong.');
-return data as T;
+  if (!res.ok) {
+    throw new Error(inventoryErrorMessage(data));
+  }
+  return data as T;
+}
+
+function inventoryErrorMessage(data: unknown): string {
+  if (typeof data === 'object' && data !== null) {
+    if ('errorMessage' in data && typeof data.errorMessage === 'string') {
+      return data.errorMessage;
+    }
+    if ('message' in data && typeof data.message === 'string') {
+      return data.message;
+    }
+  }
+  return 'Something went wrong.';
 }
 
 export const fetchItems = (

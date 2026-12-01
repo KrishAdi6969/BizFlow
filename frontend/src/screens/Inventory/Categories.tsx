@@ -83,8 +83,8 @@ export function Categories() {
       );
       setName('');
       setAdded(`"${created.name}" added.`);
-    } catch (e: any) {
-      setSaveError(e.message);
+    } catch (e: unknown) {
+      setSaveError(e instanceof Error ? e.message : 'Could not save the category.');
       handleSessionError(e);
     } finally {
       setSaving(false);

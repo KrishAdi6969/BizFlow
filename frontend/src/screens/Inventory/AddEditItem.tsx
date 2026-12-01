@@ -1,6 +1,9 @@
+import type { RouteProp } from '@react-navigation/native';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useAppNavigation } from '../../navigation/routes';
+import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { Screen } from '../../components/Screen';
@@ -30,8 +33,8 @@ type Errors = {
 };
 
 export function AddEditItem() {
-  const navigation = useNavigation<any>();
-  const route = useRoute<any>();
+  const navigation = useAppNavigation();
+  const route = useRoute<RouteProp<RootStackParamList, 'AddEditItem'>>();
   const itemId: number | undefined = route.params?.itemId;
   const isEdit = itemId !== undefined;
   const { token, businessId, signOut } = useAuth();
@@ -54,8 +57,8 @@ export function AddEditItem() {
 );
 
   const handleApiError = useCallback(
-  (e: any) => {
-    setFormError(e.message);
+  (e: unknown) => {
+    setFormError(e instanceof Error ? e.message : 'Could not save the item.');
     if (e instanceof SessionExpiredError) signOut();
   },
   [signOut],
