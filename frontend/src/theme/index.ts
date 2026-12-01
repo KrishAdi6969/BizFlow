@@ -42,6 +42,35 @@ export const colors = {
 
   warning: '#ea580c',
   warningLight: '#fef3c7',
+
+  /** Dark slate (#4b5563) - secondary body copy such as alert messages */
+  textSecondary: '#4b5563',
+  /** Light gray (#9ca3af) - de-emphasized text on read / historical items */
+  textDisabled: '#9ca3af',
+  /** Near-white gray (#f9fafb) - neutral surface for read / historical cards */
+  surfaceMuted: '#f9fafb',
+  /** Dark red (#b91c1c) - inline error message text */
+  errorText: '#b91c1c',
+  /** Red tint (#fee2e2) - critical alert card background */
+  criticalSurface: '#fee2e2',
+  /** Deep red (#991b1b) - critical alert title text */
+  criticalText: '#991b1b',
+  /** Amber (#d97706) - warning alert accent bar */
+  warningAccent: '#d97706',
+  /** Dark amber (#b45309) - warning alert title text */
+  warningText: '#b45309',
+  /** Brown (#92400e) - text on warning-tinted notice boxes */
+  warningNoticeText: '#92400e',
+  /** Teal mist (#e6f4f1) - informational alert card background */
+  infoSurface: '#e6f4f1',
+  /** Pure black (#000) - native shadow color */
+  black: '#000',
+  /** Ink (#111827) - modal backdrop base color */
+  backdrop: '#111827',
+  /** Ink at 40% (rgba(17, 24, 39, 0.4)) - dimmed overlay behind side drawers */
+  overlay: 'rgba(17, 24, 39, 0.4)',
+  /** Ink at 20% alpha (#11182733) - soft dialog drop shadow */
+  shadow: '#11182733',
 };
 
 export const spacing = {

@@ -6,6 +6,7 @@ import { Screen } from '../../components/Screen';
 import { useAppNavigation } from '../../navigation/routes';
 import { useAuditReports } from './AuditReports';
 import { AuditButton, auditStyles } from './auditStyles';
+import { colors } from '../../theme';
 
 export function AuditScreen() {
   const navigation = useAppNavigation();
@@ -111,11 +112,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginBottom: 10,
     borderRadius: 8,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: colors.inputBackground,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  reportName: { flex: 1, fontSize: 15, fontWeight: '500', color: '#1f2937' },
-  chevron: { fontSize: 20, color: '#64748b' },
+  reportName: { flex: 1, fontSize: 15, fontWeight: '500', color: colors.text },
+  chevron: { fontSize: 20, color: colors.muted },
 });

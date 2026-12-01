@@ -5,13 +5,12 @@
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-
-const teal = '#0f766e';
+import { colors } from '../../theme';
 
 export const auditStyles = StyleSheet.create({
-  heading: { fontSize: 14, fontWeight: '600', color: '#1f2937' },
-  label: { fontSize: 12, color: '#64748b' },
-  value: { fontSize: 16, fontWeight: '500', color: '#1f2937' },
+  heading: { fontSize: 14, fontWeight: '600', color: colors.text },
+  label: { fontSize: 12, color: colors.muted },
+  value: { fontSize: 16, fontWeight: '500', color: colors.text },
 });
 
 type ButtonProps = {
@@ -63,15 +62,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   large: { minHeight: 60 },
-  primary: { backgroundColor: teal },
-  outline: { borderWidth: 1, borderColor: teal },
-  danger: { backgroundColor: '#dc2626' },
+  primary: { backgroundColor: colors.primary },
+  outline: { borderWidth: 1, borderColor: colors.primary },
+  danger: { backgroundColor: colors.error },
   disabled: { opacity: 0.5 },
   buttonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#fff',
+    color: colors.white,
     textAlign: 'center',
   },
-  outlineText: { color: teal },
+  outlineText: { color: colors.primary },
 });

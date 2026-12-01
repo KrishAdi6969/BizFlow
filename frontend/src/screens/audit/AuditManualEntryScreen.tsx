@@ -8,6 +8,7 @@ import { auditReportService } from '../../services/auditReportService';
 import { useAuditReports } from './AuditReports';
 import { auditReportFields, type AuditFieldName } from './auditFields';
 import { AuditButton, auditStyles } from './auditStyles';
+import { colors } from '../../theme';
 
 type FieldName = AuditFieldName;
 const fields = auditReportFields;
@@ -143,7 +144,7 @@ export function AuditManualEntryScreen() {
               placeholder={
                 'placeholder' in field ? field.placeholder : undefined
               }
-              placeholderTextColor="#64748b"
+              placeholderTextColor={colors.muted}
               style={[styles.input, !!error && styles.invalid]}
               value={values[field.name]}
               keyboardType={
@@ -180,12 +181,12 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#f1f5f9',
-    color: '#1f2937',
+    borderColor: colors.border,
+    backgroundColor: colors.inputBackground,
+    color: colors.text,
     fontSize: 14,
     paddingHorizontal: 14,
   },
-  invalid: { backgroundColor: '#fef2f2', borderColor: '#dc2626' },
-  error: { fontSize: 12, color: '#dc2626' },
+  invalid: { backgroundColor: colors.errorLight, borderColor: colors.error },
+  error: { fontSize: 12, color: colors.error },
 });

@@ -8,6 +8,7 @@ import { auditReportService } from '../../services/auditReportService';
 import { auditReportFields } from './auditFields';
 import { useAuditReports } from './AuditReports';
 import { AuditButton, auditStyles } from './auditStyles';
+import { colors } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AuditReportDetails'>;
 
@@ -153,17 +154,17 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     marginBottom: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#cbd5e1',
+    borderBottomColor: colors.border,
   },
   fieldsHeading: { marginTop: 6, marginBottom: 11 },
-  missing: { color: '#64748b', fontStyle: 'italic' },
+  missing: { color: colors.muted, fontStyle: 'italic' },
   notice: {
     marginBottom: 11,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 8,
-    backgroundColor: '#fef3c7',
-    color: '#92400e',
+    backgroundColor: colors.warningLight,
+    color: colors.warningNoticeText,
     fontSize: 13,
     fontWeight: '500',
   },
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#111827',
+    backgroundColor: colors.backdrop,
     opacity: 0,
   },
   dialog: {
@@ -184,11 +185,11 @@ const styles = StyleSheet.create({
     maxWidth: 400,
     padding: 20,
     gap: 12,
-    backgroundColor: '#fff',
+    backgroundColor: colors.white,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.border,
     elevation: 6,
-    boxShadow: '0 4px 16px #11182733',
+    boxShadow: `0 4px 16px ${colors.shadow}`,
   },
 });
