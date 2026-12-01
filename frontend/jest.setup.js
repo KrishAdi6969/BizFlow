@@ -3,8 +3,6 @@ jest.setTimeout(20000);
 
 require('react-native-safe-area-context/jest/mock');
 
-// babel.config.js skips react-native-dotenv under Jest, so every `@env` import resolves
-// here. Keep these keys in sync with src/types/env.d.ts.
 jest.mock(
   '@env',
   () => ({
