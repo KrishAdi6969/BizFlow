@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertItem } from '../components/AlertsPanel';
+import type { AlertItem } from '../types/alert';
 import { alertService, AppAlert } from '../services/alertService';
 
 /** Maps backend severity enum strings to the card visual style expected by AlertsPanel. */
@@ -47,7 +47,8 @@ export function useAlerts(autoFetch: boolean) {
       const count = await alertService.getUnreadCount();
       setUnreadCount(count);
     } catch {
-      // Keep the last known count so a transient network blip doesn't break the dashboard.
+      // Keep the last known count until the next successful refresh.
+      return;
     }
   }, []);
 

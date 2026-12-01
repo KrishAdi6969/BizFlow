@@ -1,4 +1,5 @@
-import { apiFetch } from './apiClient';
+import type { Expense } from '../types/expense';
+import { apiFetch, requestJson } from './apiClient';
 
 /** Response of GET /api/v1/expense/history/category */
 export type ExpenseHistory = {
@@ -64,9 +65,6 @@ const legacyExpenseService = {
     });
   },
 };
-
-import { requestJson } from './apiClient';
-import type { Expense } from '../context/ExpensesContext';
 
 export type LinkedCategory = 'Inventory' | 'Maintenance';
 export type InventoryOption = { id: number; name: string; quantity: number };

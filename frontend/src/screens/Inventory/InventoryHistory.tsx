@@ -1,6 +1,8 @@
+import type { RouteProp } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
+import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { FilterChip } from '../../components/FilterChip';
@@ -57,7 +59,7 @@ function details(entry: StockHistoryEntry): string[] {
 }
 
 export function InventoryHistory() {
-  const route = useRoute<any>();
+  const route = useRoute<RouteProp<RootStackParamList, 'InventoryHistory'>>();
   const itemId: number | undefined = route.params?.itemId;
   const itemName: string | undefined = route.params?.itemName;
   const sku: string | null = route.params?.sku ?? null;

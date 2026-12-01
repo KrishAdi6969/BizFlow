@@ -10,7 +10,8 @@ import com.bizflow.bizflow.enums.AlertCategory;
 import com.bizflow.bizflow.enums.AlertSeverity;
 import com.bizflow.bizflow.repository.AlertReadRepository;
 import com.bizflow.bizflow.repository.AlertRepository;
-import com.bizflow.bizflow.repository.AuthRepository;
+import com.bizflow.bizflow.service.BusinessMembershipService;
+import com.bizflow.bizflow.service.BusinessMembershipService.Member;
 import com.bizflow.bizflow.service.AlertService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -32,7 +33,7 @@ public class AlertServiceImpl implements AlertService {
 
     private final AlertRepository alertRepository;
     private final AlertReadRepository alertReadRepository;
-    private final AuthRepository authRepository;
+    private final BusinessMembershipService membershipService;
 
     /** Lists alerts for the user's business from newest to oldest, with each alert's read status. */
     @Override
@@ -45,7 +46,7 @@ public class AlertServiceImpl implements AlertService {
     @Override
     @Transactional(readOnly = true)
     public List<AlertResponse> listAlerts(String email, int page, int size, AlertFilter filter) {
-        AuthenticatedMember member = requireMember(email);
+        Member member = membershipService.requireMember(email);
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".");
@@ -86,7 +87,7 @@ public class AlertServiceImpl implements AlertService {
     @Override
     @Transactional(readOnly = true)
     public UnreadAlertCountResponse getUnreadCount(String email) {
-        AuthenticatedMember member = requireMember(email);
+        Member member = membershipService.requireMember(email);
         long count = alertRepository.countUnreadByBusinessIdAndUserId(member.businessId(), member.userId());
         return new UnreadAlertCountResponse(count);
     }
@@ -95,7 +96,7 @@ public class AlertServiceImpl implements AlertService {
     @Override
     @Transactional
     public void markAsRead(String email, Long alertId) {
-        AuthenticatedMember member = requireMember(email);
+        Member member = membershipService.requireMember(email);
         // Make sure the alert exists and belongs to the user's own business
         alertRepository.findByIdAndBusinessId(alertId, member.businessId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Alert not found."));
@@ -110,7 +111,7 @@ public class AlertServiceImpl implements AlertService {
     @Override
     @Transactional
     public void markAllAsRead(String email) {
-        AuthenticatedMember member = requireMember(email);
+        Member member = membershipService.requireMember(email);
         List<Long> unreadIds = alertRepository
                 .findUnreadAlertIdsByBusinessIdAndUserId(member.businessId(), member.userId());
         if (unreadIds.isEmpty()) {
@@ -142,23 +143,5 @@ public class AlertServiceImpl implements AlertService {
         alert.setReferenceType(referenceType);
         alert.setReferenceId(referenceId);
         return AlertResponse.from(alertRepository.save(alert), false);
-    }
-
-    /** Checks that the caller is an active user belonging to a business and returns both IDs. */
-    private AuthenticatedMember requireMember(String email) {
-        if (email == null || email.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
-        }
-        Long businessId = authRepository.findBusinessIdByUserEmail(email);
-        if (businessId == null) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No business membership was found.");
-        }
-        Long userId = authRepository.findUserByEmailAndEnabled(email, true)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
-                .getId();
-        return new AuthenticatedMember(businessId, userId);
-    }
-
-    private record AuthenticatedMember(Long businessId, Long userId) {
     }
 }

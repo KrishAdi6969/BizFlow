@@ -69,7 +69,8 @@ async function parseErrorMessage(response: Response, defaultMessage: string): Pr
       }
     }
   } catch {
-    // Ignore read errors
+    // Use the default message when the server body cannot be read.
+    return defaultMessage;
   }
   return defaultMessage;
 }
@@ -96,7 +97,8 @@ async function sessionFromTokenResponse(
       token = parsed.token;
     }
   } catch {
-    // already plain text
+    // Older servers return the token as plain text.
+    token = responseText.trim();
   }
 
   const payload = decodeJwtPayload<DecodedJwt>(token);

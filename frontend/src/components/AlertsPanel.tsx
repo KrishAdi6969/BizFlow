@@ -12,16 +12,9 @@ import {
 } from 'react-native';
 import { colors, radius, spacing } from '../theme';
 import { formatAlertTimestamp } from '../utils/alertFormat';
+import type { AlertItem } from '../types/alert';
 
-export type AlertItem = {
-  id: string;
-  title: string;
-  message?: string;
-  category?: string;
-  type?: 'critical' | 'warning' | 'info';
-  createdAt?: string;
-  read?: boolean;
-};
+export type { AlertItem } from '../types/alert';
 
 type Props = {
   /** Controls visibility of the slide-in alerts drawer. */
