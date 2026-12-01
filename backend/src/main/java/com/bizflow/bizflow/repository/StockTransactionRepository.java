@@ -123,6 +123,23 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                     @Param("from") LocalDate from,
                                     @Param("to") LocalDate to);
 
+    /** Stock receipts with a supplier, most recent first, for one business and item. */
+    @Query("""
+        SELECT t FROM StockTransaction t
+        JOIN FETCH t.item
+        WHERE t.businessId = :businessId
+          AND (:itemId IS NULL OR t.item.id = :itemId)
+          AND t.type = com.bizflow.bizflow.enums.StockTransactionType.RECEIVE
+          AND t.supplier IS NOT NULL
+          AND t.quantityChange > 0
+          AND t.transactionDate BETWEEN :start AND :end
+        ORDER BY t.transactionDate DESC, t.id DESC
+        """)
+    List<StockTransaction> findSupplierReceipts(@Param("businessId") Long businessId,
+                                                 @Param("itemId") Long itemId,
+                                                 @Param("start") LocalDate start,
+                                                 @Param("end") LocalDate end);
+
     /** Stock removed (used, wasted or sold) per item between the dates, inclusive. itemId is optional. */
     @Query("""
         SELECT new com.bizflow.bizflow.dto.ItemConsumptionTotal(i.id, i.name, i.unit, SUM(-t.quantityChange))
