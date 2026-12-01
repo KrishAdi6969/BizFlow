@@ -1,5 +1,8 @@
+import type { RouteProp } from '@react-navigation/native';
 import { StyleSheet, Text } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
+import { useAppNavigation } from '../../navigation/routes';
+import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { DetailRow } from '../../components/DetailRow';
@@ -27,20 +30,14 @@ const REASONS: { label: string; value: AdjustmentReason }[] = [
 ];
 
 export function AdjustStock() {
-  const navigation = useNavigation<any>();
-  const route = useRoute<any>();
+  const navigation = useAppNavigation();
+  const route = useRoute<RouteProp<RootStackParamList, 'AdjustStock'>>();
   const {
     itemId,
     itemName,
     sku,
     unit,
     current,
-  }: {
-    itemId: number;
-    itemName: string;
-    sku: string | null;
-    unit: string;
-    current: number;
   } = route.params;
   const { token, businessId, signOut } = useAuth();
 

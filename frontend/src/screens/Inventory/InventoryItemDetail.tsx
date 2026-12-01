@@ -1,6 +1,9 @@
+import type { RouteProp } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native';
+import { useAppNavigation } from '../../navigation/routes';
+import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { DetailRow } from '../../components/DetailRow';
@@ -11,8 +14,8 @@ import { colors, spacing } from '../../theme';
 import { itemCount, skuLabel } from '../../utils/inventoryFormat';
 
 export function InventoryItemDetail() {
-  const navigation = useNavigation<any>();
-  const route = useRoute<any>();
+  const navigation = useAppNavigation();
+  const route = useRoute<RouteProp<RootStackParamList, 'ItemDetail'>>();
   const itemId: number = route.params.itemId;
   const { token, businessId, signOut } = useAuth();
 

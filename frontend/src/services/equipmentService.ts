@@ -10,24 +10,42 @@ export type Equipment = {
 };
 export type CreateEquipment = Omit<Equipment, 'id' | 'lastRepairDate'>;
 const root = '/api/v1/equipment';
+function hasEquipmentDetails(value: unknown): value is {
+  id: number;
+  name: string;
+  company: string;
+  cost?: unknown;
+  lastRepairDate?: unknown;
+} {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    typeof value.id === 'number' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'company' in value &&
+    typeof value.company === 'string'
+  );
+}
+
+function isPositiveCost(value: unknown): value is number | string {
+  return (
+    (typeof value === 'number' || typeof value === 'string') &&
+    Number.isFinite(Number(value)) &&
+    Number(value) > 0
+  );
+}
+
+function isOptionalRepairDate(value: unknown): value is string | null | undefined {
+  return value == null || typeof value === 'string';
+}
+
 function equipment(value: unknown): Equipment {
   if (
-    !value ||
-    typeof value !== 'object' ||
-    !('id' in value) ||
-    typeof value.id !== 'number' ||
-    !('name' in value) ||
-    typeof value.name !== 'string' ||
-    !('company' in value) ||
-    typeof value.company !== 'string' ||
-    !('cost' in value) ||
-    (typeof value.cost !== 'number' && typeof value.cost !== 'string') ||
-    value.cost === '' ||
-    !Number.isFinite(Number(value.cost)) ||
-    Number(value.cost) <= 0 ||
-    ('lastRepairDate' in value &&
-      value.lastRepairDate != null &&
-      typeof value.lastRepairDate !== 'string')
+    !hasEquipmentDetails(value) ||
+    !isPositiveCost(value.cost) ||
+    !isOptionalRepairDate(value.lastRepairDate)
   ) {
     throw new Error('Invalid equipment API response. Please try again.');
   }
@@ -36,7 +54,7 @@ function equipment(value: unknown): Equipment {
     name: value.name,
     company: value.company,
     cost: Number(value.cost),
-    ...('lastRepairDate' in value && typeof value.lastRepairDate === 'string'
+    ...(typeof value.lastRepairDate === 'string'
       ? { lastRepairDate: value.lastRepairDate }
       : {}),
   };

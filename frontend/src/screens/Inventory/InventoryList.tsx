@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useAppNavigation } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { FilterChip } from '../../components/FilterChip';
@@ -20,7 +21,7 @@ import { colors, fontSize, radius, spacing } from '../../theme';
 import { itemCount, packLabel } from '../../utils/inventoryFormat';
 
 export function InventoryList() {
-  const navigation = useNavigation<any>();
+  const navigation = useAppNavigation();
   const { token, businessId, signOut } = useAuth();
 
   const [query, setQuery] = useState('');

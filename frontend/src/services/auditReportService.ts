@@ -56,16 +56,26 @@ function optionalText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+function hasReportDetails(value: unknown): value is Record<string, unknown> & {
+  id: string;
+  title: string;
+  createdAt: string;
+} {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.title === 'string' &&
+    typeof value.createdAt === 'string' &&
+    Number.isFinite(Date.parse(value.createdAt))
+  );
+}
+
+function isOptionalAuditDate(value: unknown): boolean {
+  return value == null || (typeof value === 'string' && ISO_DATE.test(value));
+}
+
 function parseReport(value: unknown): SavedAuditReport {
-  if (
-    !isRecord(value) ||
-    typeof value.id !== 'string' ||
-    typeof value.title !== 'string' ||
-    typeof value.createdAt !== 'string' ||
-    !Number.isFinite(Date.parse(value.createdAt)) ||
-    (value.auditDate != null &&
-      (typeof value.auditDate !== 'string' || !ISO_DATE.test(value.auditDate)))
-  ) {
+  if (!hasReportDetails(value) || !isOptionalAuditDate(value.auditDate)) {
     return invalid();
   }
   const amount = value.amount;

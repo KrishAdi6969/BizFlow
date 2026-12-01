@@ -1,4 +1,7 @@
-import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
+import { useRoute } from '@react-navigation/native';
+import { useAppNavigation } from '../../navigation/routes';
+import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { DetailRow } from '../../components/DetailRow';
@@ -17,14 +20,14 @@ import {
 import { packLabel } from '../../utils/inventoryFormat';
 
 export function ReceiveStock() {
-  const navigation = useNavigation<any>();
-  const route = useRoute<any>();
+  const navigation = useAppNavigation();
+  const route = useRoute<RouteProp<RootStackParamList, 'ReceiveStock'>>();
   const {
     itemId,
     itemName,
     sku,
     unit,
-  }: { itemId: number; itemName: string; sku: string | null; unit: string } = route.params;
+  } = route.params;
   const { token, businessId, signOut } = useAuth();
 
   const { field, handleSubmit, submitError, submitting } = useForm(

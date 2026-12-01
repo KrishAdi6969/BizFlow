@@ -1,6 +1,7 @@
 import { requestJson } from './apiClient';
+import type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
 
-export type ConsumptionGrouping = 'DAY' | 'WEEK' | 'MONTH';
+export type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
 
 export type ItemConsumption = {
   itemId: number;
@@ -22,12 +23,6 @@ export type ItemConsumption = {
   turnover: number | null;
   /** One of the three highest-turnover items. */
   top: boolean;
-};
-
-export type ConsumptionPoint = {
-  start: string; // YYYY-MM-DD
-  end: string; // YYYY-MM-DD
-  quantity: number;
 };
 
 export type ConsumptionReport = {
