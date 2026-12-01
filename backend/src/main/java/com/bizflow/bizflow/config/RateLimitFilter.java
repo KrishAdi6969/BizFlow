@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
+    private static final long MILLIS_PER_SECOND = 1_000;
 
     static final String AUTH_PATH_PREFIX = "/api/v1/auth/";
     private static final int CLEANUP_THRESHOLD = 10_000;
@@ -48,7 +49,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     RateLimitFilter(int maxRequests, long windowSeconds, RestSecurityErrorHandler errorWriter, Clock clock) {
         this.maxRequests = maxRequests;
-        this.windowMillis = windowSeconds * 1000;
+        this.windowMillis = windowSeconds * MILLIS_PER_SECOND;
         this.errorWriter = errorWriter;
         this.clock = clock;
     }
@@ -73,7 +74,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                         : current);
 
         if (window.count().incrementAndGet() > maxRequests) {
-            long retryAfterSeconds = Math.max(1, (window.startMillis() + windowMillis - now + 999) / 1000);
+            long retryAfterSeconds = Math.max(1, (window.startMillis() + windowMillis - now + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND);
             response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
             errorWriter.write(response, HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later.");
             return;

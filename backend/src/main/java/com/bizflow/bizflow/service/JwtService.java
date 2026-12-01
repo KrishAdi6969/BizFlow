@@ -23,6 +23,7 @@ import java.util.List;
 
 @Service
 public class JwtService {
+    private static final long ALLOWED_CLOCK_SKEW_SECONDS = 30;
 
     static final String TOKEN_TYPE_CLAIM = "token_type";
     static final String ROLES_CLAIM = "roles";
@@ -110,7 +111,7 @@ public class JwtService {
         return Jwts.parser()
                 .verifyWith(key)
                 .requireIssuer(businessId)
-                .clockSkewSeconds(30)
+                .clockSkewSeconds(ALLOWED_CLOCK_SKEW_SECONDS)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
