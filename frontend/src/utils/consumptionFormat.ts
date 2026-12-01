@@ -1,4 +1,4 @@
-import type { ConsumptionGrouping, ConsumptionPoint } from '../services/analysisService';
+import type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
 import {
   addDays,
   DateRange,

@@ -1,20 +1,8 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
+import type { Expense } from '../types/expense';
 
-export type ExpenseCategory = 'Inventory' | 'Maintenance' | 'Others';
-export type Expense = {
-  id: string;
-  category: ExpenseCategory;
-  month: string;
-  description: string;
-  name?: string;
-  amount: number;
-  purchaseDate?: string;
-  quantity?: number;
-  unitCost?: number;
-  repairDate?: string;
-  equipmentId?: string;
-  expenseCategory?: string;
-};
+export type { Expense, ExpenseCategory } from '../types/expense';
+
 export const otherExpenseCategories = [
   'Utilities',
   'Cleaning',
