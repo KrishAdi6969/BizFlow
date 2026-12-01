@@ -13,6 +13,7 @@ import com.bizflow.bizflow.repository.AlertReadRepository;
 import com.bizflow.bizflow.repository.AlertRepository;
 import com.bizflow.bizflow.repository.AlertWithReadState;
 import com.bizflow.bizflow.repository.AuthRepository;
+import com.bizflow.bizflow.service.BusinessMembershipService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,7 +57,7 @@ class AlertServiceImplTest {
     /** Creates a fresh AlertServiceImpl with mocked repositories before each test. */
     @BeforeEach
     void setUp() {
-        service = new AlertServiceImpl(alertRepository, alertReadRepository, authRepository);
+        service = new AlertServiceImpl(alertRepository, alertReadRepository, new BusinessMembershipService(authRepository));
     }
 
     /** Checks that listing alerts returns all alert fields and the user's read flag. */
