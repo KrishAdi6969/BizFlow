@@ -45,6 +45,22 @@ public class SupplierAnalysisService {
                 suppliers(transactions.findSupplierReceipts(businessId, itemId, start, end)));
     }
 
+    @Transactional(readOnly = true)
+    public List<SupplierComparisonResponse> compareAll(String email, LocalDate start, LocalDate end) {
+        Long businessId = requireBusinessId(email);
+        return transactions.findSupplierReceipts(businessId, null, start, end).stream()
+                .filter(receipt -> !receipt.getSupplier().isBlank())
+                .collect(groupingBy(receipt -> receipt.getItem().getId(), TreeMap::new,
+                        java.util.stream.Collectors.toList()))
+                .values().stream()
+                .map(receipts -> {
+                    var item = receipts.getFirst().getItem();
+                    return new SupplierComparisonResponse(item.getId(), item.getName(), item.getUnit(), start, end,
+                            suppliers(receipts));
+                })
+                .toList();
+    }
+
     private Long requireBusinessId(String email) {
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");

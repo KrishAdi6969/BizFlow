@@ -78,6 +78,17 @@ public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisServic
     @Transactional(readOnly = true)
     public ConsumptionReport consumption(String email, LocalDate from, LocalDate to, Long itemId,
                                          ConsumptionGrouping groupBy) {
+        return consumption(email, from, to, itemId, groupBy, MAX_ITEMS);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ConsumptionReport consumptionForExport(String email, LocalDate from, LocalDate to, ConsumptionGrouping groupBy) {
+        return consumption(email, from, to, null, groupBy, Integer.MAX_VALUE);
+    }
+
+    private ConsumptionReport consumption(String email, LocalDate from, LocalDate to, Long itemId,
+                                          ConsumptionGrouping groupBy, int maxItems) {
         Long businessId = requireBusinessId(email);
         long days = validateRange(from, to);
         ConsumptionGrouping grouping = groupBy == null ? ConsumptionGrouping.WEEK : groupBy;
@@ -93,8 +104,8 @@ public class ConsumptionAnalysisServiceImpl implements ConsumptionAnalysisServic
                 transactionRepository.averageOnHand(businessId, itemId, from, to),
                 selected, days);
         int itemCount = items.size();
-        if (items.size() > MAX_ITEMS) {
-            items = items.subList(0, MAX_ITEMS);
+        if (items.size() > maxItems) {
+            items = items.subList(0, maxItems);
         }
 
         List<ConsumptionPoint> series = selected == null ? List.of()
