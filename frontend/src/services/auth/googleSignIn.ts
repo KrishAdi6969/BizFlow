@@ -105,6 +105,7 @@ export async function signOutOfGoogle(): Promise<void> {
     configureOnce();
     await GoogleSignin.signOut();
   } catch {
-    // The app session is already cleared; a stale Google session is harmless.
+    // Local sign-out already completed even if Google sign-out failed.
+    return;
   }
 }
