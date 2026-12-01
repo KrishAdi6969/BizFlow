@@ -11,6 +11,7 @@ import { Screen } from '../../components/Screen';
 import { useAppNavigation } from '../../navigation/routes';
 import { auditReportService } from '../../services/auditReportService';
 import { AuditButton, auditStyles } from './auditStyles';
+import { colors } from '../../theme';
 
 export function AuditUploadScreen() {
   const navigation = useAppNavigation();
@@ -131,13 +132,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: '#cbd5e1',
-    backgroundColor: '#f1f5f9',
+    borderColor: colors.border,
+    backgroundColor: colors.inputBackground,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
   },
-  pickerText: { fontSize: 14, color: '#64748b' },
+  pickerText: { fontSize: 14, color: colors.muted },
   file: {
     minHeight: 44,
     flexDirection: 'row',
@@ -146,8 +147,8 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: colors.border,
     borderRadius: 8,
   },
-  filename: { flex: 1, fontSize: 13, fontWeight: '500', color: '#1f2937' },
+  filename: { flex: 1, fontSize: 13, fontWeight: '500', color: colors.text },
 });
