@@ -1,0 +1,14 @@
+# Scope for GitLab's default Code Quality job (.gitlab-ci.yml -> code_quality).
+# Skip dependencies, build output and generated native projects so only our source is analysed.
+version: "2"
+exclude_patterns:
+  - "**/node_modules/"
+  - "**/.m2/"
+  - "backend/target/"
+  - "frontend/android/"
+  - "frontend/ios/"
+  - "frontend/coverage/"
+  - "**/__tests__/"
+  - "**/src/test/"
+  - "**/*.d.ts"
+  - "**/*.min.js"
