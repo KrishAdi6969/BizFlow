@@ -17,6 +17,7 @@ import { NotificationHistoryScreen } from '../screens/settings/NotificationHisto
 import { AnalysisScreen } from '../screens/analysis/AnalysisScreen';
 import { ProcurementSpendingScreen } from '../screens/analysis/ProcurementSpendingScreen';
 import { StockConsumptionScreen } from '../screens/analysis/StockConsumptionScreen';
+import { SupplierComparisonScreen } from '../screens/analysis/SupplierComparisonScreen';
 import { AnomaliesScreen } from '../screens/analysis/AnomaliesScreen';
 import { ForecastScreen } from '../screens/analysis/ForecastScreen';
 import { EquipmentReferenceScreen } from '../screens/analysis/EquipmentReferenceScreen';
@@ -90,6 +91,7 @@ export function RootNavigator() {
                 component={ProcurementSpendingScreen}
               />
                 <Stack.Screen name="StockConsumption" component={StockConsumptionScreen} />
+                <Stack.Screen name="SupplierComparison" component={SupplierComparisonScreen} />
                 <Stack.Screen name="Anomalies" component={AnomaliesScreen} />
                 <Stack.Screen name="Forecast" component={ForecastScreen} />
                 <Stack.Screen
