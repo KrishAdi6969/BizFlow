@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.service;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,5 +53,9 @@ final class AnalysisExportWriter {
             csv.append('"').append(text.replace("\"", "\"\"")).append('"');
         }
         csv.append("\r\n");
+    }
+
+    static byte[] pdf(LocalDate start, LocalDate end, List<Section> sections) throws IOException {
+        return AnalysisExportPdf.write(start, end, sections);
     }
 }
