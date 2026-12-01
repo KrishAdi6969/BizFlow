@@ -101,7 +101,7 @@ describe('AnalysisScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('StockConsumption');
   });
 
-  it('opens Supplier comparison', async () => {
+  it('opens Supplier comparison and Export report', async () => {
     const root = await render();
     const option = root
       .findAllByType(ListOption)
@@ -109,8 +109,10 @@ describe('AnalysisScreen', () => {
 
     await ReactTestRenderer.act(async () => {
       option.props.onPress();
+      root.findByType(Button).props.onPress();
     });
 
     expect(mockNavigate).toHaveBeenNthCalledWith(1, 'SupplierComparison');
+    expect(mockNavigate).toHaveBeenNthCalledWith(2, 'ExportReport');
   });
 });

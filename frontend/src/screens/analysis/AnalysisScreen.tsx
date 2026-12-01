@@ -41,7 +41,7 @@ export function AnalysisScreen() {
       <View style={styles.export}>
         <Button
           title="Export report"
-          onPress={() => {}}
+          onPress={() => navigation.navigate('ExportReport')}
         />
       </View>
     </Screen>
