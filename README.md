@@ -134,13 +134,17 @@ Component-specific dependencies, installation commands, local run instructions, 
   4. Select any saved report from the list to inspect its details in `AuditReportDetailsScreen`.
 - **Expected Result:** Uploaded PDF reports are validated, parsed, persisted in the database, and listed across sessions alongside report details.
 
-### Scenario 6: Business Analytics (Stock Consumption & Procurement Spending)
+### Scenario 6: Business Analytics
 - **Actor:** Business Owner
 - **Steps:**
   1. From **Home**, open **Analysis** (`AnalysisScreen`).
-  2. Open **Stock Consumption** (`StockConsumptionScreen`), select a date range and grouping (day/week/month), and inspect the interactive `LineChart` trend and searchable turnover ranking (`GET /api/v1/analysis/consumption`).
+  2. Open **Stock Consumption** (`StockConsumptionScreen`), select a date range and group by day, week, or month. Search the turnover ranking and select an item to inspect its interactive `LineChart` (`GET /api/v1/analysis/consumption` and `GET /api/v1/analysis/consumption/items`).
   3. Open **Procurement Spending** (`ProcurementSpendingScreen`), choose a date range, and inspect total spend and `BarChart` breakdowns by supplier and category (`GET /api/v1/analysis/procurement`).
-- **Expected Result:** Charts render accurate server-computed aggregates over recorded stock transactions and expenses.
+  4. Open **Forecasting** (`ForecastScreen`), choose the depletion warning threshold, and select an item to see projected stock, its estimated depletion date, and a suggested reorder quantity when available (`GET /api/v1/analysis/forecast`).
+  5. Open **Anomalies** (`AnomaliesScreen`), select a period, and inspect why a purchase was flagged. Mark it valid or as an error with an optional note, then confirm it appears in review history (`GET /api/v1/analysis/anomalies`, `POST /api/v1/analysis/anomalies/{transactionId}/review`, and `GET /api/v1/analysis/anomalies/reviews`).
+  6. Open **Supplier Comparison** (`SupplierComparisonScreen`), select an item and date range, then compare supplier unit costs and switch between daily and monthly price history (`GET /api/v1/analysis/suppliers`).
+  7. Open **Export Report** (`ExportReportScreen`), choose a report, period, and PDF or CSV, then download and open the generated file (`GET /api/v1/analysis/export`).
+- **Expected Result:** Charts and rankings reflect server-computed aggregates for the selected filters and the business's recorded stock transactions and expenses. Forecasts show projected stock based on usage, anomaly decisions persist in review history, and exports open in the selected format.
 
 ---
 
