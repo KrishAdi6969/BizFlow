@@ -50,17 +50,6 @@ function shown(): string[] {
   return tree.root.findAllByType(ListOption).map(o => o.props.title);
 }
 
-// React Native loads FlatList and Modal (and on a cold Jest cache, compiles them) the first time
-// they are used. Do that here, with its own generous timeout, so the first test is not charged for
-// it and does not hit the 20s test timeout when many suites run in parallel.
-beforeAll(async () => {
-  await act(async () => {
-    Renderer.create(<SearchSelectField label="Warm-up" valueLabel="" loadPage={loadPage} onChange={onChange} />)
-      .unmount();
-  });
-  expect(FlatList).toBeDefined();
-}, 120000);
-
 beforeEach(() => {
   jest.useFakeTimers();
   loadPage.mockReset();

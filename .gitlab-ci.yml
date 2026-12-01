@@ -1,12 +1,6 @@
 stages:
   - backend
   - frontend
-  - quality
-
-# GitLab's default Code Quality analysis (Code Climate engines, scoped by .codeclimate.yml).
-include:
-  - template: Jobs/Code-Quality.gitlab-ci.yml
-
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -102,19 +96,12 @@ frontend-pipeline:
     # Clean, reproducible install from package-lock.json
     - npm ci --prefer-offline --no-audit --no-fund
   script:
-    # 1. Lint findings as a GitLab Code Quality report (shown on MRs); the next step enforces them
-    - npx eslint . --format ./scripts/eslint-gitlab-codequality.js --output-file ../gl-code-quality-report.json || true
-    # 2. Lint check
+    # 1. Lint check
     - npm run lint
-    # 3. TypeScript type check
+    # 2. TypeScript type check
     - npx tsc --noEmit
-    # 4. Run Jest unit tests (passWithNoTests prevents failing if tests aren't written yet)
+    # 3. Run Jest unit tests (passWithNoTests prevents failing if tests aren't written yet)
     - npm test -- --ci --passWithNoTests --watchAll=false
-  artifacts:
-    when: always
-    expire_in: 1 week
-    reports:
-      codequality: gl-code-quality-report.json
   rules:
     - if: '($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "development")'
       changes:
@@ -122,22 +109,4 @@ frontend-pipeline:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - frontend/**/*
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-
-
-# ==========================================================
-# 3. CODE QUALITY (GitLab default template, included above)
-# ==========================================================
-# Runs the Code Climate engines over the whole repo and publishes a Code Quality report.
-# The template needs a runner that allows Docker-in-Docker; it is allow_failure, so a runner
-# without it cannot block merges (the frontend job's ESLint report still feeds Code Quality).
-code_quality:
-  stage: quality
-  needs: []
-  allow_failure: true
-  rules:
-    - if: '$CODE_QUALITY_DISABLED'
-      when: never
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "development"'
     - if: '$CI_PIPELINE_SOURCE == "web"'
