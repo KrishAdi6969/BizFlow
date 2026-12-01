@@ -10,7 +10,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ClipboardCheck,
   CreditCard,
-  Lock,
   Package,
   TrendingUp,
   Wrench,
@@ -30,8 +29,7 @@ type DashboardModuleId =
   | 'Analysis'
   | 'Audit'
   | 'Expenses'
-  | 'Equipment'
-  | 'AccessDenied';
+  | 'Equipment';
 
 type DashboardModule = {
   id: DashboardModuleId;
@@ -41,13 +39,14 @@ type DashboardModule = {
   renderIcon: () => ReactNode;
 };
 
-const DASHBOARD_MODULES: DashboardModule[] = [
-  {
-    id: 'Inventory',
-    title: 'Inventory',
-    testID: 'inventory-module-card',
-    renderIcon: () => <Package size={26} color={colors.primary} />,
-  },
+const FEATURED_MODULE: DashboardModule = {
+  id: 'Inventory',
+  title: 'Inventory',
+  testID: 'inventory-module-card',
+  renderIcon: () => <Package size={28} color={colors.primary} />,
+};
+
+const SECONDARY_MODULES: DashboardModule[] = [
   {
     id: 'Analysis',
     title: 'Analysis',
@@ -72,13 +71,6 @@ const DASHBOARD_MODULES: DashboardModule[] = [
     testID: 'equipment-module-card',
     renderIcon: () => <Wrench size={26} color={colors.primary} />,
   },
-  {
-    id: 'AccessDenied',
-    title: 'Access Denied',
-    testID: 'access-denied-module-card',
-    variant: 'danger',
-    renderIcon: () => <Lock size={26} color={colors.error} />,
-  },
 ];
 
 type Props = {
@@ -98,7 +90,7 @@ export function HomeScreen({
 }: Props) {
   const navigation = useAppNavigation();
   const { user } = useAuth();
-  const { isTablet, gridColumns, contentMaxWidth } = useResponsive();
+  const { isTablet, contentMaxWidth } = useResponsive();
 
   const [loading, setLoading] = useState(initialLoading);
   const [showAlerts, setShowAlerts] = useState(false);
@@ -160,12 +152,11 @@ export function HomeScreen({
       navigation.navigate('Audit');
     } else if (moduleName === 'Equipment') {
       navigation.navigate('Equipment');
-    } else if (moduleName === 'AccessDenied') {
-      navigation.navigate('Expenses', { previewDenied: true });
     }
   };
 
-  const moduleRows = chunkIntoRows(DASHBOARD_MODULES, gridColumns);
+  // Secondary modules form a balanced 2x2 grid alongside (tablet) or below (phone) Inventory.
+  const secondaryRows = chunkIntoRows(SECONDARY_MODULES, 2);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -191,31 +182,48 @@ export function HomeScreen({
             isTablet && { maxWidth: contentMaxWidth },
           ]}
         >
-          <View style={styles.grid}>
-            {moduleRows.map((row, rowIndex) => (
-              <View
-                key={`row-${rowIndex}`}
-                testID="home-grid-row"
-                style={styles.row}
-              >
-                {row.map(mod => (
-                  <View key={mod.id} style={styles.cardWrapper}>
-                    <ModuleCard
-                      title={mod.title}
-                      variant={mod.variant}
-                      icon={mod.renderIcon()}
-                      testID={mod.testID}
-                      onPress={() => handleCardPress(mod.id)}
-                    />
-                  </View>
-                ))}
-                {/* Pad incomplete final rows with empty flex spacers to keep card widths uniform */}
-                {row.length < gridColumns &&
-                  Array.from({ length: gridColumns - row.length }).map((_, idx) => (
-                    <View key={`spacer-${idx}`} style={styles.cardWrapper} />
+          {/* Bento grid: Inventory spans 2 slots horizontally on phone, or 2 slots vertically on tablet */}
+          <View
+            testID="home-bento-grid"
+            style={[styles.bentoGrid, isTablet && styles.bentoGridTablet]}
+          >
+            <View
+              testID="home-hero-slot"
+              style={isTablet ? styles.heroSlotTablet : styles.heroSlotPhone}
+            >
+              <ModuleCard
+                title={FEATURED_MODULE.title}
+                icon={FEATURED_MODULE.renderIcon()}
+                testID={FEATURED_MODULE.testID}
+                style={isTablet ? styles.heroCardTablet : undefined}
+                onPress={() => handleCardPress(FEATURED_MODULE.id)}
+              />
+            </View>
+
+            <View
+              testID="home-secondary-grid"
+              style={[styles.secondaryGrid, isTablet && styles.secondaryGridTablet]}
+            >
+              {secondaryRows.map((row, rowIndex) => (
+                <View
+                  key={`row-${rowIndex}`}
+                  testID="home-grid-row"
+                  style={styles.row}
+                >
+                  {row.map(mod => (
+                    <View key={mod.id} style={styles.cardWrapper}>
+                      <ModuleCard
+                        title={mod.title}
+                        variant={mod.variant}
+                        icon={mod.renderIcon()}
+                        testID={mod.testID}
+                        onPress={() => handleCardPress(mod.id)}
+                      />
+                    </View>
                   ))}
-              </View>
-            ))}
+                </View>
+              ))}
+            </View>
           </View>
 
           <View style={styles.statusContainer}>
@@ -271,8 +279,27 @@ const styles = StyleSheet.create({
   centered: {
     alignSelf: 'center',
   },
-  grid: {
+  bentoGrid: {
     gap: spacing.md,
+  },
+  bentoGridTablet: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  heroSlotPhone: {
+    width: '100%',
+  },
+  heroSlotTablet: {
+    flex: 1,
+  },
+  heroCardTablet: {
+    flex: 1,
+  },
+  secondaryGrid: {
+    gap: spacing.md,
+  },
+  secondaryGridTablet: {
+    flex: 2,
   },
   row: {
     flexDirection: 'row',

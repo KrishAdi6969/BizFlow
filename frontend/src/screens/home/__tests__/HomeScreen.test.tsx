@@ -124,21 +124,22 @@ describe('HomeScreen', () => {
     expect(texts).toContain('Audit');
     expect(texts).toContain('Expenses');
     expect(texts).toContain('Equipment');
-    expect(texts).toContain('Access Denied');
+    expect(texts).not.toContain('Access Denied');
 
     expect(root.findByProps({ testID: 'inventory-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'analysis-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'audit-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'expenses-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'equipment-module-card' })).toBeDefined();
-    expect(root.findByProps({ testID: 'access-denied-module-card' })).toBeDefined();
+    expect(
+      root.findAllByProps({ testID: 'access-denied-module-card' }),
+    ).toHaveLength(0);
 
     expect(root.findByProps({ testID: 'lucide-icon-Package' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-TrendingUp' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-ClipboardCheck' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-CreditCard' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-Wrench' })).toBeDefined();
-    expect(root.findByProps({ testID: 'lucide-icon-Lock' })).toBeDefined();
   });
 
   it('renders loading variation when waiting for backend results', async () => {
@@ -258,28 +259,6 @@ describe('HomeScreen', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith('Equipment');
-  });
-
-  it('navigates to Expenses access denied preview when Access Denied card is pressed', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <HomeScreen autoFetch={false} initialLoading={false} />,
-      );
-    });
-
-    const root = renderer!.root;
-    const accessDeniedCard = root.findByProps({
-      testID: 'access-denied-module-card',
-    });
-
-    await ReactTestRenderer.act(async () => {
-      accessDeniedCard.props.onPress();
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith('Expenses', {
-      previewDenied: true,
-    });
   });
 
   it('renders user dynamic initial and navigates to Profile screen when pressed', async () => {
@@ -431,7 +410,7 @@ describe('HomeScreen', () => {
     });
   });
 
-  it('uses a 2-column grid without maxWidth cap on phone viewports', async () => {
+  it('spans Inventory horizontally above a 2x2 grid on phone viewports', async () => {
     jest
       .spyOn(ResponsiveModule, 'useResponsive')
       .mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
@@ -444,12 +423,16 @@ describe('HomeScreen', () => {
     });
 
     const root = renderer!.root;
-    // 6 modules across 2 columns on a phone should produce 3 rows.
-    // Filter by View component type so ReactTestRenderer does not double-count host + wrapper fibers.
+    // On phones, Inventory sits full-width on top (column layout) above 2 rows of 2 secondary cards.
+    const bentoGrid = root.find(
+      node => node.type === View && node.props.testID === 'home-bento-grid',
+    );
+    expect(StyleSheet.flatten(bentoGrid.props.style).flexDirection).not.toBe('row');
+
     const rows = root.findAll(
       node => node.type === View && node.props.testID === 'home-grid-row',
     );
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
 
     const contentContainer = root.find(
       node => node.type === View && node.props.testID === 'home-content-container',
@@ -458,7 +441,7 @@ describe('HomeScreen', () => {
     expect(contentStyle.maxWidth).toBeUndefined();
   });
 
-  it('uses a 3-column grid and constrains content width on tablet viewports', async () => {
+  it('spans Inventory vertically beside a 2x2 grid and constrains width on tablet viewports', async () => {
     jest
       .spyOn(ResponsiveModule, 'useResponsive')
       .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
@@ -471,7 +454,17 @@ describe('HomeScreen', () => {
     });
 
     const root = renderer!.root;
-    // 6 modules across 3 columns on a tablet should produce 2 balanced rows.
+    // On tablets, Inventory spans 2 rows vertically on the left (row layout) beside 2 rows of 2 cards.
+    const bentoGrid = root.find(
+      node => node.type === View && node.props.testID === 'home-bento-grid',
+    );
+    expect(StyleSheet.flatten(bentoGrid.props.style).flexDirection).toBe('row');
+
+    const heroSlot = root.find(
+      node => node.type === View && node.props.testID === 'home-hero-slot',
+    );
+    expect(StyleSheet.flatten(heroSlot.props.style).flex).toBe(1);
+
     const rows = root.findAll(
       node => node.type === View && node.props.testID === 'home-grid-row',
     );
