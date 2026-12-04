@@ -81,7 +81,7 @@ export function AdjustStock() {
   });
 
   return (
-    <Screen title="Adjust stock">
+    <Screen title="Adjust stock" variant="form">
       {submitError ? <Banner message={submitError} variant="error" /> : null}
       {reason.error ? <Banner message={reason.error} variant="error" /> : null}
 

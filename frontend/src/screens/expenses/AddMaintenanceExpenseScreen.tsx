@@ -40,7 +40,7 @@ export function AddMaintenanceExpenseScreen() {
     }),
   );
   return (
-    <Screen title="Maintenance expense">
+    <Screen title="Maintenance expense" variant="form">
       <ApiLoadState
         {...resource}
         empty={!items.length}

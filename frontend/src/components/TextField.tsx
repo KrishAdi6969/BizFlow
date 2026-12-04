@@ -12,21 +12,11 @@ import { colors, fontSize, radius, spacing } from '../theme';
 type Props = TextInputProps & {
   /** Label displayed above the input box (e.g., "Email", "SKU", "Item Name"). */
   label: string;
-  /**
-   * Validation error message.
-   * When present, turns the input border and background red (#fef2f2 / #dc2626)
-   * and displays the error message below the input box.
-   */
+  /** Validation error message; switches border/background to error styling when present. */
   error?: string;
-  /**
-   * Informational text displayed below the input when there is no active error
-   * (e.g., "Min. 8 characters", "DD/MM/YYYY", "Enter integer quantity").
-   */
+  /** Informational helper text shown below the input when there is no active error. */
   hint?: string;
-  /**
-   * When true, masks the input text by default and provides an interactive
-   * 'Show'/'Hide' toggle button to control visibility (fulfills Story #2 AC 4 and Story #5 AC 7).
-   */
+  /** When true, masks input text by default and provides a Show/Hide toggle. */
   secure?: boolean;
 };
 
@@ -70,20 +60,43 @@ type Props = TextInputProps & {
  * />
  * ```
  */
-export function TextField({ label, error, hint, secure, ...inputProps }: Props) {
+export function TextField({
+  label,
+  error,
+  hint,
+  secure,
+  onFocus,
+  onBlur,
+  ...inputProps
+}: Props) {
   const [hidden, setHidden] = useState(true);
+  const [focused, setFocused] = useState(false);
   const message = error ?? hint;
 
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputBox, error ? styles.inputBoxError : null]}>
+      <View
+        style={[
+          styles.inputBox,
+          focused && !error && styles.inputBoxFocused,
+          error ? styles.inputBoxError : null,
+        ]}
+      >
         <TextInput
           style={styles.input}
           placeholderTextColor={colors.muted}
           autoCapitalize="none"
           secureTextEntry={secure && hidden}
           accessibilityLabel={label}
+          onFocus={e => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={e => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           {...inputProps}
         />
         {secure && (
@@ -110,26 +123,30 @@ const styles = StyleSheet.create({
   container: { marginBottom: spacing.md },
   label: {
     fontSize: fontSize.small,
-    fontWeight: '500',
-    color: colors.muted,
+    fontWeight: '600',
+    color: colors.text,
     marginBottom: 6,
   },
   inputBox: {
-    height: 46,
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
     borderRadius: radius,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.inputBackground,
+    backgroundColor: colors.white,
+  },
+  inputBoxFocused: {
+    borderColor: colors.primary,
+    borderWidth: 1.5,
   },
   inputBoxError: {
     borderColor: colors.error,
     backgroundColor: colors.errorLight,
   },
   input: { flex: 1, fontSize: fontSize.body, color: colors.text },
-  toggle: { fontSize: 11, color: colors.muted },
+  toggle: { fontSize: fontSize.small, fontWeight: '600', color: colors.primary },
   message: {
     marginTop: 5,
     marginLeft: 2,

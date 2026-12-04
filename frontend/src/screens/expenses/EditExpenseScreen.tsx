@@ -78,7 +78,7 @@ export function EditExpenseScreen() {
   });
 
   return (
-    <Screen title="Edit expense">
+    <Screen title="Edit expense" variant="form">
       <TextField
         label={inventory ? 'Item' : maintenance ? 'Equipment' : 'Category'}
         value={params.name}

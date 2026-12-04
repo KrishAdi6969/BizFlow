@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Banner, Screen, SelectField } from '../../components';
 import { ExpenseCategory, useExpenses } from '../../context/ExpensesContext';
 import { ExpenseHistory, expenseService } from '../../services/expenseService';
-import { colors, fontSize, radius, spacing } from '../../theme';
+import { cardRadius, colors, fontSize, shadows, spacing } from '../../theme';
 
 const categories: ExpenseCategory[] = ['Inventory', 'Maintenance', 'Others'];
 const months = Array.from({ length: 12 }, (_, month) => ({
@@ -91,17 +91,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 50,
+    minHeight: 54,
     padding: spacing.md,
-    backgroundColor: colors.inputBackground,
-    borderRadius: radius,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
     marginBottom: spacing.sm,
+    ...shadows.card,
   },
   label: { fontSize: fontSize.body, color: colors.text, fontWeight: '500' },
   summary: {
     alignItems: 'flex-end',
     borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopColor: colors.borderLight,
     marginTop: spacing.md,
     paddingVertical: spacing.md,
   },

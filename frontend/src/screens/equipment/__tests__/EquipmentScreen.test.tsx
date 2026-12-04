@@ -5,8 +5,10 @@ jest.mock('../../../components/Button', () => ({
   Button: require('../../../components').Button,
 }));
 import React from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Renderer, { act } from 'react-test-renderer';
-import { Banner, Button, TextField } from '../../../components';
+import { Banner, Button, Screen, TextField } from '../../../components';
+import * as ResponsiveModule from '../../../hooks/useResponsive';
 import { equipmentService } from '../../../services/equipmentService';
 import { EquipmentScreen } from '../EquipmentScreen';
 
@@ -99,4 +101,47 @@ test('rejects missing and oversized fields before saving', async () => {
   expect(
     tree.root.findAllByType(TextField).every(field => field.props.error),
   ).toBe(true);
+});
+
+test('uses a 2-pane form + single-column list layout on tablets and stacks on phones', async () => {
+  const sampleEquipment = [
+    { id: 1, name: 'Oven', company: 'Acme', cost: 1200 },
+    { id: 2, name: 'Mixer', company: 'Hobart', cost: 850 },
+    { id: 3, name: 'Fridge', company: 'True', cost: 2100 },
+  ];
+  list.mockResolvedValue(sampleEquipment);
+
+  // Phone viewport: form and single-column list stack vertically.
+  const responsiveSpy = jest
+    .spyOn(ResponsiveModule, 'useResponsive')
+    .mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
+  await render();
+  const phoneItems = tree.root.findAll(
+    node => node.type === View && node.props.testID === 'equipment-list-item',
+  );
+  expect(phoneItems).toHaveLength(3);
+  const phoneLayout = tree.root.find(
+    node => node.type === View && node.props.testID === 'equipment-content-layout',
+  );
+  expect(StyleSheet.flatten(phoneLayout.props.style).flexDirection).not.toBe('row');
+  await act(async () => tree.unmount());
+
+  // Tablet viewport: form sits beside an independently scrollable single-column equipment list.
+  responsiveSpy.mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+  await render();
+  expect(tree.root.findByType(Screen).props.scroll).toBe(false);
+  expect(
+    tree.root.find(
+      node => node.type === ScrollView && node.props.testID === 'equipment-list-scroll',
+    ),
+  ).toBeDefined();
+  const tabletItems = tree.root.findAll(
+    node => node.type === View && node.props.testID === 'equipment-list-item',
+  );
+  expect(tabletItems).toHaveLength(3);
+  const tabletLayout = tree.root.find(
+    node => node.type === View && node.props.testID === 'equipment-content-layout',
+  );
+  expect(StyleSheet.flatten(tabletLayout.props.style).flexDirection).toBe('row');
+  responsiveSpy.mockRestore();
 });

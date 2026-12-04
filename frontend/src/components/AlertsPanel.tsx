@@ -10,8 +10,9 @@ import {
   View,
 } from 'react-native';
 import { colors, spacing } from '../theme';
+import { useResponsive } from '../hooks/useResponsive';
 import { AlertCard } from './alerts/AlertCard';
-import { PANEL_WIDTH, styles } from './alerts/AlertsPanel.styles';
+import { styles } from './alerts/AlertsPanel.styles';
 import type { AlertItem } from '../types/alert';
 
 export type { AlertItem } from '../types/alert';
@@ -52,12 +53,18 @@ export function AlertsPanel({
   onMarkAllRead,
   onViewHistory,
 }: Props) {
-  const slideAnim = useRef(new Animated.Value(PANEL_WIDTH)).current;
+  // Compute drawer width reactively so rotation and tablet screens never use stale launch dimensions.
+  const { width, isTablet } = useResponsive();
+  const panelWidth = isTablet
+    ? Math.min(width * 0.45, 380)
+    : Math.min(width * 0.82, 320);
+
+  const slideAnim = useRef(new Animated.Value(panelWidth)).current;
   const isClosing = useRef(false);
 
   // Synchronize backdrop opacity with drawer slide translation
   const backdropOpacity = slideAnim.interpolate({
-    inputRange: [0, PANEL_WIDTH],
+    inputRange: [0, panelWidth],
     outputRange: [1, 0],
     extrapolate: 'clamp',
   });
@@ -65,14 +72,14 @@ export function AlertsPanel({
   useEffect(() => {
     if (visible) {
       isClosing.current = false;
-      slideAnim.setValue(PANEL_WIDTH);
+      slideAnim.setValue(panelWidth);
       Animated.timing(slideAnim, {
         toValue: 0,
         duration: 250,
         useNativeDriver: true,
       }).start();
     }
-  }, [visible, slideAnim]);
+  }, [visible, slideAnim, panelWidth]);
 
   const handleClose = () => {
     if (isClosing.current) {
@@ -81,7 +88,7 @@ export function AlertsPanel({
     isClosing.current = true;
 
     Animated.timing(slideAnim, {
-      toValue: PANEL_WIDTH,
+      toValue: panelWidth,
       duration: 200,
       useNativeDriver: true,
     }).start(() => {
@@ -129,6 +136,7 @@ export function AlertsPanel({
           style={[
             styles.panel,
             {
+              width: panelWidth,
               transform: [{ translateX: slideAnim }],
             },
           ]}

@@ -10,7 +10,7 @@ import { DetailRow } from '../../components/DetailRow';
 import { Screen } from '../../components/Screen';
 import { useAuth } from '../../context/AuthContext';
 import { fetchItem, ItemDetail, SessionExpiredError } from '../../services/inventoryService';
-import { colors, spacing } from '../../theme';
+import { cardRadius, colors, shadows, spacing } from '../../theme';
 import { itemCount, skuLabel } from '../../utils/inventoryFormat';
 
 export function InventoryItemDetail() {
@@ -56,13 +56,15 @@ export function InventoryItemDetail() {
 
       {item && (
         <>
-          <DetailRow label="SKU" value={skuLabel(item.sku, item.unit) ?? '-'} />
-          <DetailRow label="Category" value={item.categoryName} />
-          <DetailRow label="Quantity" value={itemCount(item.quantity)} warning={item.low} />
-          <DetailRow label="Min. level" value={itemCount(item.minLevel)} />
-          {/* Location is out of scope for now
-          <DetailRow label="Location" value={item.location} />
-          */}
+          <View style={styles.detailCard}>
+            <DetailRow label="SKU" value={skuLabel(item.sku, item.unit) ?? '-'} />
+            <DetailRow label="Category" value={item.categoryName} />
+            <DetailRow label="Quantity" value={itemCount(item.quantity)} warning={item.low} />
+            <DetailRow label="Min. level" value={itemCount(item.minLevel)} />
+            {/* Location is out of scope for now
+            <DetailRow label="Location" value={item.location} />
+            */}
+          </View>
 
           <View style={styles.actions}>
             <View style={styles.row}>
@@ -152,6 +154,15 @@ export function InventoryItemDetail() {
 
 const styles = StyleSheet.create({
   loader: { marginVertical: spacing.lg },
+  detailCard: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    ...shadows.card,
+  },
   actions: { marginTop: spacing.lg, gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
   cell: { flex: 1 },

@@ -99,7 +99,7 @@ export function SignUpScreen() {
   };
 
   return (
-    <Screen title="Create account">
+    <Screen title="Create account" variant="form">
       <Button
         title="Continue with Google"
         variant="outline"
@@ -114,7 +114,6 @@ export function SignUpScreen() {
       <View style={styles.divider}>
         <OrDivider />
       </View>
-
       <TextField
         label="First name"
         placeholder="Jane"

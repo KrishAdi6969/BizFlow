@@ -12,6 +12,7 @@ import { Banner, FilterChip, Screen } from '../../components';
 import { useCategoryOptions } from '../../hooks/useCategoryOptions';
 import { useDateRangeFilter } from '../../hooks/useDateRangeFilter';
 import { useNotificationHistory } from '../../hooks/useNotificationHistory';
+import { useResponsive } from '../../hooks/useResponsive';
 import { colors, radius, spacing } from '../../theme';
 import { NotificationHistoryCard } from './NotificationHistoryCard';
 
@@ -21,6 +22,7 @@ import { NotificationHistoryCard } from './NotificationHistoryCard';
  * with date-range and product-type (inventory category) filters.
  */
 export function NotificationHistoryScreen() {
+  const { isTablet } = useResponsive();
   // Product type (inventory category) filter
   const categories = useCategoryOptions();
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
@@ -51,8 +53,40 @@ export function NotificationHistoryScreen() {
   const unreadAlerts = alerts.filter(a => !a.read);
   const readAlerts = alerts.filter(a => a.read);
 
+  const notificationList = loading ? (
+    <ActivityIndicator color={colors.primary} style={styles.loader} />
+  ) : alerts.length === 0 ? (
+    <Text style={styles.emptyText}>No notifications match these filters.</Text>
+  ) : (
+    <View style={styles.list}>
+      {unreadAlerts.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>
+            NEW ({unreadAlerts.length})
+          </Text>
+          {unreadAlerts.map(item => (
+            <NotificationHistoryCard
+              key={item.id}
+              item={item}
+              onMarkRead={markRead}
+            />
+          ))}
+        </View>
+      )}
+      {readAlerts.length > 0 && (
+        <View style={styles.section}>
+          <Text style={styles.sectionHeaderMuted}>EARLIER</Text>
+          {readAlerts.map(item => (
+            <NotificationHistoryCard key={item.id} item={item} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
   return (
-    <Screen title="Notifications">
+    /* On tablets, pin the filter controls at the top and scroll only the notification list */
+    <Screen title="Notifications" scroll={!isTablet}>
       {/* Date range filter */}
       <View style={styles.filterBlock}>
         <Text style={styles.filterLabel}>Date range</Text>
@@ -157,37 +191,16 @@ export function NotificationHistoryScreen() {
 
       {error ? <Banner message={error} variant="error" /> : null}
 
-      {loading ? (
-        <ActivityIndicator color={colors.primary} style={styles.loader} />
-      ) : alerts.length === 0 ? (
-        <Text style={styles.emptyText}>
-          No notifications match these filters.
-        </Text>
+      {isTablet ? (
+        <ScrollView
+          style={styles.listScroll}
+          contentContainerStyle={styles.listScrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {notificationList}
+        </ScrollView>
       ) : (
-        <View style={styles.list}>
-          {unreadAlerts.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionHeader}>
-                NEW ({unreadAlerts.length})
-              </Text>
-              {unreadAlerts.map(item => (
-                <NotificationHistoryCard
-                  key={item.id}
-                  item={item}
-                  onMarkRead={markRead}
-                />
-              ))}
-            </View>
-          )}
-          {readAlerts.length > 0 && (
-            <View style={styles.section}>
-              <Text style={styles.sectionHeaderMuted}>EARLIER</Text>
-              {readAlerts.map(item => (
-                <NotificationHistoryCard key={item.id} item={item} />
-              ))}
-            </View>
-          )}
-        </View>
+        notificationList
       )}
     </Screen>
   );
@@ -257,6 +270,12 @@ const styles = StyleSheet.create({
     color: colors.muted,
     textAlign: 'center',
     marginVertical: spacing.xl,
+  },
+  listScroll: {
+    flex: 1,
+  },
+  listScrollContent: {
+    paddingBottom: spacing.md,
   },
   list: {
     gap: spacing.lg,

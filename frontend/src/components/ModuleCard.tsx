@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors } from '../theme';
+import { cardRadius, colors, fontSize, shadows, spacing } from '../theme';
 
 type Props = {
   /** The title of the module. */
@@ -49,11 +49,19 @@ export function ModuleCard({
       ]}
     >
       {icon ? (
-        typeof icon === 'string' ? (
-          <Text style={styles.icon}>{icon}</Text>
-        ) : (
-          <View style={styles.iconContainer}>{icon}</View>
-        )
+        <View
+          style={[
+            styles.iconBadge,
+            variant === 'danger' && styles.iconBadgeDanger,
+            variant === 'muted' && styles.iconBadgeMuted,
+          ]}
+        >
+          {typeof icon === 'string' ? (
+            <Text style={styles.icon}>{icon}</Text>
+          ) : (
+            icon
+          )}
+        </View>
       ) : null}
       <Text
         style={[
@@ -70,14 +78,16 @@ export function ModuleCard({
 
 const styles = StyleSheet.create({
   card: {
-    height: 120,
-    backgroundColor: colors.primaryLight,
+    minHeight: 132,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: 12,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.md,
+    ...shadows.card,
   },
   cardDanger: {
     backgroundColor: colors.errorLight,
@@ -88,24 +98,34 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
   },
   disabled: {
     opacity: 0.6,
   },
-  iconContainer: {
-    marginBottom: 8,
+  // Circular tinted badge gives each dashboard module icon consistent visual weight.
+  iconBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  iconBadgeDanger: {
+    backgroundColor: colors.white,
+  },
+  iconBadgeMuted: {
+    backgroundColor: colors.white,
   },
   icon: {
-    fontSize: 28,
-    marginBottom: 6,
+    fontSize: 24,
   },
   title: {
-    fontSize: 16,
+    fontSize: fontSize.button,
     fontWeight: '600',
-    color: colors.primary,
+    color: colors.text,
     textAlign: 'center',
   },
   titleDanger: {

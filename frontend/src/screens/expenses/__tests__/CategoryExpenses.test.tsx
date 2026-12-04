@@ -8,12 +8,14 @@ import { ExpensesScreen } from '../ExpensesScreen';
 import { expenseService } from '../../../services/expenseService';
 import { AddInventoryExpenseScreen } from '../AddInventoryExpenseScreen';
 import React from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Renderer, { act } from 'react-test-renderer';
-import { Banner, Button, SelectField, TextField } from '../../../components';
+import { Banner, Button, Screen, SelectField, TextField } from '../../../components';
 import {
   ExpensesProvider,
   useExpenses,
 } from '../../../context/ExpensesContext';
+import * as ResponsiveModule from '../../../hooks/useResponsive';
 import { AddMaintenanceExpenseScreen } from '../AddMaintenanceExpenseScreen';
 import { OtherExpenseForm } from '../OtherExpenseForm';
 
@@ -367,4 +369,64 @@ test('maintenance expense details show the saved repair date as DD/MM/YYYY', asy
     .findAll(node => Array.isArray(node.props.children))
     .map(node => node.props.children.join(''));
   expect(texts).toContain('Repair date: 15/11/2026');
+});
+
+test('keeps expense rows single-column and splits the Others tab into 2 panes on tablets', async () => {
+  const sampleExpenses = [
+    { id: '1', category: 'Inventory' as const, month: '2026-10', description: 'Flour', amount: 25 },
+    { id: '2', category: 'Inventory' as const, month: '2026-10', description: 'Sugar', amount: 15 },
+    { id: '3', category: 'Inventory' as const, month: '2026-10', description: 'Yeast', amount: 10 },
+  ];
+  jest.mocked(expenseService.list).mockResolvedValue(sampleExpenses);
+
+  // Tablet viewport: Inventory tab renders 3 single-column ledger rows inside a scrollable list.
+  const responsiveSpy = jest
+    .spyOn(ResponsiveModule, 'useResponsive')
+    .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+  await renderForm(<ExpensesScreen />);
+  expect(tree.root.findByType(Screen).props.scroll).toBe(false);
+  expect(
+    tree.root.find(
+      node => node.type === ScrollView && node.props.testID === 'expense-list-scroll',
+    ),
+  ).toBeDefined();
+  const tabletItems = tree.root.findAll(
+    node => node.type === View && node.props.testID === 'expense-list-item',
+  );
+  expect(tabletItems).toHaveLength(3);
+
+  // Switching to Others tab on tablet places the Add form and list side-by-side.
+  await act(async () =>
+    tree.root
+      .findAllByProps({ accessibilityLabel: 'Others' })[0]
+      .props.onPress(),
+  );
+  const tabletSplit = tree.root.find(
+    node => node.type === View && node.props.testID === 'expenses-others-layout',
+  );
+  expect(StyleSheet.flatten(tabletSplit.props.style).flexDirection).toBe('row');
+  await act(async () => tree.unmount());
+
+  // Phone viewport: Others tab stacks vertically.
+  responsiveSpy.mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
+  await renderForm(<ExpensesScreen />);
+  await act(async () =>
+    tree.root
+      .findAllByProps({ accessibilityLabel: 'Others' })[0]
+      .props.onPress(),
+  );
+  const phoneSplit = tree.root.find(
+    node => node.type === View && node.props.testID === 'expenses-others-layout',
+  );
+  expect(StyleSheet.flatten(phoneSplit.props.style).flexDirection).not.toBe('row');
+  responsiveSpy.mockRestore();
+});
+
+test('expense add forms use Screen variant="form" for centered tablet layout', async () => {
+  await renderForm(<AddInventoryExpenseScreen />);
+  expect(tree.root.findByType(Screen).props.variant).toBe('form');
+  await act(async () => tree.unmount());
+
+  await renderForm(<AddMaintenanceExpenseScreen />);
+  expect(tree.root.findByType(Screen).props.variant).toBe('form');
 });

@@ -77,7 +77,7 @@ export function NewPasswordScreen() {
     });
 
   return (
-    <Screen title="New password">
+    <Screen title="New password" variant="form">
       <Description>
         If an account exists for {email}, we sent a 6-digit reset code to it.
       </Description>

@@ -56,13 +56,8 @@ describe('SettingsScreen', () => {
 
     expect(texts).toContain('Settings');
     expect(texts).toContain('Account details');
-    expect(texts).toContain('Change avatar');
-    expect(texts).toContain('Change password');
-    expect(texts).toContain('Notifications');
+    expect(texts).toContain('Notification history');
     expect(texts).toContain('Log out');
-    expect(texts).toContain(
-      'Account destinations will connect as backend endpoints are wired.',
-    );
   });
 
   it('navigates to Profile screen when Account details is clicked', async () => {
@@ -83,29 +78,6 @@ describe('SettingsScreen', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith('Profile');
-  });
-
-  it('triggers avatar change prompt when Change avatar is clicked', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(<SettingsScreen />);
-    });
-
-    const root = renderer!.root;
-    const avatarOption = root
-      .findAllByType(ListOption)
-      .find(o => o.props.title === 'Change avatar');
-
-    expect(avatarOption).toBeDefined();
-
-    await ReactTestRenderer.act(async () => {
-      avatarOption!.props.onPress();
-    });
-
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Profile Picture',
-      'Avatar change flow: needs client confirmation.',
-    );
   });
 
   it('calls signOut when Log out option is clicked', async () => {
@@ -137,7 +109,7 @@ describe('SettingsScreen', () => {
 
     const notificationsOption = renderer!.root
       .findAllByType(ListOption)
-      .find(o => o.props.title === 'Notifications');
+      .find(o => o.props.title === 'Notification history');
 
     expect(notificationsOption).toBeDefined();
     await ReactTestRenderer.act(async () => {

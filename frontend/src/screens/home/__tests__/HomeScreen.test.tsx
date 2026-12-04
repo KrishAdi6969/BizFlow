@@ -1,6 +1,7 @@
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import * as ResponsiveModule from '../../../hooks/useResponsive';
 import { HomeScreen } from '../HomeScreen';
 
 const mockNavigate = jest.fn();
@@ -51,7 +52,7 @@ jest.mock('../../../services/homeService', () => ({
 }));
 
 jest.mock('../../../components/AlertsPanel', () => {
-  const { Pressable, Text: RNText, View } = require('react-native');
+  const { Pressable, Text: RNText, View: RNView } = require('react-native');
   return {
     AlertsPanel: ({
       visible,
@@ -65,10 +66,10 @@ jest.mock('../../../components/AlertsPanel', () => {
       onMarkAllRead?: () => void;
     }) =>
       visible ? (
-        <View>
+        <RNView>
           <RNText>Alerts</RNText>
           {alerts.map(a => (
-            <View key={a.id}>
+            <RNView key={a.id}>
               <RNText>{a.title}</RNText>
               {!a.read && onMarkRead && (
                 <Pressable
@@ -76,12 +77,12 @@ jest.mock('../../../components/AlertsPanel', () => {
                   onPress={() => onMarkRead(a.id)}
                 />
               )}
-            </View>
+            </RNView>
           ))}
           {onMarkAllRead && (
             <Pressable testID="mock-mark-all" onPress={onMarkAllRead} />
           )}
-        </View>
+        </RNView>
       ) : null,
   };
 });
@@ -123,21 +124,22 @@ describe('HomeScreen', () => {
     expect(texts).toContain('Audit');
     expect(texts).toContain('Expenses');
     expect(texts).toContain('Equipment');
-    expect(texts).toContain('Access Denied');
+    expect(texts).not.toContain('Access Denied');
 
     expect(root.findByProps({ testID: 'inventory-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'analysis-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'audit-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'expenses-module-card' })).toBeDefined();
     expect(root.findByProps({ testID: 'equipment-module-card' })).toBeDefined();
-    expect(root.findByProps({ testID: 'access-denied-module-card' })).toBeDefined();
+    expect(
+      root.findAllByProps({ testID: 'access-denied-module-card' }),
+    ).toHaveLength(0);
 
     expect(root.findByProps({ testID: 'lucide-icon-Package' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-TrendingUp' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-ClipboardCheck' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-CreditCard' })).toBeDefined();
     expect(root.findByProps({ testID: 'lucide-icon-Wrench' })).toBeDefined();
-    expect(root.findByProps({ testID: 'lucide-icon-Lock' })).toBeDefined();
   });
 
   it('renders loading variation when waiting for backend results', async () => {
@@ -257,28 +259,6 @@ describe('HomeScreen', () => {
     });
 
     expect(mockNavigate).toHaveBeenCalledWith('Equipment');
-  });
-
-  it('navigates to Expenses access denied preview when Access Denied card is pressed', async () => {
-    let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
-      renderer = ReactTestRenderer.create(
-        <HomeScreen autoFetch={false} initialLoading={false} />,
-      );
-    });
-
-    const root = renderer!.root;
-    const accessDeniedCard = root.findByProps({
-      testID: 'access-denied-module-card',
-    });
-
-    await ReactTestRenderer.act(async () => {
-      accessDeniedCard.props.onPress();
-    });
-
-    expect(mockNavigate).toHaveBeenCalledWith('Expenses', {
-      previewDenied: true,
-    });
   });
 
   it('renders user dynamic initial and navigates to Profile screen when pressed', async () => {
@@ -428,5 +408,78 @@ describe('HomeScreen', () => {
     await ReactTestRenderer.act(async () => {
       renderer!.unmount();
     });
+  });
+
+  it('spans Inventory horizontally above a 2x2 grid on phone viewports', async () => {
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(390, 844));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    // On phones, Inventory sits full-width on top (column layout) above 2 rows of 2 secondary cards.
+    const bentoGrid = root.find(
+      node => node.type === View && node.props.testID === 'home-bento-grid',
+    );
+    expect(StyleSheet.flatten(bentoGrid.props.style).flexDirection).not.toBe('row');
+
+    const rows = root.findAll(
+      node => node.type === View && node.props.testID === 'home-grid-row',
+    );
+    expect(rows).toHaveLength(2);
+
+    const contentContainer = root.find(
+      node => node.type === View && node.props.testID === 'home-content-container',
+    );
+    const contentStyle = StyleSheet.flatten(contentContainer.props.style);
+    expect(contentStyle.maxWidth).toBeUndefined();
+  });
+
+  it('spans Inventory vertically beside a 2x2 grid and constrains width on tablet viewports', async () => {
+    jest
+      .spyOn(ResponsiveModule, 'useResponsive')
+      .mockReturnValue(ResponsiveModule.getResponsiveInfo(768, 1024));
+
+    let renderer: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <HomeScreen autoFetch={false} initialLoading={false} />,
+      );
+    });
+
+    const root = renderer!.root;
+    // On tablets, Inventory spans 2 rows vertically on the left (row layout) beside 2 rows of 2 cards.
+    const bentoGrid = root.find(
+      node => node.type === View && node.props.testID === 'home-bento-grid',
+    );
+    expect(StyleSheet.flatten(bentoGrid.props.style).flexDirection).toBe('row');
+
+    const heroSlot = root.find(
+      node => node.type === View && node.props.testID === 'home-hero-slot',
+    );
+    expect(StyleSheet.flatten(heroSlot.props.style).flex).toBe(1);
+
+    const rows = root.findAll(
+      node => node.type === View && node.props.testID === 'home-grid-row',
+    );
+    expect(rows).toHaveLength(2);
+
+    const contentContainer = root.find(
+      node => node.type === View && node.props.testID === 'home-content-container',
+    );
+    const contentStyle = StyleSheet.flatten(contentContainer.props.style);
+    expect(contentStyle.maxWidth).toBe(ResponsiveModule.LAYOUT_LIMITS.contentMaxWidth);
+
+    const headerInner = root.find(
+      node => node.type === View && node.props.testID === 'home-header-inner',
+    );
+    const headerStyle = StyleSheet.flatten(headerInner.props.style);
+    expect(headerStyle.maxWidth).toBe(ResponsiveModule.LAYOUT_LIMITS.contentMaxWidth);
   });
 });

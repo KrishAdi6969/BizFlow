@@ -2,7 +2,7 @@ import { useApiResource } from '../../hooks/useApiResource';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RouteProp, useIsFocused, useRoute } from '@react-navigation/native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Screen, SelectField } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -11,9 +11,10 @@ import {
   useExpenses,
 } from '../../context/ExpensesContext';
 import { RootStackParamList, useAppNavigation } from '../../navigation/routes';
+import { useResponsive } from '../../hooks/useResponsive';
 import { expenseService } from '../../services/expenseService';
 import { OtherExpenseForm } from './OtherExpenseForm';
-import { colors, fontSize, radius, spacing } from '../../theme';
+import { cardRadius, colors, fontSize, shadows, spacing } from '../../theme';
 
 type Category = ExpenseCategory;
 const categories: Category[] = ['Inventory', 'Maintenance', 'Others'];
@@ -92,6 +93,7 @@ export function ExpensesScreen() {
   const { month, setMonth } = useExpenses();
   const navigation = useAppNavigation();
   const focused = useIsFocused();
+  const { isTablet } = useResponsive();
   const [others, setOthers] = useState<Expense[]>([]);
   const [othersError, setOthersError] = useState<string>();
   const { user } = useAuth();
@@ -203,20 +205,16 @@ export function ExpensesScreen() {
     );
   }
 
-  return (
-    <Screen title="Expenses">
-      {tabs}
-      <SelectField
-        label="Month"
-        value={month}
-        options={monthOptions(month, monthsResource.data)}
-        onChange={setMonth}
-      />
-      {category !== 'Others' && <ApiLoadState {...resource} />}
+  // Pin tabs, filters, and footer actions on list tabs (and on tablets for Others)
+  // so only the expense rows scroll; phones scroll the full page on Others for keyboard room.
+  const useFixedScroll = category !== 'Others' || isTablet;
+
+  const expenseItems = (
+    <>
       {visible.map(expense => {
         const edit = editParams(expense);
         return (
-          <View key={expense.id} style={styles.row}>
+          <View key={expense.id} testID="expense-list-item" style={styles.row}>
             <View style={styles.details}>
               {category !== 'Inventory' && (
                 <Text style={styles.description}>
@@ -259,6 +257,53 @@ export function ExpensesScreen() {
           : !resource.loading && !resource.error) && (
           <Text style={styles.hint}>No expenses for this month.</Text>
         )}
+    </>
+  );
+
+  const expenseList = useFixedScroll ? (
+    <ScrollView
+      testID="expense-list-scroll"
+      style={styles.listScroll}
+      contentContainerStyle={styles.list}
+      keyboardShouldPersistTaps="handled"
+    >
+      {expenseItems}
+    </ScrollView>
+  ) : (
+    <View style={styles.list}>{expenseItems}</View>
+  );
+
+  return (
+    <Screen title="Expenses" scroll={!useFixedScroll}>
+      {tabs}
+      <SelectField
+        label="Month"
+        value={month}
+        options={monthOptions(month, monthsResource.data)}
+        onChange={setMonth}
+      />
+      {category !== 'Others' && <ApiLoadState {...resource} />}
+      {category === 'Others' ? (
+        /* On tablets, place the Add Other Expense form beside the single-column list */
+        <View
+          testID="expenses-others-layout"
+          style={[styles.splitLayout, isTablet && styles.splitLayoutTablet]}
+        >
+          <View style={[styles.formCard, isTablet && styles.formPaneTablet]}>
+            <OtherExpenseForm
+              onAdded={() => {
+                loadOthers();
+                retryMonths();
+              }}
+            />
+          </View>
+          <View style={isTablet ? styles.listPaneTablet : undefined}>
+            {expenseList}
+          </View>
+        </View>
+      ) : (
+        expenseList
+      )}
       {category === 'Inventory' && (
         <Text style={styles.hint}>Qty from inventory (read-only)</Text>
       )}
@@ -268,34 +313,33 @@ export function ExpensesScreen() {
           <Text style={styles.hint}>DD/MM/YYYY</Text>
         </View>
       )}
-      {category === 'Others' ? (
-        <OtherExpenseForm
-          onAdded={() => {
-            loadOthers();
-            retryMonths();
-          }}
-        />
-      ) : (
-        <Button
-          title={
-            category === 'Maintenance'
-              ? '+ Add maintenance expense'
-              : '+ Add expense'
-          }
-          onPress={() =>
-            navigation.navigate(
-              category === 'Maintenance'
-                ? 'AddMaintenanceExpense'
-                : 'AddInventoryExpense',
-            )
-          }
-        />
-      )}
-      <Button
-        title="History"
-        variant="outline"
-        onPress={() => navigation.navigate('ExpenseHistory')}
-      />
+      <View style={[styles.actions, isTablet && styles.actionsRow]}>
+        {category !== 'Others' ? (
+          <View style={isTablet ? styles.actionCell : undefined}>
+            <Button
+              title={
+                category === 'Maintenance'
+                  ? '+ Add maintenance expense'
+                  : '+ Add expense'
+              }
+              onPress={() =>
+                navigation.navigate(
+                  category === 'Maintenance'
+                    ? 'AddMaintenanceExpense'
+                    : 'AddInventoryExpense',
+                )
+              }
+            />
+          </View>
+        ) : null}
+        <View style={isTablet ? styles.actionCell : undefined}>
+          <Button
+            title="History"
+            variant="outline"
+            onPress={() => navigation.navigate('ExpenseHistory')}
+          />
+        </View>
+      </View>
     </Screen>
   );
 }
@@ -303,31 +347,42 @@ export function ExpensesScreen() {
 const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    backgroundColor: colors.white,
+    borderRadius: cardRadius,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
     marginBottom: spacing.md,
+    overflow: 'hidden',
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: spacing.md,
     borderBottomWidth: 3,
-    borderBottomColor: colors.white,
+    borderBottomColor: 'transparent',
   },
   activeTab: { borderBottomColor: colors.primary },
   tabText: { fontSize: fontSize.small, color: colors.muted, fontWeight: '500' },
   activeText: { color: colors.primary, fontWeight: '600' },
+  splitLayout: { gap: spacing.lg },
+  splitLayoutTablet: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
+  formPaneTablet: { width: 340, alignSelf: 'flex-start' },
+  listPaneTablet: { flex: 1 },
+  listScroll: { flex: 1 },
+  list: { gap: spacing.sm, paddingBottom: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 50,
+    minHeight: 54,
     padding: spacing.md,
-    backgroundColor: colors.inputBackground,
-    borderRadius: radius,
-    marginBottom: spacing.sm,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
+    ...shadows.card,
   },
-  details: { flex: 1, gap: spacing.sm },
+  details: { flex: 1, gap: spacing.xs },
   editAction: { padding: spacing.sm },
   repairDate: { fontSize: fontSize.small, color: colors.muted },
   description: {
@@ -335,24 +390,31 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '500',
   },
-  amount: { fontSize: fontSize.body, color: colors.text, fontWeight: '500' },
-  hint: { fontSize: fontSize.small, color: colors.muted },
+  amount: { fontSize: fontSize.body, color: colors.text, fontWeight: '600' },
+  hint: { fontSize: fontSize.small, color: colors.muted, marginTop: spacing.xs },
   summary: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
-    marginTop: spacing.xl,
+    borderTopColor: colors.borderLight,
+    marginTop: spacing.lg,
     paddingVertical: spacing.md,
   },
   total: { fontSize: fontSize.button, fontWeight: '600', color: colors.text },
-  notice: {
-    fontSize: fontSize.small,
-    color: colors.muted,
-    marginBottom: spacing.md,
+  formCard: {
+    width: '100%',
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
+    padding: spacing.lg,
+    ...shadows.card,
   },
+  actions: { marginTop: spacing.md, gap: spacing.sm },
+  actionsRow: { flexDirection: 'row' },
+  actionCell: { flex: 1 },
   denied: { marginTop: 75 },
   lock: {
     alignSelf: 'center',
@@ -362,14 +424,15 @@ const styles = StyleSheet.create({
     height: 64,
     borderWidth: 2,
     borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.inputBackground,
+    borderRadius: cardRadius,
+    backgroundColor: colors.white,
+    ...shadows.card,
   },
-  lockText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  lockText: { fontSize: fontSize.small, fontWeight: '600', color: colors.muted },
   deniedTitle: {
     marginTop: spacing.xl,
     textAlign: 'center',
-    fontSize: 18,
+    fontSize: fontSize.title,
     fontWeight: '600',
     color: colors.text,
   },
@@ -377,7 +440,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xxl,
     textAlign: 'center',
-    fontSize: 13,
+    fontSize: fontSize.body,
     color: colors.muted,
   },
 });

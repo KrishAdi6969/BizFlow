@@ -46,7 +46,7 @@ export function AddInventoryExpenseScreen() {
       : (item.quantity * Math.round(Number(cost) * 100)) / 100;
 
   return (
-    <Screen title="Add expense">
+    <Screen title="Add expense" variant="form">
       <ApiLoadState
         {...resource}
         empty={!items.length}

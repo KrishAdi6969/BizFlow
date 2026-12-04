@@ -1,6 +1,6 @@
 import type { RouteProp } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import type { RootStackParamList } from '../../navigation/routes';
 import { Banner } from '../../components/Banner';
@@ -14,7 +14,7 @@ import {
   StockHistoryEntry,
   StockTransactionType,
 } from '../../services/inventoryService';
-import { colors, fontSize, radius, spacing } from '../../theme';
+import { cardRadius, colors, fontSize, radius, shadows, spacing } from '../../theme';
 import { itemCount, packLabel } from '../../utils/inventoryFormat';
 
 const PAGE_SIZE = 50;
@@ -112,7 +112,10 @@ export function InventoryHistory() {
   );
 
   return (
-    <Screen title={itemName ? `History: ${packLabel(itemName, sku, unit)}` : 'Inventory history'}>
+    <Screen
+      title={itemName ? `History: ${packLabel(itemName, sku, unit)}` : 'Inventory history'}
+      scroll={false}
+    >
       <View style={styles.chips}>
         {FILTERS.map(filter => (
           <FilterChip
@@ -129,73 +132,86 @@ export function InventoryHistory() {
 
       {error ? <Banner message={error} variant="error" /> : null}
 
-      {!loading && !error && entries.length === 0 ? (
-        <Text style={styles.empty}>No transactions yet.</Text>
-      ) : null}
+      <ScrollView
+        style={styles.listScroll}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+      >
+        {!loading && !error && entries.length === 0 ? (
+          <Text style={styles.empty}>No transactions yet.</Text>
+        ) : null}
 
-      {entries.map((entry, index) => (
-        <View key={entry.id} style={[styles.card, index === 0 && styles.latest]}>
-          <View style={styles.header}>
-            <Text style={styles.title}>{TITLES[entry.type]}</Text>
-            <Text
-              style={[
-                styles.change,
-                { color: entry.quantityChange < 0 ? colors.error : colors.primary },
-              ]}
-            >
-              {entry.quantityChange > 0 ? '+' : ''}
-              {itemCount(entry.quantityChange)}
+        {entries.map((entry, index) => (
+          <View key={entry.id} style={[styles.card, index === 0 && styles.latest]}>
+            <View style={styles.header}>
+              <Text style={styles.title}>{TITLES[entry.type]}</Text>
+              <Text
+                style={[
+                  styles.change,
+                  entry.quantityChange < 0 ? styles.changeNegative : styles.changePositive,
+                ]}
+              >
+                {entry.quantityChange > 0 ? '+' : ''}
+                {itemCount(entry.quantityChange)}
+              </Text>
+            </View>
+
+            {/* On a single item's history the item is already in the title */}
+            {itemId === undefined ? (
+              <Text style={styles.item}>
+                {packLabel(entry.itemName, entry.sku, entry.unit)}
+              </Text>
+            ) : null}
+
+            <Text style={styles.stock}>
+              In stock: {entry.quantityBefore} → {itemCount(entry.quantityAfter)}
             </Text>
+
+            {details(entry).map(line => (
+              <Text key={line} style={styles.meta}>
+                {line}
+              </Text>
+            ))}
+
+            <View style={styles.footer}>
+              <Text style={styles.meta}>
+                {formatDate(entry.transactionDate)} · by {entry.recordedBy}
+              </Text>
+              {index === 0 ? <Text style={styles.badge}>Latest</Text> : null}
+            </View>
           </View>
+        ))}
 
-          {/* On a single item's history the item is already in the title */}
-          {itemId === undefined ? (
-            <Text style={styles.item}>{packLabel(entry.itemName, entry.sku, entry.unit)}</Text>
-          ) : null}
+        {loading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : null}
 
-          <Text style={styles.stock}>
-            In stock: {entry.quantityBefore} → {itemCount(entry.quantityAfter)}
-          </Text>
-
-          {details(entry).map(line => (
-            <Text key={line} style={styles.meta}>
-              {line}
-            </Text>
-          ))}
-
-          <View style={styles.footer}>
-            <Text style={styles.meta}>
-              {formatDate(entry.transactionDate)} · by {entry.recordedBy}
-            </Text>
-            {index === 0 ? <Text style={styles.badge}>Latest</Text> : null}
-          </View>
-        </View>
-      ))}
-
-      {loading ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : null}
-
-      {hasMore && !loading ? (
-        <Button title="Load more" variant="outline" onPress={() => load(page + 1)} />
-      ) : null}
+        {hasMore && !loading ? (
+          <Button title="Load more" variant="outline" onPress={() => load(page + 1)} />
+        ) : null}
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  listScroll: { flex: 1 },
+  list: { gap: spacing.sm, paddingBottom: spacing.md },
   loader: { marginVertical: spacing.lg },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
   card: {
     padding: spacing.md,
-    marginBottom: spacing.sm,
+    backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius,
+    borderColor: colors.borderLight,
+    borderRadius: cardRadius,
+    ...shadows.card,
   },
   latest: { borderColor: colors.primary },
   header: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   title: { fontSize: fontSize.body, color: colors.text, fontWeight: '600', flexShrink: 1 },
   change: { fontSize: fontSize.body, fontWeight: '600' },
+  changePositive: { color: colors.primary },
+  changeNegative: { color: colors.error },
   item: { fontSize: fontSize.small, color: colors.text, marginTop: 2 },
   stock: { fontSize: fontSize.small, color: colors.text, marginTop: spacing.xs },
   meta: { fontSize: fontSize.small, color: colors.muted, marginTop: 2 },

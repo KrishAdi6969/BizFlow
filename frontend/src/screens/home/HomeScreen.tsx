@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -9,7 +10,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ClipboardCheck,
   CreditCard,
-  Lock,
   Package,
   TrendingUp,
   Wrench,
@@ -17,11 +17,61 @@ import {
 import { AlertsPanel } from '../../components/AlertsPanel';
 import { HomeHeader } from '../../components/HomeHeader';
 import { ModuleCard } from '../../components/ModuleCard';
-import { useAlerts } from '../../hooks/useAlerts';
-import { useAppNavigation } from '../../navigation/routes';
 import { useAuth } from '../../context/AuthContext';
+import { useAlerts } from '../../hooks/useAlerts';
+import { chunkIntoRows, useResponsive } from '../../hooks/useResponsive';
+import { useAppNavigation } from '../../navigation/routes';
 import { homeService } from '../../services/homeService';
-import { colors, spacing } from '../../theme';
+import { colors, fontSize, spacing } from '../../theme';
+
+type DashboardModuleId =
+  | 'Inventory'
+  | 'Analysis'
+  | 'Audit'
+  | 'Expenses'
+  | 'Equipment';
+
+type DashboardModule = {
+  id: DashboardModuleId;
+  title: string;
+  testID: string;
+  variant?: 'default' | 'danger' | 'muted';
+  renderIcon: () => ReactNode;
+};
+
+const FEATURED_MODULE: DashboardModule = {
+  id: 'Inventory',
+  title: 'Inventory',
+  testID: 'inventory-module-card',
+  renderIcon: () => <Package size={28} color={colors.primary} />,
+};
+
+const SECONDARY_MODULES: DashboardModule[] = [
+  {
+    id: 'Analysis',
+    title: 'Analysis',
+    testID: 'analysis-module-card',
+    renderIcon: () => <TrendingUp size={26} color={colors.primary} />,
+  },
+  {
+    id: 'Audit',
+    title: 'Audit',
+    testID: 'audit-module-card',
+    renderIcon: () => <ClipboardCheck size={26} color={colors.primary} />,
+  },
+  {
+    id: 'Expenses',
+    title: 'Expenses',
+    testID: 'expenses-module-card',
+    renderIcon: () => <CreditCard size={26} color={colors.primary} />,
+  },
+  {
+    id: 'Equipment',
+    title: 'Equipment',
+    testID: 'equipment-module-card',
+    renderIcon: () => <Wrench size={26} color={colors.primary} />,
+  },
+];
 
 type Props = {
   /** Automatically queries dashboard summary and unread alert count on mount. */
@@ -40,6 +90,7 @@ export function HomeScreen({
 }: Props) {
   const navigation = useAppNavigation();
   const { user } = useAuth();
+  const { isTablet, contentMaxWidth } = useResponsive();
 
   const [loading, setLoading] = useState(initialLoading);
   const [showAlerts, setShowAlerts] = useState(false);
@@ -90,7 +141,7 @@ export function HomeScreen({
     loadAlerts();
   };
 
-  const handleCardPress = (moduleName: string) => {
+  const handleCardPress = (moduleName: DashboardModuleId) => {
     if (moduleName === 'Expenses') {
       navigation.navigate('Expenses');
     } else if (moduleName === 'Inventory') {
@@ -101,10 +152,11 @@ export function HomeScreen({
       navigation.navigate('Audit');
     } else if (moduleName === 'Equipment') {
       navigation.navigate('Equipment');
-    } else if (moduleName === 'AccessDenied') {
-      navigation.navigate('Expenses', { previewDenied: true });
     }
   };
+
+  // Secondary modules form a balanced 2x2 grid alongside (tablet) or below (phone) Inventory.
+  const secondaryRows = chunkIntoRows(SECONDARY_MODULES, 2);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -117,83 +169,80 @@ export function HomeScreen({
         avatarInitial={user?.fullName ? user.fullName.trim().charAt(0).toUpperCase() : undefined}
       />
 
-      <View style={styles.content}>
-        <View style={styles.grid}>
-          <View style={styles.row}>
-            <View style={styles.cardWrapper}>
-              <ModuleCard
-                title="Inventory"
-                icon={<Package size={28} color={colors.primary} />}
-                testID="inventory-module-card"
-                onPress={() => handleCardPress('Inventory')}
-              />
-            </View>
-            <View style={styles.cardWrapper}>
-              <ModuleCard
-                title="Analysis"
-                icon={<TrendingUp size={28} color={colors.primary} />}
-                testID="analysis-module-card"
-                onPress={() => handleCardPress('Analysis')}
-              />
-            </View>
-          </View>
-
-          <View style={styles.row}>
-            <View style={styles.cardWrapper}>
-              <ModuleCard
-                title="Audit"
-                icon={<ClipboardCheck size={28} color={colors.primary} />}
-                testID="audit-module-card"
-                onPress={() => handleCardPress('Audit')}
-              />
-            </View>
-            <View style={styles.cardWrapper}>
-              <ModuleCard
-                title="Expenses"
-                icon={<CreditCard size={28} color={colors.primary} />}
-                testID="expenses-module-card"
-                onPress={() => handleCardPress('Expenses')}
-              />
-            </View>
-          </View>
-
-          <View style={styles.row}>
-            <View style={styles.cardWrapper}>
-              <ModuleCard
-                title="Equipment"
-                icon={<Wrench size={28} color={colors.primary} />}
-                testID="equipment-module-card"
-                onPress={() => handleCardPress('Equipment')}
-              />
-            </View>
-            <View style={styles.cardWrapper}>
-              <ModuleCard
-                title="Access Denied"
-                variant="danger"
-                icon={<Lock size={28} color={colors.error} />}
-                testID="access-denied-module-card"
-                onPress={() => handleCardPress('AccessDenied')}
-              />
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.statusContainer}>
-          {loading ? (
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Center and cap the dashboard grid on tablets so cards remain balanced */}
+        <View
+          testID="home-content-container"
+          style={[
+            styles.content,
+            isTablet && styles.centered,
+            isTablet && { maxWidth: contentMaxWidth },
+          ]}
+        >
+          {/* Bento grid: Inventory spans 2 slots horizontally on phone, or 2 slots vertically on tablet */}
+          <View
+            testID="home-bento-grid"
+            style={[styles.bentoGrid, isTablet && styles.bentoGridTablet]}
+          >
             <View
-              testID="home-loading-indicator"
-              style={styles.loadingContainer}
+              testID="home-hero-slot"
+              style={isTablet ? styles.heroSlotTablet : styles.heroSlotPhone}
             >
-              <ActivityIndicator size="small" color={colors.primary} />
-              <Text style={styles.loadingText}>Loading...</Text>
+              <ModuleCard
+                title={FEATURED_MODULE.title}
+                icon={FEATURED_MODULE.renderIcon()}
+                testID={FEATURED_MODULE.testID}
+                style={isTablet ? styles.heroCardTablet : undefined}
+                onPress={() => handleCardPress(FEATURED_MODULE.id)}
+              />
             </View>
-          ) : (
-            <Text style={styles.tapPrompt}>
-              Tap a card to open its section.
-            </Text>
-          )}
+
+            <View
+              testID="home-secondary-grid"
+              style={[styles.secondaryGrid, isTablet && styles.secondaryGridTablet]}
+            >
+              {secondaryRows.map((row, rowIndex) => (
+                <View
+                  key={`row-${rowIndex}`}
+                  testID="home-grid-row"
+                  style={styles.row}
+                >
+                  {row.map(mod => (
+                    <View key={mod.id} style={styles.cardWrapper}>
+                      <ModuleCard
+                        title={mod.title}
+                        variant={mod.variant}
+                        icon={mod.renderIcon()}
+                        testID={mod.testID}
+                        onPress={() => handleCardPress(mod.id)}
+                      />
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.statusContainer}>
+            {loading ? (
+              <View
+                testID="home-loading-indicator"
+                style={styles.loadingContainer}
+              >
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={styles.loadingText}>Loading...</Text>
+              </View>
+            ) : (
+              <Text style={styles.tapPrompt}>
+                Tap a card to open its section.
+              </Text>
+            )}
+          </View>
         </View>
-      </View>
+      </ScrollView>
 
       <AlertsPanel
         visible={showAlerts}
@@ -216,19 +265,45 @@ export function HomeScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.white,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: spacing.xl,
   },
   content: {
-    flex: 1,
+    width: '100%',
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
   },
-  grid: {
-    gap: 14,
+  centered: {
+    alignSelf: 'center',
+  },
+  bentoGrid: {
+    gap: spacing.md,
+  },
+  bentoGridTablet: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  heroSlotPhone: {
+    width: '100%',
+  },
+  heroSlotTablet: {
+    flex: 1,
+  },
+  heroCardTablet: {
+    flex: 1,
+  },
+  secondaryGrid: {
+    gap: spacing.md,
+  },
+  secondaryGridTablet: {
+    flex: 2,
   },
   row: {
     flexDirection: 'row',
-    gap: 14,
+    gap: spacing.md,
   },
   cardWrapper: {
     flex: 1,
@@ -245,12 +320,12 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   loadingText: {
-    fontSize: 14,
+    fontSize: fontSize.body,
     color: colors.muted,
   },
   tapPrompt: {
     alignSelf: 'flex-start',
-    fontSize: 12,
+    fontSize: fontSize.small,
     color: colors.muted,
   },
 });

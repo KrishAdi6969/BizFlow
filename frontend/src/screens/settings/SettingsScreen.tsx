@@ -1,4 +1,4 @@
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ListOption, Screen } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { useAppNavigation } from '../../navigation/routes';
@@ -20,27 +20,7 @@ export function SettingsScreen() {
         />
 
         <ListOption
-          title="Change avatar"
-          onPress={() =>
-            Alert.alert(
-              'Profile Picture',
-              'Avatar change flow: needs client confirmation.',
-            )
-          }
-        />
-
-        <ListOption
-          title="Change password"
-          onPress={() =>
-            Alert.alert(
-              'Change Password',
-              'Password update flow will connect to backend reset service.',
-            )
-          }
-        />
-
-        <ListOption
-          title="Notifications"
+          title="Notification history"
           onPress={() => navigation.navigate('NotificationHistory')}
         />
 
