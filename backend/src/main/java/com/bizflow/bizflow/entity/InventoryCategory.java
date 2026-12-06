@@ -24,5 +24,12 @@ public class InventoryCategory {
 
     @Column(name = "business_id")
     private Long businessId;
+
+    public static InventoryCategory forBusiness(Long businessId, String name) {
+        InventoryCategory category = new InventoryCategory();
+        category.businessId = businessId;
+        category.name = name;
+        return category;
+    }
 }
 

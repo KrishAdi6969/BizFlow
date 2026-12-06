@@ -12,10 +12,9 @@ public record InventoryRow(
         boolean low
 ) {
     public static InventoryRow from(Inventory i) {
-        BigDecimal qty = i.getQuantity() != null ? i.getQuantity() : BigDecimal.ZERO;
-        BigDecimal min = i.getMinLevel() != null ? i.getMinLevel() : BigDecimal.ZERO;
+        BigDecimal qty = i.quantityOrZero();
 
-        boolean isLow = qty.compareTo(min) < 0;
+        boolean isLow = i.belowMinimumLevel();
 
         return new InventoryRow(
                 i.getId(),
