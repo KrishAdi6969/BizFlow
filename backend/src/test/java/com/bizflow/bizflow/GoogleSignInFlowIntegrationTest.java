@@ -1,9 +1,11 @@
 package com.bizflow.bizflow;
 
-import com.bizflow.bizflow.service.GoogleIdTokenVerifier;
-import com.bizflow.bizflow.service.JwtService;
+import com.bizflow.bizflow.service.authentication.GoogleAuthService;
+
+import com.bizflow.bizflow.integration.google.GoogleIdTokenVerifier;
+import com.bizflow.bizflow.service.authentication.JwtService;
 import com.bizflow.bizflow.support.GoogleTestTokens;
-import com.bizflow.bizflow.utils.PasswordResetRequestedEvent;
+import com.bizflow.bizflow.service.passwordreset.PasswordResetRequestedEvent;
 import com.jayway.jsonpath.JsonPath;
 import com.nimbusds.jwt.JWTClaimsSet;
 import io.jsonwebtoken.JwtException;

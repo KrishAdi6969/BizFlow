@@ -1,13 +1,11 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.passwordreset;
 
 import com.bizflow.bizflow.dto.ResetPasswordRequest;
 import com.bizflow.bizflow.entity.auth.PasswordResetToken;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.PasswordResetTokenRepository;
-import com.bizflow.bizflow.service.impl.PasswordResetServiceImpl;
 import com.bizflow.bizflow.utils.OtpGenerator;
-import com.bizflow.bizflow.utils.PasswordResetRequestedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -243,15 +241,16 @@ class PasswordResetServiceTest {
         assertThatThrownBy(call::run)
                 .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
                     assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-                    assertThat(ex.getReason()).isEqualTo(PasswordResetService.INVALID_OTP_MESSAGE);
+                    assertThat(ex.getReason()).isEqualTo("The reset code is incorrect or has expired.");
                 });
         verify(authRepository, never()).save(any());
         verify(passwordEncoder, never()).encode(any());
     }
 
     private PasswordResetService service(Clock clock) {
-        return new PasswordResetServiceImpl(authRepository, tokenRepository, otpGenerator, passwordEncoder, events,
-                Duration.ofMinutes(10), Duration.ofSeconds(60), MAX_ATTEMPTS, clock);
+        var timing = new PasswordResetTiming(Duration.ofMinutes(10), Duration.ofSeconds(60), MAX_ATTEMPTS, clock);
+        var codes = new PasswordResetCodes(tokenRepository, otpGenerator, passwordEncoder, events);
+        return new PasswordResetService(authRepository, passwordEncoder, codes, timing);
     }
 
     private static ResetPasswordRequest request(String otp) {

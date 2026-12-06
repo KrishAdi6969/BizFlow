@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.utils;
+package com.bizflow.bizflow.service.passwordreset;
 
 import java.time.Instant;
 

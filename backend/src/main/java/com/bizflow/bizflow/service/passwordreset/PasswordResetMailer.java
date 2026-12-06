@@ -1,7 +1,5 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.passwordreset;
 
-import com.bizflow.bizflow.service.PasswordResetMailer;
-import com.bizflow.bizflow.utils.PasswordResetRequestedEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,15 +13,15 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 
 @Slf4j
-@Component
-public class JavaMailSenderImpl implements PasswordResetMailer {
+@Component("javaMailSenderImpl")
+public class PasswordResetMailer {
 
     private final ObjectProvider<JavaMailSender> mailSender;
     private final String from;
     private final long otpTtlMinutes;
 
     @Autowired
-    public JavaMailSenderImpl(ObjectProvider<JavaMailSender> mailSender,
+    public PasswordResetMailer(ObjectProvider<JavaMailSender> mailSender,
                               @Value("${app.mail.from:no-reply@bizflow.com}") String from,
                               @Value("${app.password-reset.otp-ttl-minutes:10}") long otpTtlMinutes) {
         this.mailSender = mailSender;
@@ -32,7 +30,6 @@ public class JavaMailSenderImpl implements PasswordResetMailer {
     }
 
 
-    @Override
     @Async
     @TransactionalEventListener
     public void send(PasswordResetRequestedEvent event) {

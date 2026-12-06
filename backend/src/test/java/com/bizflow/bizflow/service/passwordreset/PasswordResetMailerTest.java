@@ -1,7 +1,5 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.passwordreset;
 
-import com.bizflow.bizflow.service.impl.JavaMailSenderImpl;
-import com.bizflow.bizflow.utils.PasswordResetRequestedEvent;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -57,6 +55,6 @@ class PasswordResetMailerTest {
     private static PasswordResetMailer mailer(JavaMailSender sender) {
         ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(sender);
-        return new JavaMailSenderImpl(provider, FROM, 10);
+        return new PasswordResetMailer(provider, FROM, 10);
     }
 }
