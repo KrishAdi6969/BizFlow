@@ -3,7 +3,7 @@ package com.bizflow.bizflow.controller;
 import com.bizflow.bizflow.dto.CreateEquipmentRequest;
 import com.bizflow.bizflow.dto.EquipmentResponse;
 import com.bizflow.bizflow.dto.UpdateRepairDateRequest;
-import com.bizflow.bizflow.service.EquipmentService;
+import com.bizflow.bizflow.equipment.EquipmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

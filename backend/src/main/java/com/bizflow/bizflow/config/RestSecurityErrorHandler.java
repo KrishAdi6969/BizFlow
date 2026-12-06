@@ -32,7 +32,8 @@ public class RestSecurityErrorHandler implements AuthenticationEntryPoint, Acces
     @Override
     public void commence(HttpServletRequest request, @NonNull HttpServletResponse response,
                          @NonNull AuthenticationException authException) throws IOException {
-        String message = request.getAttribute(JwtFilter.INVALID_TOKEN_ATTRIBUTE) != null
+        boolean invalidToken = request.getAttribute(JwtFilter.INVALID_TOKEN_ATTRIBUTE) != null;
+        String message = invalidToken
                 ? "Access token is invalid or expired"
                 : "Authentication is required";
         write(response, HttpStatus.UNAUTHORIZED, message);

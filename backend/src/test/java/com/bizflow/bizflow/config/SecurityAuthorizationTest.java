@@ -1,5 +1,24 @@
 package com.bizflow.bizflow.config;
 
+import com.bizflow.bizflow.equipment.EquipmentService;
+
+import com.bizflow.bizflow.service.authentication.RoleService;
+
+import com.bizflow.bizflow.service.authentication.JwtService;
+
+import com.bizflow.bizflow.service.authentication.GoogleAuthService;
+
+import com.bizflow.bizflow.service.authentication.AuthorizationService;
+
+import com.bizflow.bizflow.service.authentication.AuthenticationService;
+
+import com.bizflow.bizflow.service.inventory.InventoryService;
+import com.bizflow.bizflow.service.analytics.ProcurementAnalysisService;
+import com.bizflow.bizflow.service.analytics.ConsumptionAnalysisService;
+import com.bizflow.bizflow.service.inventory.StockService;
+import com.bizflow.bizflow.service.expense.OtherExpenseService;
+import com.bizflow.bizflow.service.expense.ExpenseService;
+import com.bizflow.bizflow.service.audit.AuditReportService;
 import com.bizflow.bizflow.controller.*;
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.enums.RoleName;

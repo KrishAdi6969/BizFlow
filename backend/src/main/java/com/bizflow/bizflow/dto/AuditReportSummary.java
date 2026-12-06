@@ -12,4 +12,9 @@ import java.time.LocalDate;
  */
 public record AuditReportSummary(String id, String title, String source, String filename, Instant createdAt,
                                  LocalDate auditDate, String auditor, String findings, BigDecimal amount) {
+    public static AuditReportSummary manual(String id, Instant createdAt, CreateManualAuditReportRequest request,
+                                            BigDecimal amount) {
+        return new AuditReportSummary(id, request.title(), "manual", null, createdAt,
+                request.auditDate(), request.auditor(), request.findings(), amount);
+    }
 }

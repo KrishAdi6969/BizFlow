@@ -1,5 +1,7 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.service.inventory.InventoryService;
+import com.bizflow.bizflow.dto.InventoryExpenseOption;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.entity.Business;
 import com.bizflow.bizflow.entity.Inventory;
@@ -66,11 +68,41 @@ class InventoryPersistenceTest {
     }
 
     @Test
+    void expenseOptionsAreReadOnlyAndScopedToTheBusiness() {
+        var rice1kg = inventoryService.create(businessId, email, request("Rice", "1", "kg", "10"));
+        var beans = inventoryService.create(businessId, email, request("Beans", "1", "kg", "5"));
+        var rice2kg = inventoryService.create(businessId, email, request("Rice", "2", "kg", "20"));
+        Long otherBusiness = businessRepository.saveAndFlush(Business.builder().name("Other inventory").build()).getId();
+
+        assertThat(inventoryRepository.findExpenseOptions(businessId))
+                .extracting(InventoryExpenseOption::id)
+                .containsExactly(beans.id(), rice1kg.id(), rice2kg.id());
+        assertThat(inventoryRepository.findExpenseOption(rice2kg.id(), businessId)).hasValueSatisfying(item -> {
+            assertThat(item.name()).isEqualTo("Rice");
+            assertThat(item.quantity()).isEqualByComparingTo("20");
+        });
+        assertThat(inventoryRepository.findExpenseOptions(otherBusiness)).isEmpty();
+        assertThat(inventoryRepository.findExpenseOption(rice2kg.id(), otherBusiness)).isEmpty();
+    }
+
+    @Test
     void theSameNameSkuAndUnitCannotBeAddedTwice() {
         inventoryService.create(businessId, email, request("Rice", "1", "kg", "10"));
         inventoryRepository.flush();
 
         assertThatThrownBy(() -> inventoryService.create(businessId, email, request("rice", "1.000", "KG", "5")))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void updateIgnoresTheCurrentItemButRejectsAnotherItemsIdentity() {
+        var rice = inventoryService.create(businessId, email, request("Rice", "1", "kg", "10"));
+        var beans = inventoryService.create(businessId, email, request("Beans", "1", "kg", "5"));
+
+        var updated = inventoryService.update(businessId, rice.id(), request("rice", "1.000", "KG", "10"));
+        assertThat(updated.name()).isEqualTo("rice");
+
+        assertThatThrownBy(() -> inventoryService.update(businessId, beans.id(), request("RICE", "1", "kg", "5")))
                 .isInstanceOf(ResponseStatusException.class);
     }
 

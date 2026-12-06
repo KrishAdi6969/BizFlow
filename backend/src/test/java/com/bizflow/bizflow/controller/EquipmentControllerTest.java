@@ -4,8 +4,8 @@ import com.bizflow.bizflow.dto.CreateEquipmentRequest;
 import com.bizflow.bizflow.dto.EquipmentResponse;
 import com.bizflow.bizflow.dto.UpdateRepairDateRequest;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.exception.handler.EquipmentExceptionHandler;
-import com.bizflow.bizflow.service.EquipmentService;
+import com.bizflow.bizflow.exception.handler.ExpenseAndEquipmentExceptionHandler;
+import com.bizflow.bizflow.equipment.EquipmentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +35,7 @@ class EquipmentControllerTest {
     void setUp() {
         service = mock(EquipmentService.class);
         mvc = MockMvcBuilders.standaloneSetup(new EquipmentController(service))
-                .setControllerAdvice(new EquipmentExceptionHandler(), new BizFlowExceptionHandler())
+                .setControllerAdvice(new ExpenseAndEquipmentExceptionHandler(), new BizFlowExceptionHandler())
                 .build();
     }
 
@@ -83,6 +83,15 @@ class EquipmentControllerTest {
     void rejectsInvalidRequestWithoutSaving(String body) throws Exception {
         mvc.perform(post("/api/v1/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void returnsEquipmentMessageForMalformedJson() throws Exception {
+        mvc.perform(post("/api/v1/equipment").principal(() -> EMAIL).contentType(MediaType.APPLICATION_JSON)
+                        .content("{"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Provide valid JSON with name, company and a numeric cost."));
         verifyNoInteractions(service);
     }
 

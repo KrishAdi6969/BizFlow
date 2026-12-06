@@ -2,7 +2,7 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.ProcurementSpendingResponse;
 import com.bizflow.bizflow.enums.SpendingGroupBy;
-import com.bizflow.bizflow.service.ProcurementAnalysisService;
+import com.bizflow.bizflow.service.analytics.ProcurementAnalysisService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;

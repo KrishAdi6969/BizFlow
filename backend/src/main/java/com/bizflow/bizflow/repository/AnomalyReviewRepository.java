@@ -3,15 +3,15 @@ package com.bizflow.bizflow.repository;
 import com.bizflow.bizflow.dto.AnomalyReview;
 import com.bizflow.bizflow.enums.AnomalyReviewOutcome;
 import com.bizflow.bizflow.enums.AnomalyType;
-import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
-import java.sql.PreparedStatement;
-import java.sql.Statement;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -27,11 +27,16 @@ import java.util.stream.Collectors;
  * Types are stored comma-separated and reasons newline-separated (reasons never contain a newline).
  */
 @Repository
-@RequiredArgsConstructor
 public class AnomalyReviewRepository {
     private static final String REASON_SEPARATOR = "\n";
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
+
+    public AnomalyReviewRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+        this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
+    }
 
     private static final RowMapper<AnomalyReview> ROW = (rs, row) -> new AnomalyReview(
             rs.getLong("id"), rs.getLong("transaction_id"), rs.getString("item_name"), rs.getString("unit"),
@@ -63,9 +68,8 @@ public class AnomalyReviewRepository {
     }
 
     public boolean existsByTransactionId(long businessId, long transactionId) {
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM anomaly_review WHERE business_id = ? AND transaction_id = ?",
-                Integer.class, businessId, transactionId);
+        String sql = "SELECT COUNT(*) FROM anomaly_review WHERE business_id = ? AND transaction_id = ?";
+        Integer count = jdbc.queryForObject(sql, Integer.class, businessId, transactionId);
         return count != null && count > 0;
     }
 
@@ -79,32 +83,37 @@ public class AnomalyReviewRepository {
 
     /** @return the id of the new review */
     public long insert(long businessId, long reviewedBy, AnomalyReview review) {
+        String sql = """
+                INSERT INTO anomaly_review (business_id, transaction_id, item_name, unit, supplier, purchaser,
+                                            purchase_date, quantity, unit_cost, amount, anomaly_types, reasons,
+                                            outcome, note, reviewed_by, reviewed_at)
+                VALUES (:businessId, :transactionId, :itemName, :unit, :supplier, :purchaser,
+                        :purchaseDate, :quantity, :unitCost, :amount, :types, :reasons,
+                        :outcome, :note, :reviewedBy, :reviewedAt)
+                """;
+        String types = review.types().stream().map(Enum::name).collect(Collectors.joining(","));
+        String reasons = String.join(REASON_SEPARATOR, review.reasons());
+        LocalDateTime reviewedAt = LocalDateTime.ofInstant(review.reviewedAt(), ZoneOffset.UTC);
+        var parameters = new MapSqlParameterSource();
+        parameters.addValue("businessId", businessId, Types.BIGINT);
+        parameters.addValue("transactionId", review.transactionId(), Types.BIGINT);
+        parameters.addValue("itemName", review.itemName(), Types.VARCHAR);
+        parameters.addValue("unit", review.unit(), Types.VARCHAR);
+        parameters.addValue("supplier", review.supplier(), Types.VARCHAR);
+        parameters.addValue("purchaser", review.purchaser(), Types.VARCHAR);
+        parameters.addValue("purchaseDate", review.purchaseDate());
+        parameters.addValue("quantity", review.quantity(), Types.DECIMAL);
+        parameters.addValue("unitCost", review.unitCost(), Types.DECIMAL);
+        parameters.addValue("amount", review.amount(), Types.DECIMAL);
+        parameters.addValue("types", types, Types.VARCHAR);
+        parameters.addValue("reasons", reasons, Types.VARCHAR);
+        parameters.addValue("outcome", review.outcome().name(), Types.VARCHAR);
+        parameters.addValue("note", review.note(), Types.VARCHAR);
+        parameters.addValue("reviewedBy", reviewedBy, Types.BIGINT);
+        parameters.addValue("reviewedAt", reviewedAt);
+
         KeyHolder key = new GeneratedKeyHolder();
-        jdbc.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement("""
-                    INSERT INTO anomaly_review (business_id, transaction_id, item_name, unit, supplier, purchaser,
-                                                purchase_date, quantity, unit_cost, amount, anomaly_types, reasons,
-                                                outcome, note, reviewed_by, reviewed_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, Statement.RETURN_GENERATED_KEYS);
-            ps.setLong(1, businessId);
-            ps.setLong(2, review.transactionId());
-            ps.setString(3, review.itemName());
-            ps.setString(4, review.unit());
-            ps.setString(5, review.supplier());
-            ps.setString(6, review.purchaser());
-            ps.setObject(7, review.purchaseDate());
-            ps.setBigDecimal(8, review.quantity());
-            ps.setBigDecimal(9, review.unitCost());
-            ps.setBigDecimal(10, review.amount());
-            ps.setString(11, review.types().stream().map(Enum::name).collect(Collectors.joining(",")));
-            ps.setString(12, String.join(REASON_SEPARATOR, review.reasons()));
-            ps.setString(13, review.outcome().name());
-            ps.setString(14, review.note());
-            ps.setLong(15, reviewedBy);
-            ps.setObject(16, LocalDateTime.ofInstant(review.reviewedAt(), ZoneOffset.UTC));
-            return ps;
-        }, key);
+        namedJdbc.update(sql, parameters, key);
         return Objects.requireNonNull(key.getKey()).longValue();
     }
 

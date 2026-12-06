@@ -12,6 +12,17 @@ public class BusinessMembershipService {
     private final AuthRepository authRepository;
 
     public Member requireMember(String email) {
+        Long businessId = requireBusinessId(email);
+        var matchingUser = authRepository.findUserByEmailAndEnabled(email, true);
+        if (matchingUser.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found.");
+        }
+        var user = matchingUser.get();
+        Long userId = user.getId();
+        return new Member(businessId, userId);
+    }
+
+    private Long requireBusinessId(String email) {
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
         }
@@ -19,10 +30,7 @@ public class BusinessMembershipService {
         if (businessId == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No business membership was found.");
         }
-        Long userId = authRepository.findUserByEmailAndEnabled(email, true)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
-                .getId();
-        return new Member(businessId, userId);
+        return businessId;
     }
 
     public record Member(Long businessId, Long userId) {

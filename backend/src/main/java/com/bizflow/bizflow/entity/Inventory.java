@@ -52,4 +52,16 @@ public class Inventory {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private InventoryCategory category;
+
+    public BigDecimal quantityOrZero() {
+        return quantity == null ? BigDecimal.ZERO : quantity;
+    }
+
+    public BigDecimal minimumLevelOrZero() {
+        return minLevel == null ? BigDecimal.ZERO : minLevel;
+    }
+
+    public boolean belowMinimumLevel() {
+        return quantityOrZero().compareTo(minimumLevelOrZero()) < 0;
+    }
 }

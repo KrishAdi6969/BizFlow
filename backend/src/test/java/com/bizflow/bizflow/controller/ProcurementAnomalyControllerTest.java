@@ -7,7 +7,7 @@ import com.bizflow.bizflow.dto.ReviewAnomalyRequest;
 import com.bizflow.bizflow.enums.AnomalyReviewOutcome;
 import com.bizflow.bizflow.enums.AnomalyType;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.ProcurementAnomalyService;
+import com.bizflow.bizflow.service.analytics.ProcurementAnomalyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

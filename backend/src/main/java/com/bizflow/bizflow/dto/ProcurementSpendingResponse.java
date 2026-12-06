@@ -2,6 +2,8 @@ package com.bizflow.bizflow.dto;
 
 import com.bizflow.bizflow.enums.SpendingGroupBy;
 
+import lombok.Builder;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.List;
  * @param suppliers      spend per supplier, highest first
  * @param categories     spend per inventory category, highest first
  */
+@Builder
 public record ProcurementSpendingResponse(
         LocalDate start,
         LocalDate end,

@@ -2,7 +2,7 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.CreateOtherExpenseRequest;
 import com.bizflow.bizflow.dto.OtherExpenseResponse;
-import com.bizflow.bizflow.service.OtherExpenseService;
+import com.bizflow.bizflow.service.expense.OtherExpenseService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

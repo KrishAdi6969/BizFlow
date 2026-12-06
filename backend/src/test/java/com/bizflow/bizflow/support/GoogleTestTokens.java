@@ -1,6 +1,6 @@
 package com.bizflow.bizflow.support;
 
-import com.bizflow.bizflow.service.GoogleIdTokenVerifier;
+import com.bizflow.bizflow.integration.google.GoogleIdTokenVerifier;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;

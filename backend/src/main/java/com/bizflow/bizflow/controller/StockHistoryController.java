@@ -1,8 +1,9 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.StockHistoryFilter;
 import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.enums.StockTransactionType;
-import com.bizflow.bizflow.service.StockService;
+import com.bizflow.bizflow.service.inventory.StockService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ public class StockHistoryController {
                                            @RequestParam(required = false) StockTransactionType type,
                                            @RequestParam(defaultValue = "0") int page,
                                            @RequestParam(defaultValue = "50") int size) {
-        return stockService.history(principal == null ? null : principal.getName(), itemId, type, page, size);
+        String email = principal == null ? null : principal.getName();
+        return stockService.history(email, new StockHistoryFilter(itemId, type, page, size));
     }
 }

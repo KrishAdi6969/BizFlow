@@ -3,7 +3,7 @@ package com.bizflow.bizflow.controller;
 import com.bizflow.bizflow.dto.AuditReportSummary;
 import com.bizflow.bizflow.dto.CreateManualAuditReportRequest;
 import com.bizflow.bizflow.response.ErrorResponse;
-import com.bizflow.bizflow.service.AuditReportService;
+import com.bizflow.bizflow.service.audit.AuditReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

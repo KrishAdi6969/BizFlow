@@ -110,18 +110,18 @@ class AlertPersistenceTest {
 
         // Filter by product type (Baking) returns only Flour's alert
         List<AlertWithReadState> bakingAlerts = alertRepository.findFilteredWithReadState(
-                businessId, userAId, null, null, null, baking.getId(), PageRequest.of(0, 20));
+                new AlertRepository.ReadCriteria(businessId, userAId, null, null, null, baking.getId()), PageRequest.of(0, 20));
         assertThat(bakingAlerts).extracting(r -> r.alert().getId()).containsExactly(flourAlert.getId());
 
         // Filter by a future "from" timestamp excludes older alerts
         Timestamp futureCutoff = Timestamp.from(Instant.now().plusSeconds(3600));
         List<AlertWithReadState> noneInFuture = alertRepository.findFilteredWithReadState(
-                businessId, userAId, futureCutoff, null, null, null, PageRequest.of(0, 20));
+                new AlertRepository.ReadCriteria(businessId, userAId, futureCutoff, null, null, null), PageRequest.of(0, 20));
         assertThat(noneInFuture).isEmpty();
 
         // Filter by category INVENTORY returns both
         List<AlertWithReadState> inventoryAlerts = alertRepository.findFilteredWithReadState(
-                businessId, userAId, null, null, AlertCategory.INVENTORY, null, PageRequest.of(0, 20));
+                new AlertRepository.ReadCriteria(businessId, userAId, null, null, AlertCategory.INVENTORY, null), PageRequest.of(0, 20));
         assertThat(inventoryAlerts).extracting(r -> r.alert().getId())
                 .containsExactlyInAnyOrder(flourAlert.getId(), milkAlert.getId());
     }

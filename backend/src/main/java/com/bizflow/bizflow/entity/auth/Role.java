@@ -20,4 +20,8 @@ public class Role {
 
     @Enumerated(EnumType.STRING)
     private RoleName name;
+
+    public boolean matches(RoleName requested) {
+        return requested != null && name == requested;
+    }
 }

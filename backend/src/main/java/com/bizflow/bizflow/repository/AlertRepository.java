@@ -48,27 +48,24 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
             )
             from Alert a
             left join AlertRead ar
-                on ar.id.alertId = a.id and ar.id.userId = :userId
-            where a.businessId = :businessId
-              and (:fromTs is null or a.createdAt >= :fromTs)
-              and (:toExclusiveTs is null or a.createdAt < :toExclusiveTs)
-              and (:category is null or a.category = :category)
-              and (:inventoryCategoryId is null or exists (
+                on ar.id.alertId = a.id and ar.id.userId = :#{#criteria.userId()}
+            where a.businessId = :#{#criteria.businessId()}
+              and (:#{#criteria.fromTs()} is null or a.createdAt >= :#{#criteria.fromTs()})
+              and (:#{#criteria.toExclusiveTs()} is null or a.createdAt < :#{#criteria.toExclusiveTs()})
+              and (:#{#criteria.category()} is null or a.category = :#{#criteria.category()})
+              and (:#{#criteria.inventoryCategoryId()} is null or exists (
                   select 1 from Inventory i
                   where a.referenceType = 'INVENTORY_ITEM'
                     and a.referenceId = i.id
-                    and i.category.id = :inventoryCategoryId
+                    and i.category.id = :#{#criteria.inventoryCategoryId()}
               ))
             order by a.createdAt desc, a.id desc
             """)
-    List<AlertWithReadState> findFilteredWithReadState(
-            @Param("businessId") Long businessId,
-            @Param("userId") Long userId,
-            @Param("fromTs") Timestamp fromTs,
-            @Param("toExclusiveTs") Timestamp toExclusiveTs,
-            @Param("category") AlertCategory category,
-            @Param("inventoryCategoryId") Long inventoryCategoryId,
-            Pageable pageable);
+    List<AlertWithReadState> findFilteredWithReadState(@Param("criteria") ReadCriteria criteria, Pageable pageable);
+
+    record ReadCriteria(Long businessId, Long userId, Timestamp fromTs, Timestamp toExclusiveTs,
+                        AlertCategory category, Long inventoryCategoryId) {
+    }
 
     @Query("""
             select count(a)

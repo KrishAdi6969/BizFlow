@@ -29,4 +29,11 @@ public record ProcurementAnomaly(
         List<AnomalyType> types,
         List<String> reasons
 ) {
+    public static ProcurementAnomaly flagged(PurchaseRecord purchase, List<AnomalyType> types, List<String> reasons) {
+        String suppliedBy = purchase.supplier();
+        String supplier = suppliedBy == null || suppliedBy.isBlank() ? null : suppliedBy.trim();
+        return new ProcurementAnomaly(purchase.transactionId(), purchase.itemId(), purchase.itemName(), purchase.unit(),
+                supplier, purchase.purchaser(), purchase.date(), purchase.quantity(), purchase.unitCost(),
+                purchase.amount(), List.copyOf(types), List.copyOf(reasons));
+    }
 }

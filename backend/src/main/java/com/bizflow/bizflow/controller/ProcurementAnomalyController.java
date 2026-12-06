@@ -4,7 +4,7 @@ import com.bizflow.bizflow.dto.AnomalyReview;
 import com.bizflow.bizflow.dto.ProcurementAnomalyReport;
 import com.bizflow.bizflow.dto.ReviewAnomalyRequest;
 import com.bizflow.bizflow.response.ErrorResponse;
-import com.bizflow.bizflow.service.ProcurementAnomalyService;
+import com.bizflow.bizflow.service.analytics.ProcurementAnomalyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

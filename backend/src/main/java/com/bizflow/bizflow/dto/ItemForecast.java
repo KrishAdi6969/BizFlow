@@ -2,6 +2,8 @@ package com.bizflow.bizflow.dto;
 
 import com.bizflow.bizflow.enums.ForecastStatus;
 
+import lombok.Builder;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -18,6 +20,7 @@ import java.time.LocalDate;
  * @param historyDays      days of history the daily usage is averaged over
  * @param removals         removals recorded in that history
  */
+@Builder
 public record ItemForecast(
         Long itemId,
         String name,

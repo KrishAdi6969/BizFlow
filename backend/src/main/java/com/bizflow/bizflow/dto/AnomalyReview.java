@@ -32,4 +32,10 @@ public record AnomalyReview(
         String reviewedBy,
         Instant reviewedAt
 ) {
+    public static AnomalyReview capture(ProcurementAnomaly anomaly, AnomalyReviewOutcome outcome,
+                                        String note, Instant reviewedAt) {
+        return new AnomalyReview(null, anomaly.transactionId(), anomaly.itemName(), anomaly.unit(),
+                anomaly.supplier(), anomaly.purchaser(), anomaly.date(), anomaly.quantity(), anomaly.unitCost(),
+                anomaly.amount(), anomaly.types(), anomaly.reasons(), outcome, note, null, reviewedAt);
+    }
 }

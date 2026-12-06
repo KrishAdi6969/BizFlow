@@ -85,6 +85,17 @@ public interface StockTransactionRepository extends JpaRepository<StockTransacti
                                              @Param("start") LocalDate start,
                                              @Param("end") LocalDate end);
 
+    record PurchaseHistory(LocalDate targetDate, List<PurchaseRecord> purchases) {}
+
+    /** Loads a business-owned receipt and its item's history through the receipt date. */
+    default Optional<PurchaseHistory> findPurchaseHistory(long businessId, long transactionId, int lookbackDays) {
+        return findPurchaseRecord(businessId, transactionId).map(purchase -> {
+            LocalDate date = purchase.date();
+            var purchases = findPurchaseRecords(businessId, purchase.itemId(), date.minusDays(lookbackDays), date);
+            return new PurchaseHistory(date, purchases);
+        });
+    }
+
     /** One stock receipt with a unit cost, if it belongs to the business. */
     @Query("""
         SELECT new com.bizflow.bizflow.dto.PurchaseRecord(

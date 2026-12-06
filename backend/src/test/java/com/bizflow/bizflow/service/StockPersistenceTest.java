@@ -1,5 +1,8 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.service.inventory.InventoryService;
+import com.bizflow.bizflow.service.inventory.StockService;
+import com.bizflow.bizflow.dto.StockHistoryFilter;
 import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
@@ -146,7 +149,7 @@ class StockPersistenceTest {
         stockService.receive(otherManager.getEmail(), othersItem.getId(),
                 new ReceiveStockRequest(new BigDecimal("9"), null, LocalDate.now(), new BigDecimal("1.00")));
 
-        var flourHistory = stockService.history(manager.getEmail(), flour.getId(), null, 0, 50);
+        var flourHistory = stockService.history(manager.getEmail(), new StockHistoryFilter(flour.getId(), null, 0, 50));
         assertThat(flourHistory).extracting("type").containsExactly(
                 StockTransactionType.ADJUST, StockTransactionType.REMOVE, StockTransactionType.RECEIVE);
         var latest = flourHistory.getFirst();
@@ -161,12 +164,12 @@ class StockPersistenceTest {
         assertThat(latest.createdAt()).isNotNull();
         assertThat(latest.recordedBy()).isEqualTo("Test User");
 
-        var removals = stockService.history(manager.getEmail(), flour.getId(), StockTransactionType.REMOVE, 0, 50);
+        var removals = stockService.history(manager.getEmail(), new StockHistoryFilter(flour.getId(), StockTransactionType.REMOVE, 0, 50));
         assertThat(removals).hasSize(1);
         assertThat(removals.getFirst().quantityChange()).isEqualByComparingTo("-4");
-        assertThat(stockService.history(manager.getEmail(), null, null, 0, 50))
+        assertThat(stockService.history(manager.getEmail(), new StockHistoryFilter(null, null, 0, 50)))
                 .extracting("itemName").containsExactly("Sugar", "Flour", "Flour", "Flour");
-        assertThat(stockService.history(manager.getEmail(), null, null, 1, 3)).extracting("itemName").containsExactly("Flour");
+        assertThat(stockService.history(manager.getEmail(), new StockHistoryFilter(null, null, 1, 3))).extracting("itemName").containsExactly("Flour");
     }
 
     @Test
@@ -183,7 +186,7 @@ class StockPersistenceTest {
         stockService.receive(manager.getEmail(), rice.id(),
                 new ReceiveStockRequest(new BigDecimal("5"), null, LocalDate.now(), new BigDecimal("1.00")));
 
-        var history = stockService.history(manager.getEmail(), rice.id(), null, 0, 50);
+        var history = stockService.history(manager.getEmail(), new StockHistoryFilter(rice.id(), null, 0, 50));
         assertThat(history).extracting("type")
                 .containsExactly(StockTransactionType.RECEIVE, StockTransactionType.OPENING);
         var opening = history.getLast();

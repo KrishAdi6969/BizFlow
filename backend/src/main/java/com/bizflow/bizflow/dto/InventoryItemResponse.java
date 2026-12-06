@@ -16,10 +16,9 @@ public record InventoryItemResponse(
         boolean low
 ) {
     public static InventoryItemResponse from(Inventory i) {
-        // Safe null handling for low-stock comparison evaluation
-        BigDecimal qty = i.getQuantity() != null ? i.getQuantity() : BigDecimal.ZERO;
-        BigDecimal min = i.getMinLevel() != null ? i.getMinLevel() : BigDecimal.ZERO;
-        boolean isLow = qty.compareTo(min) < 0;
+        BigDecimal qty = i.quantityOrZero();
+        BigDecimal min = i.minimumLevelOrZero();
+        boolean isLow = i.belowMinimumLevel();
 
         return new InventoryItemResponse(
                 i.getId(),

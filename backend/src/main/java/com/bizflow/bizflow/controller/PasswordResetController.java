@@ -3,7 +3,7 @@ package com.bizflow.bizflow.controller;
 import com.bizflow.bizflow.dto.ForgotPasswordRequest;
 import com.bizflow.bizflow.dto.ResetPasswordRequest;
 import com.bizflow.bizflow.response.ErrorResponse;
-import com.bizflow.bizflow.service.PasswordResetService;
+import com.bizflow.bizflow.service.passwordreset.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

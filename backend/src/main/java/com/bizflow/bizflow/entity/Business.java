@@ -29,4 +29,9 @@ public class Business {
 
     @UpdateTimestamp
     private Timestamp updatedAt;
+
+    /** Creates the default business for a new account before it is given a display name. */
+    public static Business forRegistration(long timestampMillis) {
+        return Business.builder().name("Business " + timestampMillis).build();
+    }
 }

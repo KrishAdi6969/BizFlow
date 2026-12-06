@@ -2,7 +2,7 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.ResetPasswordRequest;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.PasswordResetService;
+import com.bizflow.bizflow.service.passwordreset.PasswordResetService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -133,13 +133,13 @@ class PasswordResetControllerTest {
 
     @Test
     void reset_Should_Return400WithClearMessage_When_OtpWrongOrExpired() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, PasswordResetService.INVALID_OTP_MESSAGE))
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "The reset code is incorrect or has expired."))
                 .when(passwordResetService).resetPassword(any(ResetPasswordRequest.class));
 
         mvc.perform(json(RESET_URL, resetBody("999999", "N3w-Passw0rd!")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(400))
-                .andExpect(jsonPath("$.message").value(PasswordResetService.INVALID_OTP_MESSAGE));
+                .andExpect(jsonPath("$.message").value("The reset code is incorrect or has expired."));
     }
 
     private static String resetBody(String otp, String password) {

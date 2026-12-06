@@ -4,9 +4,7 @@ import com.bizflow.bizflow.dto.CategoryRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
 import com.bizflow.bizflow.dto.OptionResponse;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.repository.InventoryCategoryRepository;
-import com.bizflow.bizflow.repository.InventoryRepository;
-import com.bizflow.bizflow.service.InventoryService;
+import com.bizflow.bizflow.service.inventory.InventoryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,8 +16,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -32,10 +32,31 @@ class InventoryControllerTest {
     @BeforeEach
     void setUp() {
         service = mock(InventoryService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new InventoryController(
-                        mock(InventoryRepository.class), mock(InventoryCategoryRepository.class), service))
+        mvc = MockMvcBuilders.standaloneSetup(new InventoryController(service))
                 .setControllerAdvice(new BizFlowExceptionHandler())
                 .build();
+    }
+
+    @Test
+    void passesItemFiltersToTheInventoryService() throws Exception {
+        when(service.listItems(7L, "Rice", true, 3L)).thenReturn(List.of());
+
+        mvc.perform(get("/api/inventory/items")
+                        .param("businessId", "7").param("q", "Rice").param("lowOnly", "true").param("categoryId", "3"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+
+        verify(service).listItems(7L, "Rice", true, 3L);
+    }
+
+    @Test
+    void listsCategoriesForTheRequestedBusiness() throws Exception {
+        when(service.listCategories(7L)).thenReturn(List.of(new OptionResponse(3L, "Dry goods")));
+
+        mvc.perform(get("/api/inventory/categories").param("businessId", "7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(3))
+                .andExpect(jsonPath("$[0].name").value("Dry goods"));
     }
 
     @Test

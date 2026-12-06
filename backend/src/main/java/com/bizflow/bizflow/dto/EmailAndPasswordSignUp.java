@@ -2,6 +2,7 @@ package com.bizflow.bizflow.dto;
 
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +27,8 @@ public record EmailAndPasswordSignUp(
         String email,
 
         @NotBlank(message = "Password can not be empty")
-        @Pattern(regexp = PasswordPolicy.PATTERN, message = PasswordPolicy.MESSAGE)
+        @PasswordPolicy
+        @Schema(pattern = PasswordPolicy.PATTERN)
         String password,
 
         @NotBlank(message = "Password can not be empty")

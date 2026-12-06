@@ -1,6 +1,6 @@
 package com.bizflow.bizflow.config;
 
-import com.bizflow.bizflow.service.JwtService;
+import com.bizflow.bizflow.service.authentication.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

@@ -37,5 +37,10 @@ public class RoleAuditLog {
     private Timestamp createdAt;
 
 
+    public static RoleAuditLog forChange(Long actorId, Long targetUserId, RoleName role, Action action) {
+        return RoleAuditLog.builder().actorUserId(actorId).targetUserId(targetUserId)
+                .roleName(role).action(action).build();
+    }
+
     public enum Action { ASSIGNED, REVOKED }
 }

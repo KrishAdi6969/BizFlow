@@ -2,9 +2,9 @@ package com.bizflow.bizflow.config;
 
 import com.bizflow.bizflow.controller.PasswordResetController;
 import com.bizflow.bizflow.repository.AuthRepository;
-import com.bizflow.bizflow.service.AuthenticationService;
-import com.bizflow.bizflow.service.JwtService;
-import com.bizflow.bizflow.service.PasswordResetService;
+import com.bizflow.bizflow.service.authentication.AuthenticationService;
+import com.bizflow.bizflow.service.authentication.JwtService;
+import com.bizflow.bizflow.service.passwordreset.PasswordResetService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

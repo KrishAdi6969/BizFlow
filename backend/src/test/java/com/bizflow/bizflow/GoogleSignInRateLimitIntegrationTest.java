@@ -1,6 +1,6 @@
 package com.bizflow.bizflow;
 
-import com.bizflow.bizflow.service.GoogleIdTokenVerifier;
+import com.bizflow.bizflow.integration.google.GoogleIdTokenVerifier;
 import com.bizflow.bizflow.support.GoogleTestTokens;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

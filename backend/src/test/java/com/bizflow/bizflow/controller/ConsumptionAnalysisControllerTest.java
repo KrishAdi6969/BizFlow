@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.service.analytics.ConsumptionAnalysisService.Selection;
 import com.bizflow.bizflow.dto.ConsumptionPoint;
 import com.bizflow.bizflow.dto.ConsumptionReport;
 import com.bizflow.bizflow.dto.ItemConsumption;
@@ -7,7 +8,7 @@ import com.bizflow.bizflow.dto.ItemOption;
 import com.bizflow.bizflow.dto.ItemOptionPage;
 import com.bizflow.bizflow.enums.ConsumptionGrouping;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.ConsumptionAnalysisService;
+import com.bizflow.bizflow.service.analytics.ConsumptionAnalysisService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -43,7 +44,7 @@ class ConsumptionAnalysisControllerTest {
 
     @Test
     void returnsTheReportForTheSignedInUser() throws Exception {
-        when(service.consumption(EMAIL, FROM, TO, 42L, ConsumptionGrouping.DAY)).thenReturn(new ConsumptionReport(
+        when(service.consumption(EMAIL, new Selection(FROM, TO, 42L, ConsumptionGrouping.DAY))).thenReturn(new ConsumptionReport(
                 FROM, TO, LocalDate.of(2026, 10, 18), LocalDate.of(2026, 10, 31), ConsumptionGrouping.DAY,
                 List.of(new ItemConsumption(42L, "Flour", "kg", new BigDecimal("28"), new BigDecimal("14.00"),
                         new BigDecimal("20"), new BigDecimal("40.0"), new BigDecimal("14.00"), new BigDecimal("2.00"), true)),
@@ -76,14 +77,14 @@ class ConsumptionAnalysisControllerTest {
 
     @Test
     void itemAndGroupingAreOptional() throws Exception {
-        when(service.consumption(EMAIL, FROM, TO, null, null)).thenReturn(new ConsumptionReport(
+        when(service.consumption(EMAIL, new Selection(FROM, TO, null, null))).thenReturn(new ConsumptionReport(
                 FROM, TO, LocalDate.of(2026, 10, 18), LocalDate.of(2026, 10, 31), ConsumptionGrouping.WEEK,
                 List.of(), 0, List.of()));
 
         mvc.perform(get(URL).principal(() -> EMAIL).param("from", "2026-11-01").param("to", "2026-11-14"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.groupBy").value("WEEK"));
-        verify(service).consumption(EMAIL, FROM, TO, null, null);
+        verify(service).consumption(EMAIL, new Selection(FROM, TO, null, null));
     }
 
     @Test
@@ -112,7 +113,7 @@ class ConsumptionAnalysisControllerTest {
 
     @Test
     void serviceValidationErrorsPassThrough() throws Exception {
-        when(service.consumption(any(), any(), any(), any(), any()))
+        when(service.consumption(any(), any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "The end date cannot be in the future."));
 
         mvc.perform(get(URL).principal(() -> EMAIL).param("from", "2026-11-01").param("to", "2026-11-14"))

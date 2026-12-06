@@ -11,5 +11,9 @@ public enum ForecastStatus {
     /** Enough history, but none of it was used recently, so it is not expected to run out. */
     NOT_USED,
     /** Too little history to estimate a depletion date. */
-    INSUFFICIENT_DATA
+    INSUFFICIENT_DATA;
+
+    public boolean needsReorderWarning() {
+        return this == OUT_OF_STOCK || this == RUNS_OUT_SOON;
+    }
 }

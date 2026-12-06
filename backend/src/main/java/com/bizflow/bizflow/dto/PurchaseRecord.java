@@ -3,6 +3,7 @@ package com.bizflow.bizflow.dto;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Locale;
 
 /**
  * One stock receipt with a unit cost, with the item and the person who recorded it resolved for display.
@@ -32,6 +33,24 @@ public record PurchaseRecord(
     /** What the receipt cost: {@code quantity × unit cost}, to the cent. */
     public BigDecimal amount() {
         return quantity.multiply(unitCost).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Compares receipt details after the caller has grouped both purchases by item.
+     * Supplier names are compared without case or surrounding whitespace.
+     */
+    public boolean matchesReceiptDetails(PurchaseRecord other) {
+        if (!date.equals(other.date)) {
+            return false;
+        }
+        if (!supplierKey(supplier).equals(supplierKey(other.supplier))) {
+            return false;
+        }
+        return quantity.compareTo(other.quantity) == 0 && unitCost.compareTo(other.unitCost) == 0;
+    }
+
+    private static String supplierKey(String supplier) {
+        return trim(supplier).toLowerCase(Locale.ROOT);
     }
 
     private static String displayName(String firstName, String lastName, String email) {

@@ -2,7 +2,7 @@ package com.bizflow.bizflow.controller;
 
 
 import com.bizflow.bizflow.dto.ExpenseHistoryResponse;
-import com.bizflow.bizflow.service.ExpenseHistoryService;
+import com.bizflow.bizflow.service.expense.ExpenseHistoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
