@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.repository.AuthRepository;
 import io.jsonwebtoken.ExpiredJwtException;

@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.dto.EmailAndPasswordLogin;
@@ -13,10 +13,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -41,8 +39,8 @@ public class AuthorizationService {
      * Wrong email/password surfaces as {@code BadCredentialsException}, which is mapped to a generic 401.
      */
     public AuthTokenResponse login(EmailAndPasswordLogin userLogin) {
-        Authentication auth = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(userLogin.email(), userLogin.password()));
+        var credentials = new UsernamePasswordAuthenticationToken(userLogin.email(), userLogin.password());
+        Authentication auth = authenticationManager.authenticate(credentials);
         if (!auth.isAuthenticated()) {
             throw new InternalAuthenticationServiceException("Authentication failed");
         }
@@ -55,25 +53,25 @@ public class AuthorizationService {
      * @throws InternalAuthenticationServiceException if the user is no longer active
      */
     public AuthTokenResponse issueTokens(String email, Set<RoleName> roles) {
-        int tokenVersion = authRepository.findTokenVersionByEmail(email)
-                .orElseThrow(() -> new InternalAuthenticationServiceException("Authentication failed"));
+        var version = authRepository.findTokenVersionByEmail(email);
+        int tokenVersion = version.orElseThrow(() -> new InternalAuthenticationServiceException("Authentication failed"));
         Long businessId = authRepository.findBusinessIdByUserEmail(email);
-        return new AuthTokenResponse(
-                jwtService.generateAccessToken(email, businessId, roles.stream().map(Enum::name).toList(), tokenVersion),
-                jwtService.generateRefreshToken(email, businessId, tokenVersion),
-                "Bearer",
-                jwtService.getAccessTokenTtl().toSeconds(),
-                businessId,
-                roles);
+        var roleClaims = roles.stream().map(Enum::name).toList();
+        String accessToken = jwtService.generateAccessToken(email, businessId, roleClaims, tokenVersion);
+        String refreshToken = jwtService.generateRefreshToken(email, businessId, tokenVersion);
+        long expiresIn = jwtService.getAccessTokenTtl().toSeconds();
+        return new AuthTokenResponse(accessToken, refreshToken, "Bearer", expiresIn, businessId, roles);
     }
 
     // Keeps only authorities that are known roles, ignoring any others Spring may add.
     private static Set<RoleName> toRoleNames(Authentication auth) {
-        Set<String> known = Arrays.stream(RoleName.values()).map(Enum::name).collect(Collectors.toSet());
-        return auth.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .filter(known::contains)
-                .map(RoleName::valueOf)
-                .collect(Collectors.toCollection(() -> EnumSet.noneOf(RoleName.class)));
+        EnumSet<RoleName> roles = EnumSet.noneOf(RoleName.class);
+        for (GrantedAuthority authority : auth.getAuthorities()) {
+            RoleName role = RoleName.fromAuthority(authority.getAuthority());
+            if (role != null) {
+                roles.add(role);
+            }
+        }
+        return roles;
     }
 }

@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.repository.AuthRepository;
 import io.jsonwebtoken.Claims;
@@ -53,10 +53,8 @@ public class JwtService {
      * {@code tokenVersion} is the user's current version; the token stops working once that version changes.
      */
     public String generateAccessToken(String email, Long businessId, Collection<String> roles, int tokenVersion) {
-        return buildToken(email, businessId, accessTokenTtl, tokenVersion)
-                .claim(TOKEN_TYPE_CLAIM, ACCESS)
-                .claim(ROLES_CLAIM, List.copyOf(roles))
-                .compact();
+        JwtBuilder claims = buildToken(email, businessId, accessTokenTtl, tokenVersion);
+        return claims.claim(TOKEN_TYPE_CLAIM, ACCESS).claim(ROLES_CLAIM, List.copyOf(roles)).compact();
     }
 
     /** Long-lived token for obtaining new access tokens. Carries no roles and is rejected by {@link #authenticate}. */
@@ -76,8 +74,10 @@ public class JwtService {
         Claims claims = verifyCurrentToken(token, businessId, ACCESS);
 
         List<?> roles = claims.get(ROLES_CLAIM, List.class);
-        List<SimpleGrantedAuthority> authorities = roles == null ? List.of()
-                : roles.stream().map(role -> new SimpleGrantedAuthority(String.valueOf(role))).toList();
+        List<SimpleGrantedAuthority> authorities = List.of();
+        if (roles != null) {
+            authorities = roles.stream().map(String::valueOf).map(SimpleGrantedAuthority::new).toList();
+        }
         return UsernamePasswordAuthenticationToken.authenticated(claims.getSubject(), null, authorities);
     }
 
@@ -98,33 +98,29 @@ public class JwtService {
             throw new JwtException("Expected a " + expectedType + " token");
         }
         Integer tokenVersion = claims.get(TOKEN_VERSION_CLAIM, Integer.class);
-        boolean current = tokenVersion != null && authRepository.findTokenVersionByEmail(claims.getSubject())
-                .map(tokenVersion::equals)
-                .orElse(false);
+        boolean current = tokenVersion != null && hasCurrentVersion(claims.getSubject(), tokenVersion);
         if (!current) {
             throw new JwtException("Token has been revoked");
         }
         return claims;
     }
 
+    private boolean hasCurrentVersion(String email, Integer tokenVersion) {
+        return authRepository.findTokenVersionByEmail(email).map(tokenVersion::equals).orElse(false);
+    }
+
     private Claims verifyUserTokenAndExtractPayload(String token, String businessId) {
-        return Jwts.parser()
-                .verifyWith(key)
-                .requireIssuer(businessId)
-                .clockSkewSeconds(ALLOWED_CLOCK_SKEW_SECONDS)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        var parser = Jwts.parser().verifyWith(key).requireIssuer(businessId)
+                .clockSkewSeconds(ALLOWED_CLOCK_SKEW_SECONDS).build();
+        return parser.parseSignedClaims(token).getPayload();
     }
 
     private JwtBuilder buildToken(String email, Long businessId, Duration ttl, int tokenVersion) {
         Instant now = Instant.now();
-        return Jwts.builder()
-                .issuer(String.valueOf(businessId))
-                .subject(email)
-                .claim(TOKEN_VERSION_CLAIM, tokenVersion)
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(ttl)))
-                .signWith(key);
+        Date issuedAt = Date.from(now);
+        Date expiresAt = Date.from(now.plus(ttl));
+        var claims = Jwts.builder().issuer(String.valueOf(businessId)).subject(email);
+        claims.claim(TOKEN_VERSION_CLAIM, tokenVersion).issuedAt(issuedAt).expiration(expiresAt);
+        return claims.signWith(key);
     }
 }
