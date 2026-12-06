@@ -12,6 +12,7 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -22,6 +23,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    private static final String[] PUBLIC_AUTH_POSTS = {"/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/google",
+                "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset"};
+    private static final String[] BUSINESS_MANAGER_ROUTES = {"/api/v1/equipment/**", "/api/v1/expenses/**", "/api/v1/expense/**",
+                "/api/v1/analysis/**", "/api/v1/audit/**"};
 
     @Autowired
     private JwtFilter jwtFilter;
@@ -39,38 +45,37 @@ public class SecurityConfig {
      */
     @Bean
     public SecurityFilterChain usernameAndPasswordAuth(HttpSecurity httpSecurity) {
-        return httpSecurity
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(authorizationManagerRequestMatcherRegistry ->
-                    authorizationManagerRequestMatcherRegistry
-                            .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/google",
-                                    "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
-                            .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                            // Lets error responses from public endpoints through instead of turning them into 401
-                            .requestMatchers("/error").permitAll()
-                            .requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
-                            .requestMatchers("/api/v1/equipment/**", "/api/v1/expenses/**", "/api/v1/expense/**",
-                                    "/api/v1/analysis/**", "/api/v1/audit/**")
-                                .hasRole("BUSINESS_MANAGER")
-                            .requestMatchers("/api/inventory/**").hasRole("INVENTORY_MANAGER")
-                            .anyRequest().authenticated()
-                )
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(restSecurityErrorHandler)
-                        .accessDeniedHandler(restSecurityErrorHandler))
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(rateLimitFilter, JwtFilter.class)
-                .build();
+        httpSecurity.csrf(AbstractHttpConfigurer::disable);
+        httpSecurity.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        httpSecurity.authorizeHttpRequests(SecurityConfig::authorizeRoutes);
+        httpSecurity.exceptionHandling(exceptions -> {
+            exceptions.authenticationEntryPoint(restSecurityErrorHandler);
+            exceptions.accessDeniedHandler(restSecurityErrorHandler);
+        });
+        httpSecurity.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+        httpSecurity.addFilterBefore(rateLimitFilter, JwtFilter.class);
+        return httpSecurity.build();
+    }
+
+    private static void authorizeRoutes(
+            AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry access) {
+        access.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_POSTS).permitAll();
+        access.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+        // Lets error responses from public endpoints through instead of turning them into 401.
+        access.requestMatchers("/error").permitAll();
+        access.requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN");
+        access.requestMatchers(BUSINESS_MANAGER_ROUTES).hasRole("BUSINESS_MANAGER");
+        access.requestMatchers("/api/inventory/**").hasRole("INVENTORY_MANAGER");
+        access.anyRequest().authenticated();
     }
 
     /** PLATFORM_ADMIN can do everything a BUSINESS_MANAGER can, who can do everything an INVENTORY_MANAGER can. */
     @Bean
     static RoleHierarchy roleHierarchy() {
-        return RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("PLATFORM_ADMIN").implies("BUSINESS_MANAGER")
-                .role("BUSINESS_MANAGER").implies("INVENTORY_MANAGER")
-                .build();
+        var roles = RoleHierarchyImpl.withDefaultRolePrefix();
+        roles.role("PLATFORM_ADMIN").implies("BUSINESS_MANAGER");
+        roles.role("BUSINESS_MANAGER").implies("INVENTORY_MANAGER");
+        return roles.build();
     }
 
     @Bean
