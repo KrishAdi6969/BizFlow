@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.expense;
 
 
 import com.bizflow.bizflow.dto.ExpenseHistoryResponse;
@@ -45,10 +45,7 @@ public class ExpenseHistoryService {
         List<CategoryDto> dto = repository.getHistoryDetails(businessId, sDate, eDate);
 
         Map<String, BigDecimal> category = dto.stream()
-                .collect(Collectors.toMap(
-                        CategoryDto::getCategory,
-                        cat -> cat.getTotal() != null
-                                        ? cat.getTotal() : BigDecimal.ZERO));
+                .collect(Collectors.toMap(CategoryDto::category, CategoryDto::totalOrZero));
 
         BigDecimal totalAmount = category.values().stream()
                 .reduce(BigDecimal.ZERO,BigDecimal::add);

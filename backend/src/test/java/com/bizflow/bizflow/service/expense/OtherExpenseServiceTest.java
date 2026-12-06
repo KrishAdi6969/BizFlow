@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.expense;
 
 import com.bizflow.bizflow.dto.CreateOtherExpenseRequest;
 import com.bizflow.bizflow.entity.Expense;
@@ -28,13 +28,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class OtherExpenseServiceImplTest {
+class OtherExpenseServiceTest {
     private static final String EMAIL = "member@example.com";
     private static final long BUSINESS_ID = 7L;
     private static final LocalDate DATE = LocalDate.of(2024, 2, 29);
     @Mock ExpenseRepository expenses;
     @Mock AuthRepository auth;
-    @InjectMocks OtherExpenseServiceImpl service;
+    @InjectMocks OtherExpenseService service;
 
     @Test
     void createsAnOtherExpenseWithNormalizedFields() {
@@ -74,13 +74,13 @@ class OtherExpenseServiceImplTest {
         Expense expense = new Expense();
         expense.setCategory(ExpenseCategory.OTHERS);
         expense.setExpenseDate(DATE);
-        when(expenses.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+        when(expenses.findDuring(
                 BUSINESS_ID, ExpenseCategory.OTHERS, DATE.withDayOfMonth(1), DATE)).thenReturn(List.of(expense));
 
         assertThat(service.list(EMAIL, "2024-02")).singleElement().satisfies(
                 response -> assertThat(response.expenseDate()).isEqualTo(DATE));
         assertThat(service.list(EMAIL, null)).isEmpty();
-        verify(expenses).findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(BUSINESS_ID, ExpenseCategory.OTHERS);
+        verify(expenses).findNewest(BUSINESS_ID, ExpenseCategory.OTHERS);
         assertStatus(HttpStatus.BAD_REQUEST, () -> service.list(EMAIL, "2024-00"));
     }
 

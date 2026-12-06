@@ -1,11 +1,11 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.expense;
 
 import com.bizflow.bizflow.entity.Expense;
 import com.bizflow.bizflow.enums.ExpenseCategory;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.EquipmentRepository;
 import com.bizflow.bizflow.repository.ExpenseRepository;
-import com.bizflow.bizflow.repository.InventoryItemRepository;
+import com.bizflow.bizflow.repository.InventoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,21 +34,21 @@ class ExpenseMonthFilterTest {
 
     @Mock ExpenseRepository expenseRepository;
     @Mock AuthRepository authRepository;
-    @Mock InventoryItemRepository inventoryRepository;
+    @Mock InventoryRepository inventoryRepository;
     @Mock EquipmentRepository equipmentRepository;
-    private ExpenseServiceImpl expenseService;
-    private OtherExpenseServiceImpl otherExpenseService;
+    private ExpenseService expenseService;
+    private OtherExpenseService otherExpenseService;
 
     @BeforeEach
     void setUp() {
-        expenseService = new ExpenseServiceImpl(inventoryRepository, expenseRepository, authRepository, equipmentRepository);
-        otherExpenseService = new OtherExpenseServiceImpl(expenseRepository, authRepository);
+        expenseService = new ExpenseService(inventoryRepository, expenseRepository, authRepository, equipmentRepository);
+        otherExpenseService = new OtherExpenseService(expenseRepository, authRepository);
     }
 
     @Test
     void maintenanceListIsLimitedToTheFirstAndLastDayOfTheSelectedMonth() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
-        when(expenseRepository.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+        when(expenseRepository.findDuring(
                 BUSINESS_ID, ExpenseCategory.MAINTENANCE, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28)))
                 .thenReturn(List.of(expense(ExpenseCategory.MAINTENANCE, LocalDate.of(2026, 2, 14))));
 
@@ -60,20 +60,20 @@ class ExpenseMonthFilterTest {
     @Test
     void othersListIsLimitedToTheSelectedMonth() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
-        when(expenseRepository.findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+        when(expenseRepository.findDuring(
                 BUSINESS_ID, ExpenseCategory.OTHERS, LocalDate.of(2025, 12, 1), LocalDate.of(2025, 12, 31)))
                 .thenReturn(List.of(expense(ExpenseCategory.OTHERS, LocalDate.of(2025, 12, 31))));
 
         assertThat(otherExpenseService.list(EMAIL, "2025-12"))
                 .singleElement()
                 .satisfies(response -> assertThat(response.expenseDate()).isEqualTo(LocalDate.of(2025, 12, 31)));
-        verify(expenseRepository, never()).findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(any(), any());
+        verify(expenseRepository, never()).findNewest(any(), any());
     }
 
     @Test
     void othersListReturnsEveryMonthWhenNoMonthIsSelected() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
-        when(expenseRepository.findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(BUSINESS_ID, ExpenseCategory.OTHERS))
+        when(expenseRepository.findNewest(BUSINESS_ID, ExpenseCategory.OTHERS))
                 .thenReturn(List.of(expense(ExpenseCategory.OTHERS, LocalDate.of(2026, 3, 1)),
                         expense(ExpenseCategory.OTHERS, LocalDate.of(2026, 1, 1))));
 

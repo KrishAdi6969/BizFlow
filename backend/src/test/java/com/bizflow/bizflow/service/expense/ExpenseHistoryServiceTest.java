@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.expense;
 
 import com.bizflow.bizflow.dto.CategoryDto;
 import com.bizflow.bizflow.enums.ExpenseCategory;
