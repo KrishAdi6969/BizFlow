@@ -37,7 +37,7 @@ function monthLabel(value: string): string {
 }
 
 /** Months with expenses plus the current and selected month, newest first. */
-export function monthOptions(selected: string, withExpenses: string[] = []) {
+function monthOptions(selected: string, withExpenses: string[] = []) {
   return [...new Set([selected, currentMonth(), ...withExpenses])]
     .sort()
     .reverse()

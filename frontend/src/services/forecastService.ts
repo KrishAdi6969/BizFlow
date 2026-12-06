@@ -1,7 +1,7 @@
 import { createJsonParsers, isObject } from '../utils/jsonValidation';
 import { requestJson } from './apiClient';
 
-export type ForecastStatus =
+type ForecastStatus =
   | 'OUT_OF_STOCK'
   | 'RUNS_OUT_SOON'
   | 'OK'

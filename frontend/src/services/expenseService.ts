@@ -10,7 +10,7 @@ export type ExpenseHistory = {
   amount: number;
 };
 
-export type CreateOtherExpenseRequest = {
+type CreateOtherExpenseRequest = {
   /** Category typed by the user, e.g. "Utilities" */
   name: string;
   description: string;
@@ -20,7 +20,7 @@ export type CreateOtherExpenseRequest = {
 };
 
 /** Response item of GET /api/v1/expenses/others */
-export type OtherExpense = {
+type OtherExpense = {
   id: number;
   category: string;
   /** Category typed by the user, e.g. "Utilities" */

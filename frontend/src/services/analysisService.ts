@@ -1,7 +1,7 @@
 import { requestJson } from './apiClient';
 import type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
 
-export type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
+export type { ConsumptionGrouping } from '../types/consumption';
 
 export type ItemConsumption = {
   itemId: number;
@@ -40,7 +40,7 @@ export type ConsumptionReport = {
 };
 
 /** An inventory item as a picker option. `sku` is the pack size, e.g. "25" for a 25 kg bag. */
-export type ItemOption = {
+type ItemOption = {
   itemId: number;
   name: string;
   sku: string | null;
