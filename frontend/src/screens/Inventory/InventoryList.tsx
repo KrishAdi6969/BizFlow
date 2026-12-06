@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Banner } from '../../components/Banner';
 import { Button } from '../../components/Button';
 import { FilterChip } from '../../components/FilterChip';
 import { InventoryRow } from '../../components/InventoryRow';
 import { ListOption } from '../../components/ListOption';
+import { PickerModal } from '../../components/PickerModal';
 import { Screen } from '../../components/Screen';
 import { SearchField } from '../../components/SearchField';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -12,12 +13,12 @@ import { useAppNavigation } from '../../navigation/routes';
 import { useCategoryPicker } from '../../hooks/useCategoryPicker';
 import { useInventoryItems } from '../../hooks/useInventoryItems';
 import { Option } from '../../services/inventoryService';
-import { cardRadius, colors, fontSize, shadows, spacing } from '../../theme';
+import { colors, spacing } from '../../theme';
 import { itemCount, packLabel } from '../../utils/inventoryFormat';
 
 export function InventoryList() {
   const navigation = useAppNavigation();
-  const { isTablet, modalMaxWidth } = useResponsive();
+  const { isTablet } = useResponsive();
 
   // Filters
   const [query, setQuery] = useState('');
@@ -124,45 +125,35 @@ export function InventoryList() {
       </Screen>
 
       {/* Modal sits outside Screen so it isn't inside the ScrollView */}
-      <Modal visible={picker.open} transparent animationType="fade" onRequestClose={picker.closePicker}>
-        <View style={styles.overlay}>
-          <View
-            testID="inventory-category-dialog"
-            style={[
-              styles.dialog,
-              isTablet && styles.dialogTablet,
-              isTablet && { maxWidth: modalMaxWidth },
-            ]}
-          >
-            <Text style={styles.heading}>Category</Text>
+      <PickerModal
+        visible={picker.open}
+        title="Category"
+        onClose={picker.closePicker}
+        dialogTestID="inventory-category-dialog"
+      >
+        {picker.error ? <Banner message={picker.error} variant="error" /> : null}
 
-            {picker.error ? <Banner message={picker.error} variant="error" /> : null}
-
-            {picker.loading ? (
-              <ActivityIndicator color={colors.primary} style={styles.loader} />
-            ) : (
-              <ScrollView>
-                <ListOption
-                  title="All categories"
-                  onPress={() => selectCategory(null)}
-                />
-                {picker.categories.map(c => (
-                  <ListOption
-                    key={c.id}
-                    title={c.name}
-                    onPress={() => selectCategory(c)}
-                  />
-                ))}
-                {picker.categories.length === 0 && !picker.error ? (
-                  <Text style={styles.empty}>No categories yet.</Text>
-                ) : null}
-              </ScrollView>
-            )}
-
-            <Button title="Cancel" variant="outline" onPress={picker.closePicker} />
-          </View>
-        </View>
-      </Modal>
+        {picker.loading ? (
+          <ActivityIndicator color={colors.primary} style={styles.loader} />
+        ) : (
+          <ScrollView>
+            <ListOption
+              title="All categories"
+              onPress={() => selectCategory(null)}
+            />
+            {picker.categories.map(c => (
+              <ListOption
+                key={c.id}
+                title={c.name}
+                onPress={() => selectCategory(c)}
+              />
+            ))}
+            {picker.categories.length === 0 && !picker.error ? (
+              <Text style={styles.empty}>No categories yet.</Text>
+            ) : null}
+          </ScrollView>
+        )}
+      </PickerModal>
     </>
   );
 }
@@ -184,27 +175,4 @@ const styles = StyleSheet.create({
   actionCell: { flex: 1 },
   loader: { marginVertical: spacing.lg },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.xl,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  dialog: {
-    width: '100%',
-    maxHeight: '80%',
-    padding: spacing.lg,
-    borderRadius: cardRadius,
-    backgroundColor: colors.white,
-    ...shadows.elevated,
-  },
-  dialogTablet: {
-    alignSelf: 'center',
-  },
-  heading: {
-    fontSize: fontSize.title,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: spacing.lg,
-  },
 });

@@ -1,16 +1,7 @@
 import { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { cardRadius, colors, fontSize, radius, shadows, spacing } from '../theme';
-import { useResponsive } from '../hooks/useResponsive';
-import { Button } from './Button';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ListOption } from './ListOption';
+import { PickerModal, pickerStyles } from './PickerModal';
 
 type Props = {
   label: string;
@@ -21,101 +12,35 @@ type Props = {
 
 export function SelectField({ label, value, options, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const { isTablet, modalMaxWidth } = useResponsive();
+  const selectedLabel = options.find(option => option.value === value)?.label;
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={pickerStyles.container}>
+      <Text style={pickerStyles.label}>{label}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityValue={{
-          text: options.find(option => option.value === value)?.label,
-        }}
+        accessibilityValue={{ text: selectedLabel }}
         onPress={() => setOpen(true)}
-        style={styles.field}
+        style={pickerStyles.field}
       >
-        <Text style={styles.value}>
-          {options.find(option => option.value === value)?.label}
-        </Text>
-        <Text style={styles.label}>⌄</Text>
+        <Text style={pickerStyles.value}>{selectedLabel}</Text>
+        <Text style={pickerStyles.label}>⌄</Text>
       </Pressable>
-      <Modal
-        visible={open}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setOpen(false)}
-      >
-        <View style={styles.overlay}>
-          <View
-            style={[
-              styles.dialog,
-              isTablet && styles.dialogTablet,
-              isTablet && { maxWidth: modalMaxWidth },
-            ]}
-            accessibilityViewIsModal
-          >
-            <Text style={styles.heading}>{label}</Text>
-            <ScrollView>
-              {options.map(option => (
-                <ListOption
-                  key={option.value}
-                  title={option.label}
-                  onPress={() => {
-                    onChange(option.value);
-                    setOpen(false);
-                  }}
-                />
-              ))}
-            </ScrollView>
-            <Button
-              title="Cancel"
-              variant="outline"
-              onPress={() => setOpen(false)}
+      <PickerModal visible={open} title={label} onClose={() => setOpen(false)}>
+        <ScrollView>
+          {options.map(option => (
+            <ListOption
+              key={option.value}
+              title={option.label}
+              onPress={() => {
+                onChange(option.value);
+                setOpen(false);
+              }}
             />
-          </View>
-        </View>
-      </Modal>
+          ))}
+        </ScrollView>
+      </PickerModal>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { marginBottom: spacing.md },
-  label: { fontSize: fontSize.small, color: colors.muted },
-  field: {
-    minHeight: 46,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius,
-    backgroundColor: colors.inputBackground,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  value: { flex: 1, fontSize: fontSize.body, color: colors.text },
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.xl,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  dialog: {
-    width: '100%',
-    maxHeight: '80%',
-    padding: spacing.lg,
-    borderRadius: cardRadius,
-    backgroundColor: colors.white,
-    ...shadows.elevated,
-  },
-  dialogTablet: {
-    alignSelf: 'center',
-  },
-  heading: {
-    fontSize: fontSize.title,
-    color: colors.text,
-    fontWeight: '600',
-    marginBottom: spacing.lg,
-  },
-});

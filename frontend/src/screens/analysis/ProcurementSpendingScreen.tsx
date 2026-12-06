@@ -1,19 +1,16 @@
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
-  Banner,
   BarChart,
-  Button,
   ChartCard,
   FilterChip,
   Screen,
-  SelectField,
-  TextField,
 } from '../../components';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import { useApiResource } from '../../hooks/useApiResource';
 import { procurementService, SpendingBreakdown } from '../../services/procurementService';
 import { colors, fontSize, radius, spacing } from '../../theme';
+import { ChangeText, PeriodRangePicker } from './AnalysisPeriodControls';
 import {
   addDays,
   bucketLabel,
@@ -121,39 +118,17 @@ export function ProcurementSpendingScreen() {
 
   return (
     <Screen title="Spending">
-      <SelectField
-        label="Period"
-        value={period}
+      <PeriodRangePicker
+        period={period}
         options={PERIOD_OPTIONS}
-        onChange={choosePeriod}
+        onChangePeriod={choosePeriod}
+        startText={startText}
+        endText={endText}
+        onChangeStart={setStartText}
+        onChangeEnd={setEndText}
+        rangeError={rangeError}
+        onApplyRange={applyCustomRange}
       />
-
-      {period === 'custom' ? (
-        <View style={styles.custom}>
-          <View style={styles.dateRow}>
-            <View style={styles.flex}>
-              <TextField
-                label="Start date"
-                placeholder="YYYY-MM-DD"
-                value={startText}
-                onChangeText={setStartText}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
-            <View style={styles.flex}>
-              <TextField
-                label="End date"
-                placeholder="YYYY-MM-DD"
-                value={endText}
-                onChangeText={setEndText}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
-          </View>
-          {rangeError ? <Banner message={rangeError} variant="error" /> : null}
-          <Button title="Apply range" onPress={applyCustomRange} />
-        </View>
-      ) : null}
 
       <ApiLoadState {...resource} />
 
@@ -172,7 +147,7 @@ export function ProcurementSpendingScreen() {
                 Previous period: {formatCurrency(report.previousTotal)}
               </Text>
             </View>
-            <ChangeText change={report.changePercent} />
+            <ChangeText change={report.changePercent} formatChange={formatChange} />
           </View>
 
           <View style={styles.chips}>
@@ -215,21 +190,6 @@ export function ProcurementSpendingScreen() {
   );
 }
 
-/** "▲ +12.0%" in orange (spend went up) or "▼ -4.1%" in teal (spend went down). */
-function ChangeText({ change }: { change: number | null }) {
-  const up = change !== null && change > 0;
-  const down = change !== null && change < 0;
-  return (
-    <Text
-      style={[styles.change, up && styles.up, down && styles.down]}
-      accessibilityLabel={`Change vs previous period ${formatChange(change)}`}
-    >
-      {up ? '▲ ' : down ? '▼ ' : ''}
-      {formatChange(change)}
-    </Text>
-  );
-}
-
 /** Grey name / amount rows, matching the supplier rows in the design. */
 function AmountRows({ rows }: { rows: SpendingBreakdown[] }) {
   if (rows.length === 0) {
@@ -249,7 +209,7 @@ function AmountRows({ rows }: { rows: SpendingBreakdown[] }) {
           </Text>
           <View style={styles.rowRight}>
             <Text style={styles.rowValue}>{formatCurrency(row.total)}</Text>
-            <ChangeText change={row.changePercent} />
+            <ChangeText change={row.changePercent} formatChange={formatChange} />
           </View>
         </View>
       ))}
@@ -259,8 +219,6 @@ function AmountRows({ rows }: { rows: SpendingBreakdown[] }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  custom: { marginBottom: spacing.md },
-  dateRow: { flexDirection: 'row', gap: spacing.md },
   summary: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -294,9 +252,6 @@ const styles = StyleSheet.create({
   rowName: { flex: 1, fontSize: fontSize.body, fontWeight: '500', color: colors.text },
   rowRight: { alignItems: 'flex-end' },
   rowValue: { fontSize: fontSize.body, fontWeight: '600', color: colors.text },
-  change: { fontSize: 11, fontWeight: '600', color: colors.muted },
-  up: { color: colors.warning },
-  down: { color: colors.primary },
   empty: { color: colors.muted, textAlign: 'center', marginVertical: spacing.lg },
   footnote: {
     fontSize: fontSize.small,

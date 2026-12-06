@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSize, radius, spacing } from '../theme';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors, spacing } from '../theme';
 import { Button } from './Button';
 import { ListOption } from './ListOption';
+import { PickerModal, pickerStyles } from './PickerModal';
 import { SearchField } from './SearchField';
 
 export type SearchOption = { label: string; value: string };
@@ -124,103 +125,70 @@ export function SearchSelectField({
   const listed = query.trim() ? results.options : [...pinnedOptions, ...results.options];
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={pickerStyles.container}>
+      <Text style={pickerStyles.label}>{label}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityValue={{ text: valueLabel }}
         onPress={() => setOpen(true)}
-        style={styles.field}
+        style={pickerStyles.field}
       >
-        <Text style={styles.value} numberOfLines={1}>
+        <Text style={pickerStyles.value} numberOfLines={1}>
           {valueLabel}
         </Text>
-        <Text style={styles.label}>⌄</Text>
+        <Text style={pickerStyles.label}>⌄</Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <View style={styles.overlay}>
-          <View style={styles.dialog} accessibilityViewIsModal>
-            <Text style={styles.heading}>{label}</Text>
-            <SearchField
-              value={query}
-              onChangeText={setQuery}
-              placeholder={placeholder}
-              autoFocus
-              autoCorrect={false}
-            />
-            <FlatList
-              data={listed}
-              keyExtractor={option => option.value}
-              renderItem={({ item: option }) => (
-                <ListOption title={option.label} onPress={() => choose(option)} />
-              )}
-              onEndReached={loadMore}
-              onEndReachedThreshold={0.5}
-              keyboardShouldPersistTaps="handled"
-              style={styles.list}
-              ListEmptyComponent={
-                !results.loading && !results.error && results.page >= 0 ? (
-                  <Text style={styles.status}>{emptyText}</Text>
-                ) : undefined
-              }
-              ListFooterComponent={
-                results.loading ? (
-                  <Text style={styles.status}>Loading...</Text>
-                ) : results.error ? (
-                  <View>
-                    <Text style={[styles.status, styles.error]}>{results.error}</Text>
-                    <Button
-                      title="Retry"
-                      variant="outline"
-                      onPress={() => fetchPage(query, Math.max(0, results.page + 1))}
-                    />
-                  </View>
-                ) : undefined
-              }
-            />
-            <Button title="Cancel" variant="outline" onPress={close} />
-          </View>
-        </View>
-      </Modal>
+      <PickerModal
+        visible={open}
+        title={label}
+        onClose={close}
+        dialogStyle={styles.dialogHeight}
+      >
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder={placeholder}
+          autoFocus
+          autoCorrect={false}
+        />
+        <FlatList
+          data={listed}
+          keyExtractor={option => option.value}
+          renderItem={({ item: option }) => (
+            <ListOption title={option.label} onPress={() => choose(option)} />
+          )}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          keyboardShouldPersistTaps="handled"
+          style={styles.list}
+          ListEmptyComponent={
+            !results.loading && !results.error && results.page >= 0 ? (
+              <Text style={styles.status}>{emptyText}</Text>
+            ) : undefined
+          }
+          ListFooterComponent={
+            results.loading ? (
+              <Text style={styles.status}>Loading...</Text>
+            ) : results.error ? (
+              <View>
+                <Text style={[styles.status, styles.error]}>{results.error}</Text>
+                <Button
+                  title="Retry"
+                  variant="outline"
+                  onPress={() => fetchPage(query, Math.max(0, results.page + 1))}
+                />
+              </View>
+            ) : undefined
+          }
+        />
+      </PickerModal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginBottom: spacing.md },
-  label: { fontSize: fontSize.small, color: colors.muted },
-  field: {
-    minHeight: 46,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius,
-    backgroundColor: colors.inputBackground,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  value: { flex: 1, fontSize: fontSize.body, color: colors.text },
-  overlay: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: spacing.xl,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  dialog: {
-    height: '80%',
-    padding: spacing.lg,
-    borderRadius: radius,
-    backgroundColor: colors.white,
-  },
-  heading: {
-    fontSize: fontSize.title,
-    color: colors.text,
-    fontWeight: '600',
-    marginBottom: spacing.lg,
-  },
+  dialogHeight: { height: '80%' },
   list: { flex: 1, marginBottom: spacing.md },
   status: { color: colors.muted, textAlign: 'center', marginVertical: spacing.md },
   error: { color: colors.error },

@@ -1,3 +1,4 @@
+import { createJsonParsers, isObject } from '../utils/jsonValidation';
 import { requestJson } from './apiClient';
 
 export type ForecastStatus =
@@ -48,31 +49,7 @@ const STATUSES: ForecastStatus[] = [
   'INSUFFICIENT_DATA',
 ];
 
-type Json = Record<string, unknown>;
-
-function isObject(value: unknown): value is Json {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
-/** BigDecimal can arrive as a number or a string; anything else is a bad response. */
-function num(value: unknown): number {
-  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-  if (typeof n !== 'number' || !Number.isFinite(n)) {
-    throw new Error(INVALID);
-  }
-  return n;
-}
-
-function optNum(value: unknown): number | null {
-  return value == null ? null : num(value);
-}
-
-function str(value: unknown): string {
-  if (typeof value !== 'string') {
-    throw new Error(INVALID);
-  }
-  return value;
-}
+const { num, optNum, str } = createJsonParsers(INVALID);
 
 function item(value: unknown): ItemForecast {
   if (!isObject(value) || !STATUSES.includes(value.status as ForecastStatus)) {

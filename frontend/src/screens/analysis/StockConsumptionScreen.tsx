@@ -1,16 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
-  Banner,
-  Button,
   ChartCard,
   FilterChip,
   LineChart,
   Screen,
   SearchOption,
   SearchSelectField,
-  SelectField,
-  TextField,
 } from '../../components';
 import { ApiLoadState } from '../../components/ApiLoadState';
 import { useApiResource } from '../../hooks/useApiResource';
@@ -21,6 +17,11 @@ import {
   ItemConsumption,
 } from '../../services/analysisService';
 import { colors, fontSize, radius, spacing } from '../../theme';
+import {
+  ChangeText,
+  loadAnalysisItemPage,
+  PeriodRangePicker,
+} from './AnalysisPeriodControls';
 import {
   bucketLabel,
   ConsumptionPeriod,
@@ -89,21 +90,6 @@ export function StockConsumptionScreen({ today: todayProp }: Props) {
     () => (itemId === undefined ? { from, to, groupBy } : { from, to, itemId, groupBy }),
     [from, to, itemId, groupBy],
   );
-  // Server-side search, so the picker works the same with 20 items or a million
-  const loadItemPage = useCallback(
-    async (q: string, page: number, signal: AbortSignal) => {
-      const result = await analysisService.searchItems(q, page, 20, signal);
-      return {
-        options: result.items.map(option => ({
-          label: option.sku ? `${option.name} (${option.sku} ${option.unit})` : option.name,
-          value: String(option.itemId),
-        })),
-        hasMore: result.hasMore,
-      };
-    },
-    [],
-  );
-
   const loader = useCallback(
     (signal: AbortSignal) => analysisService.consumption(query, signal),
     [query],
@@ -144,39 +130,22 @@ export function StockConsumptionScreen({ today: todayProp }: Props) {
         label="Item"
         valueLabel={item.label}
         pinnedOptions={[ALL_ITEMS]}
-        loadPage={loadItemPage}
+        loadPage={loadAnalysisItemPage}
         onChange={setItem}
         placeholder="Search items"
         emptyText="No items match."
       />
-      <SelectField label="Period" value={period} options={PERIOD_OPTIONS} onChange={choosePeriod} />
-
-      {period === 'custom' ? (
-        <View style={styles.custom}>
-          <View style={styles.dateRow}>
-            <View style={styles.flex}>
-              <TextField
-                label="Start date"
-                placeholder="YYYY-MM-DD"
-                value={startText}
-                onChangeText={setStartText}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
-            <View style={styles.flex}>
-              <TextField
-                label="End date"
-                placeholder="YYYY-MM-DD"
-                value={endText}
-                onChangeText={setEndText}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
-          </View>
-          {rangeError ? <Banner message={rangeError} variant="error" /> : null}
-          <Button title="Apply range" onPress={applyCustomRange} />
-        </View>
-      ) : null}
+      <PeriodRangePicker
+        period={period}
+        options={PERIOD_OPTIONS}
+        onChangePeriod={choosePeriod}
+        startText={startText}
+        endText={endText}
+        onChangeStart={setStartText}
+        onChangeEnd={setEndText}
+        rangeError={rangeError}
+        onApplyRange={applyCustomRange}
+      />
 
       <ApiLoadState
         loading={loading}
@@ -249,18 +218,6 @@ export function StockConsumptionScreen({ today: todayProp }: Props) {
   );
 }
 
-/** "▲ +12.0%" in orange (more consumed) or "▼ -4.1%" in teal (less consumed). */
-function ChangeText({ change }: { change: number | null }) {
-  const up = change !== null && change > 0;
-  const down = change !== null && change < 0;
-  return (
-    <Text style={[styles.change, up && styles.up, down && styles.down]}>
-      {up ? '▲ ' : down ? '▼ ' : ''}
-      {formatChange(change)}
-    </Text>
-  );
-}
-
 /** Grey name / rate row, as in the design ("Flour  24 kg/wk"), with total, turnover and change. */
 function ItemRow({ item, onPress }: { item: ItemConsumption; onPress: () => void }) {
   const rate = formatRate(item.perWeek, item.unit);
@@ -284,16 +241,13 @@ function ItemRow({ item, onPress }: { item: ItemConsumption; onPress: () => void
       </View>
       <View style={styles.rowRight}>
         <Text style={styles.rowValue}>{rate}</Text>
-        <ChangeText change={item.changePercent} />
+        <ChangeText change={item.changePercent} formatChange={formatChange} />
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  custom: { marginBottom: spacing.md },
-  dateRow: { flexDirection: 'row', gap: spacing.md },
   muted: { fontSize: fontSize.small, color: colors.muted, marginBottom: spacing.md },
   chips: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   sectionTitle: { fontSize: fontSize.small, color: colors.muted, marginBottom: spacing.sm },
@@ -325,9 +279,6 @@ const styles = StyleSheet.create({
   rowSub: { fontSize: fontSize.small, color: colors.muted, marginTop: 2 },
   rowRight: { alignItems: 'flex-end' },
   rowValue: { fontSize: fontSize.body, fontWeight: '600', color: colors.text },
-  change: { fontSize: 11, fontWeight: '600', color: colors.muted },
-  up: { color: colors.warning },
-  down: { color: colors.primary },
   footnote: {
     fontSize: fontSize.small,
     color: colors.muted,

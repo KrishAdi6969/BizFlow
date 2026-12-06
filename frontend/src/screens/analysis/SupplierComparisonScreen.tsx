@@ -24,6 +24,7 @@ import {
   startOfDay,
   toIsoDate,
 } from '../../utils/procurementAnalytics';
+import { loadAnalysisItemPage } from './AnalysisPeriodControls';
 import { SupplierPriceChart } from './SupplierPriceChart';
 
 function monthsIn(range: DateRange) {
@@ -66,21 +67,6 @@ export function SupplierComparisonScreen() {
   const start = toIsoDate(range.start);
   const end = toIsoDate(range.end);
 
-  const loadItems = useCallback(
-    async (q: string, page: number, signal: AbortSignal) => {
-      const result = await analysisService.searchItems(q, page, 20, signal);
-      return {
-        options: result.items.map(option => ({
-          label: option.sku
-            ? `${option.name} (${option.sku} ${option.unit})`
-            : option.name,
-          value: String(option.itemId),
-        })),
-        hasMore: result.hasMore,
-      };
-    },
-    [],
-  );
   const loadComparison = useCallback(
     (signal: AbortSignal) =>
       analysisService.compareSuppliers(
@@ -141,7 +127,7 @@ export function SupplierComparisonScreen() {
       <SearchSelectField
         label="Item"
         valueLabel={item?.label ?? 'Select an item'}
-        loadPage={loadItems}
+        loadPage={loadAnalysisItemPage}
         onChange={setItem}
         placeholder="Search items"
         emptyText="No items match."
