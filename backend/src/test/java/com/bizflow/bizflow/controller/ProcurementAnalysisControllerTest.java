@@ -5,7 +5,7 @@ import com.bizflow.bizflow.dto.ProcurementSpendingResponse.Breakdown;
 import com.bizflow.bizflow.dto.ProcurementSpendingResponse.Bucket;
 import com.bizflow.bizflow.enums.SpendingGroupBy;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.ProcurementAnalysisService;
+import com.bizflow.bizflow.service.analytics.ProcurementAnalysisService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

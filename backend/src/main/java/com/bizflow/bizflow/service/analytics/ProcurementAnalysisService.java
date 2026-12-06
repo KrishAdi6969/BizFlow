@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.dto.ProcurementPurchase;
 import com.bizflow.bizflow.dto.ProcurementSpendingResponse;
@@ -7,7 +7,6 @@ import com.bizflow.bizflow.dto.ProcurementSpendingResponse.Bucket;
 import com.bizflow.bizflow.enums.SpendingGroupBy;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
-import com.bizflow.bizflow.service.ProcurementAnalysisService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,10 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -31,9 +28,12 @@ import java.util.function.Function;
  * Procurement spending is what the business paid for stock it received: each RECEIVE transaction is worth
  * {@code quantity × unit cost}. Totals are compared with the period of the same length just before the range.
  */
-@Service
+@Service("procurementAnalysisServiceImpl")
 @RequiredArgsConstructor
-public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisService {
+public class ProcurementAnalysisService {
+    private static final int SHARE_SCALE = 4;
+    private static final int MONEY_SCALE = 2;
+
     /** Keeps a daily chart to a sensible size (about two years of bars). */
     static final int MAX_RANGE_DAYS = 731;
     static final String UNKNOWN_SUPPLIER = "Unknown supplier";
@@ -43,7 +43,6 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
     private final StockTransactionRepository transactionRepository;
     private final AuthRepository authRepository;
 
-    @Override
     @Transactional(readOnly = true)
     public ProcurementSpendingResponse spending(String email, LocalDate start, LocalDate end, SpendingGroupBy groupBy) {
         Long businessId = requireBusinessId(email);
@@ -52,8 +51,8 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
         }
         long days = ChronoUnit.DAYS.between(start, end) + 1;
         if (days > MAX_RANGE_DAYS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Date range cannot be longer than " + MAX_RANGE_DAYS + " days.");
+            String message = "Date range cannot be longer than " + MAX_RANGE_DAYS + " days.";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
         LocalDate previousEnd = start.minusDays(1);
         LocalDate previousStart = previousEnd.minusDays(days - 1);
@@ -65,19 +64,22 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
 
         BigDecimal total = sum(current);
         BigDecimal previousTotal = sum(previous);
-        return new ProcurementSpendingResponse(
-                start, end, previousStart, previousEnd, groupBy,
-                total, previousTotal, percentChange(total, previousTotal), current.size(),
-                series(current, start, end, groupBy),
-                breakdown(current, previous, total, p -> orDefault(p.supplier(), UNKNOWN_SUPPLIER)),
-                breakdown(current, previous, total, p -> orDefault(p.category(), UNCATEGORIZED)));
+        BigDecimal change = percentChange(total, previousTotal);
+        var spendingSeries = series(current, start, end, groupBy);
+        var bySupplier = breakdown(current, previous, total, p -> orDefault(p.supplier(), UNKNOWN_SUPPLIER));
+        var byCategory = breakdown(current, previous, total, p -> orDefault(p.category(), UNCATEGORIZED));
+        var result = ProcurementSpendingResponse.builder();
+        result.start(start).end(end).previousStart(previousStart).previousEnd(previousEnd);
+        result.groupBy(groupBy).series(spendingSeries);
+        result.total(total).previousTotal(previousTotal).changePercent(change).purchaseCount(current.size());
+        return result.suppliers(bySupplier).categories(byCategory).build();
     }
 
     /** Every bucket from the one containing {@code start} to the one containing {@code end}, zero-filled. */
     private List<Bucket> series(List<ProcurementPurchase> purchases, LocalDate start, LocalDate end,
                                 SpendingGroupBy groupBy) {
         Map<LocalDate, BigDecimal> totals = new LinkedHashMap<>();
-        for (LocalDate cursor = bucketStart(start, groupBy); !cursor.isAfter(end); cursor = next(cursor, groupBy)) {
+        for (LocalDate cursor = bucketStart(start, groupBy); !cursor.isAfter(end); cursor = groupBy.nextBucket(cursor)) {
             totals.put(cursor, BigDecimal.ZERO);
         }
         for (ProcurementPurchase p : purchases) {
@@ -97,7 +99,7 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
                     BigDecimal prior = before.getOrDefault(e.getKey(), BigDecimal.ZERO);
                     BigDecimal share = total.signum() == 0
                             ? BigDecimal.ZERO
-                            : e.getValue().divide(total, 4, RoundingMode.HALF_UP);
+                            : e.getValue().divide(total, SHARE_SCALE, RoundingMode.HALF_UP);
                     return new Breakdown(e.getKey(), money(e.getValue()), money(prior), share,
                             percentChange(e.getValue(), prior));
                 })
@@ -113,19 +115,7 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
     }
 
     static LocalDate bucketStart(LocalDate date, SpendingGroupBy groupBy) {
-        return switch (groupBy) {
-            case DAY -> date;
-            case WEEK -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-            case MONTH -> date.withDayOfMonth(1);
-        };
-    }
-
-    private static LocalDate next(LocalDate bucketStart, SpendingGroupBy groupBy) {
-        return switch (groupBy) {
-            case DAY -> bucketStart.plusDays(1);
-            case WEEK -> bucketStart.plusWeeks(1);
-            case MONTH -> bucketStart.plusMonths(1);
-        };
+        return groupBy.bucketStart(date);
     }
 
     /** Percent change rounded to one decimal, or null when there is nothing to compare against. */
@@ -141,7 +131,7 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
     }
 
     private static BigDecimal money(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP);
+        return value.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
     private static String orDefault(String value, String fallback) {
@@ -158,4 +148,5 @@ public class ProcurementAnalysisServiceImpl implements ProcurementAnalysisServic
         }
         return businessId;
     }
+
 }

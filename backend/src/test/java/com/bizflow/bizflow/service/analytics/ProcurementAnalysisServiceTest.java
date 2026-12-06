@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.dto.ProcurementPurchase;
 import com.bizflow.bizflow.dto.ProcurementSpendingResponse;
@@ -24,7 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class ProcurementAnalysisServiceImplTest {
+class ProcurementAnalysisServiceTest {
     private static final String EMAIL = "manager@example.com";
     private static final long BUSINESS_ID = 7L;
     // November 2026: 30 days, so the previous period is Oct 2 – Oct 31. Nov 1 is a Sunday.
@@ -35,11 +35,11 @@ class ProcurementAnalysisServiceImplTest {
 
     @Mock StockTransactionRepository transactionRepository;
     @Mock AuthRepository authRepository;
-    private ProcurementAnalysisServiceImpl service;
+    private ProcurementAnalysisService service;
 
     @BeforeEach
     void setUp() {
-        service = new ProcurementAnalysisServiceImpl(transactionRepository, authRepository);
+        service = new ProcurementAnalysisService(transactionRepository, authRepository);
     }
 
     private void givenPurchases(ProcurementPurchase... purchases) {
@@ -84,7 +84,7 @@ class ProcurementAnalysisServiceImplTest {
         List<Breakdown> suppliers = service.spending(EMAIL, START, END, SpendingGroupBy.MONTH).suppliers();
 
         assertThat(suppliers).extracting(Breakdown::name)
-                .containsExactly("Supplier B", "Supplier A", ProcurementAnalysisServiceImpl.UNKNOWN_SUPPLIER);
+                .containsExactly("Supplier B", "Supplier A", ProcurementAnalysisService.UNKNOWN_SUPPLIER);
         assertThat(suppliers.get(0).total()).isEqualByComparingTo("200.00");
         assertThat(suppliers.get(0).share()).isEqualByComparingTo("0.6144");
         assertThat(suppliers.get(0).changePercent()).isNull(); // nothing bought from B last period
@@ -100,7 +100,7 @@ class ProcurementAnalysisServiceImplTest {
         List<Breakdown> categories = service.spending(EMAIL, START, END, SpendingGroupBy.MONTH).categories();
 
         assertThat(categories).extracting(Breakdown::name)
-                .containsExactly("Dairy", "Produce", ProcurementAnalysisServiceImpl.UNCATEGORIZED);
+                .containsExactly("Dairy", "Produce", ProcurementAnalysisService.UNCATEGORIZED);
         assertThat(categories.get(1).changePercent()).isEqualByComparingTo("100.0");
         assertThat(categories.stream().map(Breakdown::share).reduce(BigDecimal.ZERO, BigDecimal::add))
                 .isCloseTo(BigDecimal.ONE, within(new BigDecimal("0.001")));
@@ -196,7 +196,7 @@ class ProcurementAnalysisServiceImplTest {
     @Test
     void rejectsARangeLongerThanTheLimit() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
-        LocalDate tooEarly = END.minusDays(ProcurementAnalysisServiceImpl.MAX_RANGE_DAYS);
+        LocalDate tooEarly = END.minusDays(ProcurementAnalysisService.MAX_RANGE_DAYS);
 
         assertThatThrownBy(() -> service.spending(EMAIL, tooEarly, END, SpendingGroupBy.MONTH))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
@@ -206,12 +206,12 @@ class ProcurementAnalysisServiceImplTest {
 
     @Test
     void acceptsARangeExactlyAtTheLimit() {
-        LocalDate start = END.minusDays(ProcurementAnalysisServiceImpl.MAX_RANGE_DAYS - 1L);
+        LocalDate start = END.minusDays(ProcurementAnalysisService.MAX_RANGE_DAYS - 1L);
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
         when(transactionRepository.findPurchases(eq(BUSINESS_ID), any(), eq(END))).thenReturn(List.of());
 
         assertThat(service.spending(EMAIL, start, END, SpendingGroupBy.DAY).series())
-                .hasSize(ProcurementAnalysisServiceImpl.MAX_RANGE_DAYS);
+                .hasSize(ProcurementAnalysisService.MAX_RANGE_DAYS);
     }
 
     @Test
