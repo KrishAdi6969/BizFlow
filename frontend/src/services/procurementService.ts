@@ -1,7 +1,7 @@
 import { requestJson } from './apiClient';
 import { GroupBy } from '../utils/procurementAnalytics';
 
-export type SpendingBucket = { periodStart: string; total: number };
+type SpendingBucket = { periodStart: string; total: number };
 
 export type SpendingBreakdown = {
   name: string;

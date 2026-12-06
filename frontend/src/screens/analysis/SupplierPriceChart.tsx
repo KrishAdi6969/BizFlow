@@ -40,6 +40,10 @@ export function SupplierPriceChart({
             <View style={styles.bars}>
               {suppliers.map(supplier => {
                 const price = supplier.prices.get(period.key);
+                const barHeight =
+                  price !== undefined && max
+                    ? Math.max(2, HEIGHT * (price / max))
+                    : 2;
                 return (
                   <View key={supplier.name} style={styles.slot}>
                     {price !== undefined && (
@@ -55,9 +59,7 @@ export function SupplierPriceChart({
                           style={[
                             styles.bar,
                             {
-                              height: max
-                                ? Math.max(2, HEIGHT * (price / max))
-                                : 2,
+                              height: barHeight,
                               backgroundColor: supplier.color,
                             },
                           ]}

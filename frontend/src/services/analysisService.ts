@@ -1,7 +1,7 @@
 import { requestJson } from './apiClient';
 import type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
 
-export type { ConsumptionGrouping, ConsumptionPoint } from '../types/consumption';
+export type { ConsumptionGrouping } from '../types/consumption';
 
 export type ItemConsumption = {
   itemId: number;
@@ -40,7 +40,7 @@ export type ConsumptionReport = {
 };
 
 /** An inventory item as a picker option. `sku` is the pack size, e.g. "25" for a 25 kg bag. */
-export type ItemOption = {
+type ItemOption = {
   itemId: number;
   name: string;
   sku: string | null;
@@ -201,30 +201,30 @@ export const analysisService = {
               : num(supplier.latestUnitCost, INVALID_SUPPLIERS),
           latestReceiptDate: str(supplier.latestReceiptDate, INVALID_SUPPLIERS),
           quantityReceived: num(supplier.quantityReceived, INVALID_SUPPLIERS),
-          dailyPriceTrend: supplier.dailyPriceTrend.map(point => {
-            if (!isObject(point)) {
+          dailyPriceTrend: supplier.dailyPriceTrend.map(entry => {
+            if (!isObject(entry)) {
               throw new Error(INVALID_SUPPLIERS);
             }
-            const date = str(point.date, INVALID_SUPPLIERS);
+            const date = str(entry.date, INVALID_SUPPLIERS);
             if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) {
               throw new Error(INVALID_SUPPLIERS);
             }
             return {
               date,
-              weightedUnitCost: num(point.weightedUnitCost, INVALID_SUPPLIERS),
+              weightedUnitCost: num(entry.weightedUnitCost, INVALID_SUPPLIERS),
             };
           }),
-          priceTrend: supplier.priceTrend.map(point => {
-            if (!isObject(point)) {
+          priceTrend: supplier.priceTrend.map(entry => {
+            if (!isObject(entry)) {
               throw new Error(INVALID_SUPPLIERS);
             }
-            const monthStart = str(point.monthStart, INVALID_SUPPLIERS);
+            const monthStart = str(entry.monthStart, INVALID_SUPPLIERS);
             if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) {
               throw new Error(INVALID_SUPPLIERS);
             }
             return {
               monthStart,
-              weightedUnitCost: num(point.weightedUnitCost, INVALID_SUPPLIERS),
+              weightedUnitCost: num(entry.weightedUnitCost, INVALID_SUPPLIERS),
             };
           }),
         };

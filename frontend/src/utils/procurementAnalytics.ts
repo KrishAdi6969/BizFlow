@@ -75,7 +75,7 @@ export function formatChange(change: number | null): string {
 }
 
 /** Must match `MAX_RANGE_DAYS` in the backend's ProcurementAnalysisServiceImpl. */
-export const MAX_RANGE_DAYS = 731;
+const MAX_RANGE_DAYS = 731;
 
 /** Validates user-entered start / end dates. Returns an error message, or null when valid. */
 export function validateRange(start: string, end: string, today: Date): string | null {

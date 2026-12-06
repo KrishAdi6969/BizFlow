@@ -6,7 +6,7 @@ import { useWindowDimensions } from 'react-native';
  * - Tablet (medium): 600dp – 899dp
  * - Large tablet (expanded): >= 900dp
  */
-export const BREAKPOINTS = {
+const BREAKPOINTS = {
   tablet: 600,
   largeTablet: 900,
 } as const;

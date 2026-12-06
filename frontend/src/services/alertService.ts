@@ -1,13 +1,13 @@
 import { requestJson } from './apiClient';
 
-export type AlertCategory =
+type AlertCategory =
   | 'INVENTORY'
   | 'COMPLIANCE'
   | 'EXPENSE'
   | 'ANOMALY'
   | 'SYSTEM';
 
-export type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+type AlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
 
 export type AppAlert = {
   id: number;

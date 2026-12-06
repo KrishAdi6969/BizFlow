@@ -3,12 +3,6 @@ import type { Expense } from '../types/expense';
 
 export type { Expense, ExpenseCategory } from '../types/expense';
 
-export const otherExpenseCategories = [
-  'Utilities',
-  'Cleaning',
-  'Transport',
-  'Miscellaneous',
-];
 const initialExpenses: Expense[] = [];
 type ExpenseContextValue = {
   expenses: Expense[];

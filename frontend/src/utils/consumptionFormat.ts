@@ -10,14 +10,14 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Number of calendar days in the range, inclusive of both ends. */
-export function rangeLengthInDays(range: DateRange): number {
+function rangeLengthInDays(range: DateRange): number {
   return Math.round((startOfDay(range.end).getTime() - startOfDay(range.start).getTime()) / DAY_MS) + 1;
 }
 
 export type ConsumptionPeriod = '7d' | '30d' | '3m' | '6m' | '12m' | 'custom';
 
 /** The backend accepts at most this many days. */
-export const MAX_RANGE_DAYS = 366;
+const MAX_RANGE_DAYS = 366;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

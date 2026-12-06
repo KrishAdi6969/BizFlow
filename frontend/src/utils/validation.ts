@@ -13,7 +13,7 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Minimum password length requirement (fulfills AC in Stories #3 and #5) */
-export const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * Validates that a string field is not empty or composed solely of whitespace.

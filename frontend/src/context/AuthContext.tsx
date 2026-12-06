@@ -10,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authService } from '../services/auth/authService';
 import { isTokenExpired } from '../utils/jwt';
 
-export type UserRole =
+type UserRole =
   | 'BUSINESS_OWNER'
   | 'MANAGER'
   | 'INVENTORY_MANAGER'

@@ -31,13 +31,13 @@ export type CreateManualAuditReport = {
 const REPORTS_PATH = '/api/v1/audit/reports';
 
 /** DD/MM/YYYY (form) -> YYYY-MM-DD (backend). */
-export function toIsoDate(value: string): string {
+function toIsoDate(value: string): string {
   const [day, month, year] = value.split('/');
   return `${year}-${month}-${day}`;
 }
 
 /** YYYY-MM-DD (backend) -> DD/MM/YYYY (display). */
-export function fromIsoDate(value: string): string {
+function fromIsoDate(value: string): string {
   const [year, month, day] = value.split('-');
   return `${day}/${month}/${year}`;
 }

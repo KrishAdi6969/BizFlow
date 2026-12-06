@@ -4,7 +4,7 @@ import { colors, radius, spacing } from '../../theme';
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
 /** Drawer width: 82% of the screen, capped at 320pt on tablets. */
-export const PANEL_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 320);
+const PANEL_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 320);
 
 export const styles = StyleSheet.create({
   container: {
