@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.integration.google;
 
 import com.bizflow.bizflow.exception.GoogleAuthenticationException;
 import com.nimbusds.jose.JOSEException;

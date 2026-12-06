@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.integration.google;
 
 /**
  * Identity taken from a verified Google ID token.

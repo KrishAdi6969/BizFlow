@@ -1,6 +1,5 @@
-package com.bizflow.bizflow.config;
+package com.bizflow.bizflow.integration.google;
 
-import com.bizflow.bizflow.service.GoogleIdTokenVerifier;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -20,11 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
-/** Loads only {@link GoogleAuthConfig}: no database, no network. */
-class GoogleAuthConfigTest {
+/** Loads only {@link GoogleIdTokenVerifier}: no database, no network. */
+class GoogleIdTokenVerifierWiringTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-            .withUserConfiguration(GoogleAuthConfig.class)
+            .withUserConfiguration(GoogleIdTokenVerifier.class)
             .withPropertyValues("app.google.client-ids=web-client.apps.googleusercontent.com");
 
     // A JwtDecoder bean would be picked up by a future oauth2ResourceServer() and accept Google ID tokens
@@ -41,7 +40,7 @@ class GoogleAuthConfigTest {
     void googleIdTokenDecoder_Should_GiveUp_When_JwkSetEndpointDoesNotAnswer() throws Exception {
         try (ServerSocket silentServer = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))) {
             String jwkSetUri = "http://127.0.0.1:" + silentServer.getLocalPort() + "/certs";
-            JwtDecoder decoder = GoogleAuthConfig.googleIdTokenDecoder(
+            JwtDecoder decoder = GoogleIdTokenVerifier.googleIdTokenDecoder(
                     jwkSetUri, Duration.ofMillis(200), Duration.ofMillis(200));
             String idToken = signedToken();
 
