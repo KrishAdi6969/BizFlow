@@ -1,5 +1,7 @@
 package com.bizflow.bizflow.service;
 
+import com.bizflow.bizflow.service.analytics.InventoryForecastService;
+import com.bizflow.bizflow.service.inventory.StockService;
 import com.bizflow.bizflow.dto.InventoryForecast;
 import com.bizflow.bizflow.dto.ItemForecast;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;

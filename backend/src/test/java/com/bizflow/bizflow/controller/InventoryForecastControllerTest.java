@@ -4,7 +4,7 @@ import com.bizflow.bizflow.dto.InventoryForecast;
 import com.bizflow.bizflow.dto.ItemForecast;
 import com.bizflow.bizflow.enums.ForecastStatus;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.InventoryForecastService;
+import com.bizflow.bizflow.service.analytics.InventoryForecastService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

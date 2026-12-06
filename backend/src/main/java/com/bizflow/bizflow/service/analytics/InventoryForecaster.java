@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.dto.ItemForecast;
 import com.bizflow.bizflow.dto.ItemUsageStats;
@@ -28,6 +28,9 @@ final class InventoryForecaster {
     static final int LOOKBACK_DAYS = 90;
     static final int MIN_HISTORY_DAYS = 7;
     static final int MIN_REMOVALS = 3;
+    private static final int USAGE_CALCULATION_SCALE = 3;
+    private static final int DISPLAY_USAGE_SCALE = 2;
+    private static final int DAYS_LEFT_SCALE = 1;
 
     private static final Comparator<ItemForecast> MOST_URGENT_FIRST =
             Comparator.comparing((ItemForecast f) -> f.status().ordinal())
@@ -49,54 +52,66 @@ final class InventoryForecaster {
      */
     static List<ItemForecast> forecast(List<Inventory> items, Map<Long, ItemUsageStats> stats, LocalDate today,
                                        int horizonDays) {
-        return items.stream()
-                .map(item -> forecast(item, stats.get(item.getId()), today, horizonDays))
-                .sorted(MOST_URGENT_FIRST)
-                .toList();
+        var forecasts = items.stream().map(item -> forecast(item, stats.get(item.getId()), today, horizonDays));
+        return forecasts.sorted(MOST_URGENT_FIRST).toList();
     }
 
     static ItemForecast forecast(Inventory item, ItemUsageStats usage, LocalDate today, int horizonDays) {
         BigDecimal onHand = orZero(item.getQuantity());
         BigDecimal minLevel = orZero(item.getMinLevel());
 
-        LocalDate windowStart = lookbackStart(today);
-        if (usage != null && usage.firstMovement() != null && usage.firstMovement().isAfter(windowStart)) {
-            windowStart = usage.firstMovement();
-        }
-        int historyDays = usage == null || usage.firstMovement() == null
-                ? 0 : (int) ChronoUnit.DAYS.between(windowStart, today) + 1;
+        LocalDate firstMovement = usage == null ? null : usage.firstMovement();
+        int historyDays = historyDays(firstMovement, today);
         long removals = usage == null || usage.removals() == null ? 0 : usage.removals();
         BigDecimal consumed = usage == null || usage.consumed() == null ? BigDecimal.ZERO : usage.consumed();
 
-        boolean enoughHistory = historyDays >= MIN_HISTORY_DAYS;
-        BigDecimal dailyUsage = null;
-        if (enoughHistory && (removals >= MIN_REMOVALS || removals == 0)) {
-            dailyUsage = consumed.divide(BigDecimal.valueOf(historyDays), 3, RoundingMode.HALF_UP);
-        }
+        BigDecimal dailyUsage = dailyUsage(consumed, historyDays, removals);
 
         ForecastStatus status;
         BigDecimal daysLeft = null;
         LocalDate depletionDate = null;
         if (onHand.signum() <= 0) {
             status = ForecastStatus.OUT_OF_STOCK;
-            daysLeft = BigDecimal.ZERO.setScale(1);
+            daysLeft = BigDecimal.ZERO.setScale(DAYS_LEFT_SCALE);
             depletionDate = today;
         } else if (dailyUsage == null) {
             status = ForecastStatus.INSUFFICIENT_DATA;
         } else if (dailyUsage.signum() == 0) {
             status = ForecastStatus.NOT_USED;
         } else {
-            daysLeft = onHand.divide(dailyUsage, 1, RoundingMode.DOWN);
+            daysLeft = onHand.divide(dailyUsage, DAYS_LEFT_SCALE, RoundingMode.DOWN);
             depletionDate = today.plusDays(daysLeft.longValue());
             status = daysLeft.compareTo(BigDecimal.valueOf(horizonDays)) <= 0
                     ? ForecastStatus.RUNS_OUT_SOON : ForecastStatus.OK;
         }
 
-        boolean atRisk = status == ForecastStatus.OUT_OF_STOCK || status == ForecastStatus.RUNS_OUT_SOON;
-        return new ItemForecast(item.getId(), item.getName(), item.getSku(), item.getUnit(), onHand, minLevel,
-                dailyUsage == null ? null : dailyUsage.setScale(2, RoundingMode.HALF_UP), daysLeft, depletionDate,
-                status, atRisk, atRisk ? suggestedReorder(onHand, minLevel, dailyUsage, horizonDays) : null,
-                historyDays, removals);
+        boolean atRisk = status.needsReorderWarning();
+        BigDecimal displayedUsage = dailyUsage == null ? null
+                : dailyUsage.setScale(DISPLAY_USAGE_SCALE, RoundingMode.HALF_UP);
+        BigDecimal reorder = atRisk ? suggestedReorder(onHand, minLevel, dailyUsage, horizonDays) : null;
+        var result = ItemForecast.builder();
+        result.itemId(item.getId()).name(item.getName()).sku(item.getSku()).unit(item.getUnit());
+        result.onHand(onHand).minLevel(minLevel).dailyUsage(displayedUsage);
+        result.daysLeft(daysLeft).depletionDate(depletionDate).status(status);
+        result.atRisk(atRisk).suggestedReorder(reorder);
+        return result.historyDays(historyDays).removals(removals).build();
+    }
+
+    private static int historyDays(LocalDate firstMovement, LocalDate today) {
+        if (firstMovement == null) {
+            return 0;
+        }
+        LocalDate lookback = lookbackStart(today);
+        LocalDate start = firstMovement.isAfter(lookback) ? firstMovement : lookback;
+        return (int) ChronoUnit.DAYS.between(start, today) + 1;
+    }
+
+    private static BigDecimal dailyUsage(BigDecimal consumed, int historyDays, long removals) {
+        boolean tooFewRemovals = removals != 0 && removals < MIN_REMOVALS;
+        if (historyDays < MIN_HISTORY_DAYS || tooFewRemovals) {
+            return null;
+        }
+        return consumed.divide(BigDecimal.valueOf(historyDays), USAGE_CALCULATION_SCALE, RoundingMode.HALF_UP);
     }
 
     /**

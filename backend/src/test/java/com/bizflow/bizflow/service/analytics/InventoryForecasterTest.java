@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.dto.ItemForecast;
 import com.bizflow.bizflow.dto.ItemUsageStats;

@@ -1,4 +1,5 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
+
 
 import com.bizflow.bizflow.dto.InventoryForecast;
 import com.bizflow.bizflow.dto.ItemForecast;
@@ -6,7 +7,6 @@ import com.bizflow.bizflow.dto.ItemUsageStats;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
-import com.bizflow.bizflow.service.InventoryForecastService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,8 +24,9 @@ import java.util.stream.Collectors;
  * Inventory forecasting. Nothing is stored: each request works from the current stock and stock history, so the
  * forecast reflects every receipt, removal and adjustment as soon as it is recorded.
  */
-@Service
-public class InventoryForecastServiceImpl implements InventoryForecastService {
+@Service("inventoryForecastServiceImpl")
+public class InventoryForecastService {
+
     static final int MIN_HORIZON_DAYS = 1;
     static final int MAX_HORIZON_DAYS = 90;
 
@@ -35,13 +36,13 @@ public class InventoryForecastServiceImpl implements InventoryForecastService {
     private final Clock clock;
 
     @Autowired
-    public InventoryForecastServiceImpl(InventoryRepository inventoryRepository,
+    public InventoryForecastService(InventoryRepository inventoryRepository,
                                         StockTransactionRepository transactionRepository,
                                         AuthRepository authRepository) {
         this(inventoryRepository, transactionRepository, authRepository, Clock.systemDefaultZone());
     }
 
-    public InventoryForecastServiceImpl(InventoryRepository inventoryRepository,
+    public InventoryForecastService(InventoryRepository inventoryRepository,
                                         StockTransactionRepository transactionRepository,
                                         AuthRepository authRepository, Clock clock) {
         this.inventoryRepository = inventoryRepository;
@@ -50,20 +51,21 @@ public class InventoryForecastServiceImpl implements InventoryForecastService {
         this.clock = clock;
     }
 
-    @Override
     @Transactional(readOnly = true)
     public InventoryForecast forecast(String email, int horizonDays) {
         Long businessId = requireBusinessId(email);
         if (horizonDays < MIN_HORIZON_DAYS || horizonDays > MAX_HORIZON_DAYS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The warning period must be between " + MIN_HORIZON_DAYS + " and " + MAX_HORIZON_DAYS + " days.");
+            String message = "The warning period must be between " + MIN_HORIZON_DAYS + " and "
+                    + MAX_HORIZON_DAYS + " days.";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
         LocalDate today = LocalDate.now(clock);
-        Map<Long, ItemUsageStats> stats = transactionRepository
-                .usageStats(businessId, InventoryForecaster.lookbackStart(today), today).stream()
-                .collect(Collectors.toMap(ItemUsageStats::itemId, Function.identity()));
-        List<ItemForecast> items = InventoryForecaster.forecast(
-                inventoryRepository.findByBusinessIdOrderByNameAsc(businessId), stats, today, horizonDays);
+        LocalDate lookbackStart = InventoryForecaster.lookbackStart(today);
+        var observations = transactionRepository.usageStats(businessId, lookbackStart, today);
+        var byItemId = Collectors.toMap(ItemUsageStats::itemId, Function.<ItemUsageStats>identity());
+        Map<Long, ItemUsageStats> stats = observations.stream().collect(byItemId);
+        var inventory = inventoryRepository.findByBusinessIdOrderByNameAsc(businessId);
+        List<ItemForecast> items = InventoryForecaster.forecast(inventory, stats, today, horizonDays);
         int atRisk = (int) items.stream().filter(ItemForecast::atRisk).count();
         return new InventoryForecast(today, horizonDays, InventoryForecaster.LOOKBACK_DAYS, atRisk, items);
     }
@@ -78,4 +80,5 @@ public class InventoryForecastServiceImpl implements InventoryForecastService {
         }
         return businessId;
     }
+
 }

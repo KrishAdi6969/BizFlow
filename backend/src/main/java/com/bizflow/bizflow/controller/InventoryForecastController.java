@@ -1,7 +1,7 @@
 package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.InventoryForecast;
-import com.bizflow.bizflow.service.InventoryForecastService;
+import com.bizflow.bizflow.service.analytics.InventoryForecastService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +27,7 @@ public class InventoryForecastController {
                     + "on hand and its consumption over the last 90 days. Items expected to run out within "
                     + "horizonDays (1–90, default 14) are at risk; items with under 7 days of history or fewer "
                     + "than 3 removals have insufficient data.")
-    public InventoryForecast forecast(Principal principal, @RequestParam(defaultValue = "14") int horizonDays) {
+    public InventoryForecast forecast(Principal principal, @RequestParam(defaultValue = InventoryForecast.DEFAULT_HORIZON_DAYS) int horizonDays) {
         return forecastService.forecast(principal == null ? null : principal.getName(), horizonDays);
     }
 }
