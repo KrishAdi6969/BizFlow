@@ -1,9 +1,10 @@
 package com.bizflow.bizflow.controller;
 
+import com.bizflow.bizflow.dto.StockHistoryFilter;
 import com.bizflow.bizflow.dto.StockHistoryEntry;
 import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.StockService;
+import com.bizflow.bizflow.service.inventory.StockService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -37,7 +38,7 @@ class StockHistoryControllerTest {
 
     @Test
     void returnsTransactionsWithItemSkuQuantityTypeDateAndUser() throws Exception {
-        when(service.history(EMAIL, null, null, 0, 50)).thenReturn(List.of(new StockHistoryEntry(
+        when(service.history(EMAIL, new StockHistoryFilter(null, null, 0, 50))).thenReturn(List.of(new StockHistoryEntry(
                 5L, 42L, "Flour", "1", "kg", StockTransactionType.REMOVE, new BigDecimal("-4"), new BigDecimal("23"),
                 new BigDecimal("19"), null, null, "USED", "Morning bake", LocalDate.of(2026, 10, 5),
                 Timestamp.from(Instant.parse("2026-10-05T09:30:00Z")), "Jane", "Doe", "jane@example.com")));
@@ -58,13 +59,13 @@ class StockHistoryControllerTest {
 
     @Test
     void passesItemTypeAndPagingThrough() throws Exception {
-        when(service.history(EMAIL, 42L, StockTransactionType.RECEIVE, 2, 10)).thenReturn(List.of());
+        when(service.history(EMAIL, new StockHistoryFilter(42L, StockTransactionType.RECEIVE, 2, 10))).thenReturn(List.of());
 
         mvc.perform(get("/api/inventory/transactions").principal(() -> EMAIL)
                         .param("itemId", "42").param("type", "RECEIVE").param("page", "2").param("size", "10"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
-        verify(service).history(EMAIL, 42L, StockTransactionType.RECEIVE, 2, 10);
+        verify(service).history(EMAIL, new StockHistoryFilter(42L, StockTransactionType.RECEIVE, 2, 10));
     }
 
     @Test
@@ -77,7 +78,7 @@ class StockHistoryControllerTest {
 
     @Test
     void unknownItemReturns404() throws Exception {
-        when(service.history(eq(EMAIL), eq(99L), any(), anyInt(), anyInt()))
+        when(service.history(eq(EMAIL), argThat(filter -> Long.valueOf(99L).equals(filter.itemId()))))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
 
         mvc.perform(get("/api/inventory/transactions").principal(() -> EMAIL).param("itemId", "99"))

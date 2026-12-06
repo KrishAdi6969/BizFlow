@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.inventory;
 
+import com.bizflow.bizflow.dto.StockHistoryFilter;
 import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
@@ -13,7 +14,6 @@ import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
-import com.bizflow.bizflow.service.InventoryAlertNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,7 +38,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class StockServiceImplTest {
+class StockServiceTest {
     private static final String EMAIL = "manager@example.com";
     private static final long BUSINESS_ID = 7L;
     private static final long USER_ID = 3L;
@@ -50,11 +50,11 @@ class StockServiceImplTest {
     @Mock StockTransactionRepository transactionRepository;
     @Mock AuthRepository authRepository;
     @Mock InventoryAlertNotifier alertNotifier;
-    private StockServiceImpl service;
+    private StockService service;
 
     @BeforeEach
     void setUp() {
-        service = new StockServiceImpl(inventoryRepository, transactionRepository, authRepository, alertNotifier);
+        service = new StockService(inventoryRepository, transactionRepository, authRepository, alertNotifier);
     }
 
     @Test
@@ -327,7 +327,7 @@ class StockServiceImplTest {
         when(transactionRepository.findHistory(BUSINESS_ID, ITEM_ID, StockTransactionType.REMOVE, PageRequest.of(1, 20)))
                 .thenReturn(entries);
 
-        assertThat(service.history(EMAIL, ITEM_ID, StockTransactionType.REMOVE, 1, 20)).isSameAs(entries);
+        assertThat(service.history(EMAIL, new StockHistoryFilter(ITEM_ID, StockTransactionType.REMOVE, 1, 20))).isSameAs(entries);
     }
 
     @Test
@@ -335,7 +335,7 @@ class StockServiceImplTest {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
         when(transactionRepository.findHistory(BUSINESS_ID, null, null, PageRequest.of(0, 50))).thenReturn(List.of());
 
-        assertThat(service.history(EMAIL, null, null, 0, 50)).isEmpty();
+        assertThat(service.history(EMAIL, new StockHistoryFilter(null, null, 0, 50))).isEmpty();
         verifyNoInteractions(inventoryRepository);
     }
 
@@ -344,7 +344,7 @@ class StockServiceImplTest {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
         when(inventoryRepository.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.history(EMAIL, ITEM_ID, null, 0, 50))
+        assertThatThrownBy(() -> service.history(EMAIL, new StockHistoryFilter(ITEM_ID, null, 0, 50)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verifyNoInteractions(transactionRepository);
@@ -355,7 +355,7 @@ class StockServiceImplTest {
     void rejectsPagesOutsideTheAllowedRange(int page, int size) {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
 
-        assertThatThrownBy(() -> service.history(EMAIL, null, null, page, size))
+        assertThatThrownBy(() -> service.history(EMAIL, new StockHistoryFilter(null, null, page, size)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verifyNoInteractions(transactionRepository);
@@ -365,7 +365,7 @@ class StockServiceImplTest {
     void historyNeedsABusinessMembership() {
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(null);
 
-        assertThatThrownBy(() -> service.history(EMAIL, null, null, 0, 50))
+        assertThatThrownBy(() -> service.history(EMAIL, new StockHistoryFilter(null, null, 0, 50)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
         verifyNoInteractions(transactionRepository);

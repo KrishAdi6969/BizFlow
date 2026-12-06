@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.inventory;
 
+import com.bizflow.bizflow.dto.StockHistoryFilter;
 import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
@@ -12,8 +13,6 @@ import com.bizflow.bizflow.enums.StockTransactionType;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.InventoryRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
-import com.bizflow.bizflow.service.InventoryAlertNotifier;
-import com.bizflow.bizflow.service.StockService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -26,9 +25,16 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 
-@Service
+import static com.bizflow.bizflow.enums.StockTransactionType.ADJUST;
+import static com.bizflow.bizflow.enums.StockTransactionType.OPENING;
+import static com.bizflow.bizflow.enums.StockTransactionType.RECEIVE;
+import static com.bizflow.bizflow.enums.StockTransactionType.REMOVE;
+
+@Service("stockServiceImpl")
 @RequiredArgsConstructor
-public class StockServiceImpl implements StockService {
+public class StockService {
+    private static final int UNIT_COST_SCALE = 2;
+
     // Largest value inventory.quantity (DECIMAL(12,3)) can hold
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999.999");
     private static final int MAX_PAGE_SIZE = 100;
@@ -37,45 +43,43 @@ public class StockServiceImpl implements StockService {
     private final AuthRepository authRepository;
     private final InventoryAlertNotifier alertNotifier;
 
-    @Override
     @Transactional
     public StockTransactionResponse receive(String email, Long itemId, ReceiveStockRequest request) {
         Long businessId = requireBusinessId(email);
         Long userId = requireUserId(email);
-        Inventory item = inventoryRepository.findForUpdate(itemId, businessId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+        Inventory item = lockItem(itemId, businessId);
 
         BigDecimal before = item.getQuantity();
-        BigDecimal after = before.add(request.quantity());
+        BigDecimal received = request.quantity();
+        BigDecimal after = before.add(received);
         if (after.compareTo(MAX_QUANTITY) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity on hand cannot exceed " + MAX_QUANTITY + ".");
         }
         item.setQuantity(after);
 
-        StockTransaction transaction = newTransaction(StockTransactionType.RECEIVE, businessId, userId, item,
-                request.quantity(), before, request.transactionDate());
+        LocalDate receivedOn = request.transactionDate();
+        StockTransaction transaction = newTransaction(businessId, userId, item, new Movement(RECEIVE, received, before, receivedOn));
         transaction.setSupplier(normalize(request.supplier()));
-        transaction.setUnitCost(request.unitCost().setScale(2, RoundingMode.UNNECESSARY));
+        transaction.setUnitCost(request.unitCost().setScale(UNIT_COST_SCALE, RoundingMode.UNNECESSARY));
         return StockTransactionResponse.from(transactionRepository.saveAndFlush(transaction));
     }
 
-    @Override
     @Transactional
     public StockTransactionResponse remove(String email, Long itemId, RemoveStockRequest request) {
         Long businessId = requireBusinessId(email);
         Long userId = requireUserId(email);
-        Inventory item = inventoryRepository.findForUpdate(itemId, businessId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+        Inventory item = lockItem(itemId, businessId);
 
         BigDecimal before = item.getQuantity();
         if (request.quantity().compareTo(before) > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Quantity removed exceeds available (" + before.stripTrailingZeros().toPlainString() + ").");
+            String available = before.stripTrailingZeros().toPlainString();
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity removed exceeds available (" + available + ").");
         }
         item.setQuantity(before.subtract(request.quantity()));
 
-        StockTransaction transaction = newTransaction(StockTransactionType.REMOVE, businessId, userId, item,
-                request.quantity().negate(), before, LocalDate.now());
+        BigDecimal change = request.quantity().negate();
+        LocalDate date = LocalDate.now();
+        StockTransaction transaction = newTransaction(businessId, userId, item, new Movement(REMOVE, change, before, date));
         transaction.setReason(request.reason().name());
         transaction.setNote(normalize(request.note()));
         StockTransaction saved = transactionRepository.saveAndFlush(transaction);
@@ -83,68 +87,81 @@ public class StockServiceImpl implements StockService {
         return StockTransactionResponse.from(saved);
     }
 
-    @Override
     @Transactional
     public StockTransactionResponse adjust(String email, Long itemId, AdjustStockRequest request) {
         Long businessId = requireBusinessId(email);
         Long userId = requireUserId(email);
-        Inventory item = inventoryRepository.findForUpdate(itemId, businessId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+        Inventory item = lockItem(itemId, businessId);
 
         BigDecimal before = item.getQuantity();
         BigDecimal counted = request.countedQuantity();
         if (counted.compareTo(before) == 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Counted quantity matches the current quantity; there is nothing to adjust.");
+            String message = "Counted quantity matches the current quantity; there is nothing to adjust.";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
         String note = normalize(request.note());
-        if (request.reason() == AdjustmentReason.OTHER && note == null) {
+        AdjustmentReason reason = request.reason();
+        boolean needsNote = reason != null && reason.requiresNote();
+        if (needsNote && note == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A note is required when the reason is Other.");
         }
         item.setQuantity(counted);
 
-        StockTransaction transaction = newTransaction(StockTransactionType.ADJUST, businessId, userId, item,
-                counted.subtract(before), before, LocalDate.now());
-        transaction.setReason(request.reason().name());
+        BigDecimal change = counted.subtract(before);
+        LocalDate date = LocalDate.now();
+        StockTransaction transaction = newTransaction(businessId, userId, item, new Movement(ADJUST, change, before, date));
+        transaction.setReason(reason.name());
         transaction.setNote(note);
         StockTransaction saved = transactionRepository.saveAndFlush(transaction);
         alertNotifier.notifyOnStockChange(item, before);
         return StockTransactionResponse.from(saved);
     }
 
-    @Override
     @Transactional
     public void recordNewItem(String email, Inventory item) {
         Long userId = requireUserId(email);
-        transactionRepository.saveAndFlush(newTransaction(StockTransactionType.OPENING, item.getBusinessId(), userId,
-                item, item.getQuantity(), BigDecimal.ZERO, LocalDate.now()));
+        Long businessId = item.getBusinessId();
+        BigDecimal quantity = item.getQuantity();
+        LocalDate date = LocalDate.now();
+        StockTransaction opening = newTransaction(businessId, userId, item, new Movement(OPENING, quantity, BigDecimal.ZERO, date));
+        transactionRepository.saveAndFlush(opening);
     }
 
-    @Override
     @Transactional(readOnly = true)
-    public List<StockHistoryEntry> history(String email, Long itemId, StockTransactionType type, int page, int size) {
+    public List<StockHistoryEntry> history(String email, StockHistoryFilter filter) {
         Long businessId = requireBusinessId(email);
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".");
+        int page = filter.page();
+        int size = filter.size();
+        boolean invalidSize = size < 1 || size > MAX_PAGE_SIZE;
+        if (page < 0 || invalidSize) {
+            String message = "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
+        Long itemId = filter.itemId();
         if (itemId != null && inventoryRepository.findByIdAndBusinessId(itemId, businessId).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found");
         }
-        return transactionRepository.findHistory(businessId, itemId, type, PageRequest.of(page, size));
+        return transactionRepository.findHistory(businessId, itemId, filter.type(), PageRequest.of(page, size));
     }
 
-    private StockTransaction newTransaction(StockTransactionType type, Long businessId, Long userId, Inventory item,
-                                            BigDecimal change, BigDecimal before, LocalDate date) {
+    private Inventory lockItem(Long itemId, Long businessId) {
+        var locked = inventoryRepository.findForUpdate(itemId, businessId);
+        return locked.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+    }
+
+    private record Movement(StockTransactionType type, BigDecimal change, BigDecimal before, LocalDate date) {
+    }
+
+    private StockTransaction newTransaction(Long businessId, Long userId, Inventory item, Movement movement) {
         StockTransaction transaction = new StockTransaction();
-        transaction.setType(type);
+        transaction.setType(movement.type());
         transaction.setBusinessId(businessId);
         transaction.setUserId(userId);
         transaction.setItem(item);
-        transaction.setQuantityChange(change);
-        transaction.setQuantityBefore(before);
+        transaction.setQuantityChange(movement.change());
+        transaction.setQuantityBefore(movement.before());
         transaction.setQuantityAfter(item.getQuantity());
-        transaction.setTransactionDate(date);
+        transaction.setTransactionDate(movement.date());
         return transaction;
     }
 
@@ -160,9 +177,10 @@ public class StockServiceImpl implements StockService {
     }
 
     private Long requireUserId(String email) {
-        return authRepository.findUserByEmailAndEnabled(email, true)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."))
-                .getId();
+        var active = authRepository.findUserByEmailAndEnabled(email, true);
+        var user = active.orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No active user was found."));
+        return user.getId();
     }
 
     private String normalize(String s) {

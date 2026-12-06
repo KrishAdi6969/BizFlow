@@ -4,7 +4,7 @@ import com.bizflow.bizflow.dto.AdjustStockRequest;
 import com.bizflow.bizflow.dto.ReceiveStockRequest;
 import com.bizflow.bizflow.dto.RemoveStockRequest;
 import com.bizflow.bizflow.dto.StockTransactionResponse;
-import com.bizflow.bizflow.service.StockService;
+import com.bizflow.bizflow.service.inventory.StockService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
