@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.inventory;
 
+import com.bizflow.bizflow.dto.AlertDraft;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.enums.AlertCategory;
 import com.bizflow.bizflow.enums.AlertSeverity;
@@ -36,9 +37,7 @@ public class InventoryAlertNotifier {
         }
 
         // Emit WARNING only when crossing from above minLevel down to at/below minLevel.
-        if (hasMinLevel(minLevel)
-                && current.compareTo(minLevel) <= 0
-                && before.compareTo(minLevel) > 0) {
+        if (isLowStock(current, minLevel) && before.compareTo(minLevel) > 0) {
             emitLowStock(item, current, minLevel);
         }
     }
@@ -63,8 +62,8 @@ public class InventoryAlertNotifier {
         BigDecimal newMin = safe(item.getMinLevel());
         BigDecimal oldMin = safe(previousMinLevel);
 
-        boolean wasAlreadyLow = hasMinLevel(oldMin) && current.compareTo(oldMin) <= 0;
-        boolean isNowLow = hasMinLevel(newMin) && current.compareTo(newMin) <= 0;
+        boolean wasAlreadyLow = isLowStock(current, oldMin);
+        boolean isNowLow = isLowStock(current, newMin);
         if (!wasAlreadyLow && isNowLow) {
             if (current.compareTo(BigDecimal.ZERO) == 0) {
                 emitOutOfStock(item);
@@ -77,25 +76,25 @@ public class InventoryAlertNotifier {
     private void emitLowStock(Inventory item, BigDecimal current, BigDecimal minLevel) {
         String message = item.getName() + " is down to " + formatNumber(current)
                 + " (minimum: " + formatNumber(minLevel) + ").";
-        alertService.createAlert(
-                item.getBusinessId(),
-                AlertCategory.INVENTORY,
-                AlertSeverity.WARNING,
-                "Low stock: " + item.getName(),
-                message,
-                REFERENCE_TYPE,
-                item.getId());
+        emitStockAlert(item, AlertSeverity.WARNING, "Low stock: " + item.getName(), message);
     }
 
     private void emitOutOfStock(Inventory item) {
-        alertService.createAlert(
-                item.getBusinessId(),
-                AlertCategory.INVENTORY,
-                AlertSeverity.CRITICAL,
-                "Out of stock: " + item.getName(),
-                item.getName() + " is now out of stock (0 remaining).",
-                REFERENCE_TYPE,
-                item.getId());
+        String name = item.getName();
+        emitStockAlert(item, AlertSeverity.CRITICAL, "Out of stock: " + name,
+                name + " is now out of stock (0 remaining).");
+    }
+
+    private void emitStockAlert(Inventory item, AlertSeverity severity, String title, String message) {
+        Long businessId = item.getBusinessId();
+        Long referenceId = item.getId();
+        var alert = new AlertDraft(businessId, AlertCategory.INVENTORY, severity, title, message,
+                REFERENCE_TYPE, referenceId);
+        alertService.createAlert(alert);
+    }
+
+    private boolean isLowStock(BigDecimal quantity, BigDecimal minLevel) {
+        return hasMinLevel(minLevel) && quantity.compareTo(minLevel) <= 0;
     }
 
     private boolean hasMinLevel(BigDecimal minLevel) {

@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.inventory;
 
+import com.bizflow.bizflow.dto.AlertDraft;
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.enums.AlertCategory;
 import com.bizflow.bizflow.enums.AlertSeverity;
@@ -41,14 +42,14 @@ class InventoryAlertNotifierTest {
 
         notifier.notifyOnStockChange(flour, new BigDecimal("8"));
 
-        verify(alertService).createAlert(
+        verify(alertService).createAlert(new AlertDraft(
                 BUSINESS_ID,
                 AlertCategory.INVENTORY,
                 AlertSeverity.WARNING,
                 "Low stock: Flour",
                 "Flour is down to 3 (minimum: 5).",
                 "INVENTORY_ITEM",
-                ITEM_ID);
+                ITEM_ID));
     }
 
     /** Emits a CRITICAL alert when stock drops from positive down to zero. */
@@ -58,14 +59,14 @@ class InventoryAlertNotifierTest {
 
         notifier.notifyOnStockChange(flour, new BigDecimal("2"));
 
-        verify(alertService).createAlert(
+        verify(alertService).createAlert(new AlertDraft(
                 BUSINESS_ID,
                 AlertCategory.INVENTORY,
                 AlertSeverity.CRITICAL,
                 "Out of stock: Flour",
                 "Flour is now out of stock (0 remaining).",
                 "INVENTORY_ITEM",
-                ITEM_ID);
+                ITEM_ID));
     }
 
     /**
@@ -78,7 +79,7 @@ class InventoryAlertNotifierTest {
 
         notifier.notifyOnStockChange(flour, new BigDecimal("4"));
 
-        verify(alertService, never()).createAlert(any(), any(), any(), anyString(), anyString(), anyString(), anyLong());
+        verify(alertService, never()).createAlert(any());
     }
 
     /** Does not emit any alert when stock stays safely above minLevel or when minLevel is 0. */
@@ -87,7 +88,7 @@ class InventoryAlertNotifierTest {
         notifier.notifyOnStockChange(item("Flour", "10", "5"), new BigDecimal("12"));
         notifier.notifyOnStockChange(item("Water", "2", "0"), new BigDecimal("5"));
 
-        verify(alertService, never()).createAlert(any(), any(), any(), anyString(), anyString(), anyString(), anyLong());
+        verify(alertService, never()).createAlert(any());
     }
 
     /** Emits a WARNING when a brand-new item is created already at or below its minimum level. */
@@ -97,14 +98,14 @@ class InventoryAlertNotifierTest {
 
         notifier.notifyOnItemCreated(sugar);
 
-        verify(alertService).createAlert(
+        verify(alertService).createAlert(new AlertDraft(
                 BUSINESS_ID,
                 AlertCategory.INVENTORY,
                 AlertSeverity.WARNING,
                 "Low stock: Sugar",
                 "Sugar is down to 2 (minimum: 5).",
                 "INVENTORY_ITEM",
-                ITEM_ID);
+                ITEM_ID));
     }
 
     /** Emits a CRITICAL alert when a brand-new item has a positive minimum level but 0 stock. */
@@ -114,14 +115,14 @@ class InventoryAlertNotifierTest {
 
         notifier.notifyOnItemCreated(sugar);
 
-        verify(alertService).createAlert(
+        verify(alertService).createAlert(new AlertDraft(
                 BUSINESS_ID,
                 AlertCategory.INVENTORY,
                 AlertSeverity.CRITICAL,
                 "Out of stock: Sugar",
                 "Sugar is now out of stock (0 remaining).",
                 "INVENTORY_ITEM",
-                ITEM_ID);
+                ITEM_ID));
     }
 
     /** Emits a WARNING when editing an item raises minLevel above its current stock. */
@@ -131,14 +132,14 @@ class InventoryAlertNotifierTest {
 
         notifier.notifyOnMinLevelChanged(oil, new BigDecimal("2"));
 
-        verify(alertService).createAlert(
+        verify(alertService).createAlert(new AlertDraft(
                 BUSINESS_ID,
                 AlertCategory.INVENTORY,
                 AlertSeverity.WARNING,
                 "Low stock: Oil",
                 "Oil is down to 4 (minimum: 10).",
                 "INVENTORY_ITEM",
-                ITEM_ID);
+                ITEM_ID));
     }
 
     /** Builds a minimal Inventory item for threshold testing. */

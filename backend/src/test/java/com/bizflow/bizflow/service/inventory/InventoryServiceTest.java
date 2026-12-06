@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.inventory;
 
 import com.bizflow.bizflow.dto.CategoryRequest;
 import com.bizflow.bizflow.dto.InventoryItemRequest;
@@ -79,7 +79,7 @@ class InventoryServiceTest {
 
     @Test
     void addingAnItemThatAlreadyExistsWithTheSameSkuAndUnitIsAConflict() {
-        when(itemRepo.existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(BUSINESS_ID, "Rice", "1", "kg"))
+        when(itemRepo.existsMatchingIdentity(BUSINESS_ID, new InventoryRepository.ItemIdentity("Rice", "1", "kg"), null))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> service.create(BUSINESS_ID, EMAIL, request(" Rice ", "1.0", "kg", "10")))
@@ -92,7 +92,7 @@ class InventoryServiceTest {
     @Test
     void editingAnItemIntoAnotherItemsNameSkuAndUnitIsAConflict() {
         when(itemRepo.findByIdAndBusinessId(5L, BUSINESS_ID)).thenReturn(Optional.of(existing("Rice", "2", "kg", "4")));
-        when(itemRepo.existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCaseAndIdNot(BUSINESS_ID, "Rice", "1", "kg", 5L))
+        when(itemRepo.existsMatchingIdentity(BUSINESS_ID, new InventoryRepository.ItemIdentity("Rice", "1", "kg"), 5L))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> service.update(BUSINESS_ID, 5L, request("Rice", "1", "kg", null)))
