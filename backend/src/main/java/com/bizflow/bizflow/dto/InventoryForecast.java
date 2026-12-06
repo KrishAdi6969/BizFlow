@@ -14,4 +14,7 @@ import java.util.List;
  */
 public record InventoryForecast(LocalDate asOf, int horizonDays, int lookbackDays, int atRiskCount,
                                 List<ItemForecast> items) {
+    /** The default warning horizon shared by the forecast endpoint and report export. */
+    public static final int DEFAULT_HORIZON = 14;
+    public static final String DEFAULT_HORIZON_DAYS = "" + DEFAULT_HORIZON;
 }
