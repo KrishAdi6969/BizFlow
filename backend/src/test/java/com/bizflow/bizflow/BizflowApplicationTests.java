@@ -1,6 +1,6 @@
 package com.bizflow.bizflow;
 
-import com.bizflow.bizflow.service.ExpenseHistoryService;
+import com.bizflow.bizflow.service.expense.ExpenseHistoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
