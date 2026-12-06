@@ -32,7 +32,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     static final String AUTH_PATH_PREFIX = "/api/v1/auth/";
     private static final int CLEANUP_THRESHOLD = 10_000;
 
-    private record Window(long startMillis, AtomicInteger count) {}
+    private record Window(long startMillis, AtomicInteger count) {
+        boolean expired(long now, long duration) {
+            return now - startMillis >= duration;
+        }
+    }
 
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final int maxRequests;
@@ -68,13 +72,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         evictExpiredWindows(now);
 
         String key = request.getRemoteAddr() + "|" + request.getRequestURI();
-        Window window = windows.compute(key, (k, current) ->
-                current == null || now - current.startMillis() >= windowMillis
-                        ? new Window(now, new AtomicInteger())
-                        : current);
+        Window window = windows.compute(key, (ignored, current) -> liveWindow(current, now));
 
         if (window.count().incrementAndGet() > maxRequests) {
-            long retryAfterSeconds = Math.max(1, (window.startMillis() + windowMillis - now + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND);
+            long remainingMillis = window.startMillis() + windowMillis - now;
+            long roundedUp = (remainingMillis + MILLIS_PER_SECOND - 1) / MILLIS_PER_SECOND;
+            long retryAfterSeconds = Math.max(1, roundedUp);
             response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds));
             errorWriter.write(response, HttpStatus.TOO_MANY_REQUESTS, "Too many requests. Please try again later.");
             return;
@@ -82,10 +85,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    private Window liveWindow(Window window, long now) {
+        if (window == null || window.expired(now, windowMillis)) {
+            return new Window(now, new AtomicInteger());
+        }
+        return window;
+    }
+
     // Keeps memory bounded when many distinct clients hit the endpoints.
     private void evictExpiredWindows(long now) {
         if (windows.size() > CLEANUP_THRESHOLD) {
-            windows.values().removeIf(w -> now - w.startMillis() >= windowMillis);
+            windows.values().removeIf(window -> window.expired(now, windowMillis));
         }
     }
 }
