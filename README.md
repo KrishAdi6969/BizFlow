@@ -22,7 +22,7 @@ group05/
 ├── backend/                 # Spring Boot 4.1.1 (Java 21), MySQL 8 / MariaDB, Liquibase, OpenAPI/Swagger
 │   ├── src/main/java/com/bizflow/bizflow/
 │   │   ├── config/          # Security, JWT, RateLimitFilter, GoogleAuthConfig, OpenAPI
-│   │   ├── controller/      # 14 REST controllers (/api/v1/* and /api/inventory/*)
+│   │   ├── controller/      # 18 REST controllers (/api/v1/* and /api/inventory/*)
 │   │   ├── service/         # Service interfaces & domain services
 │   │   ├── service/impl/    # Business logic implementations
 │   │   ├── repository/      # Spring Data JPA & JDBC repositories
@@ -33,11 +33,11 @@ group05/
 ├── frontend/                # React Native 0.87 (TypeScript 6), React Navigation 7, Jest
 │   ├── src/
 │   │   ├── theme/           # Design tokens (colors, typography, spacing, shadows)
-│   │   ├── utils/           # Pure helpers (JWT decoding, validation, formatting)
+│   │   ├── utils/           # Pure helpers (JWT decoding, validation, JSON parsing, formatting)
 │   │   ├── services/        # Authenticated API clients & Google Sign-In adapter
 │   │   ├── hooks/           # Custom hooks (useResponsive, useAlerts, useGoogleSignIn)
 │   │   ├── context/         # AuthContext, ExpensesContext
-│   │   ├── components/      # Shared UI primitives & SVG charts (LineChart, BarChart)
+│   │   ├── components/      # Shared UI primitives (PickerModal, SelectField, Screen, etc.) & SVG charts (LineChart, BarChart)
 │   │   ├── screens/         # Feature screens (Auth, Home, Inventory, Expenses, Equipment, Audit, Analysis, Alerts, Profile, Settings)
 │   │   └── navigation/      # RootNavigator & route definitions
 │   └── README.md            # Frontend dependencies, .env setup, Metro/Android run, lint/tests & API notes
@@ -234,17 +234,44 @@ DesigniteJava analyzed **103 classes, 302 methods, 13 packages (2,495 LOC)**:
 | `SecurityConfig` | `0.75` | 4 | 25 | 0 | 3 | Spring `@Configuration` bean factory (expected) |
 | `InventoryController` | `0.60` | 5 | 21 | 0 | 3 | Thin REST controller (expected) |
 
-### Frontend Structural Metrics (`frontend/src` — 93 TypeScript files, 11,377 LOC)
-- **Cyclic Module Dependencies:** **`0`**
-- **TypeScript Strict Check (`tsc --noEmit`):** **0 errors**
+### Frontend Structural Metrics (`frontend/src` — 117 source files, 13,897 LOC)
+- **Cyclic Module Dependencies (`npx madge --circular --extensions ts,tsx src`):** **`0`**
+- **TypeScript Strict Check (`npx tsc --noEmit`):** **0 errors**
 - **ESLint (`npm run lint`):** **0 errors / 0 warnings**
+- **Automated Tests (`npm test -- --ci --watchAll=false`):** **40 / 40 Jest suites passed (267 / 267 tests)**
+- **Copy/Paste Duplication (`npx jscpd src --ignore "**/__tests__/**" --min-lines 10 --min-tokens 50`):** **0.57%** (79 duplicated lines across 6 incidental TSX clones; **0.00%** in `.ts` files), down from 1.44% (199 lines, 11 clones)
+- **Dead Code & Unused Exports (`npx knip`):** **0 unused runtime dependencies**, **0 unused exports**, **0 unused exported types** (down from 2 unused dependencies, 21 unused exports, and 16 unused exported types)
 
 ---
 
 ## Code Smell Analysis Reports
 
-Code smells were evaluated across both codebases:
+Code smells were evaluated across both codebases using general-purpose, reproducible static analysis tools:
+
 - **Backend (Java):** Analyzed with **DesigniteJava v2.9.1** (`0` Cyclic Dependency, `0` God Component, `0` Hub-like Modularization, `0` Hierarchy smells, `0` Long Method, `0` Empty Catch Clause). Most detected Architecture (`Feature Concentration`) and Design (`Broken Modularization`, `Unnecessary Abstraction`, `Unutilized Abstraction`) instances are standard Spring Boot package-by-layer and JPA/Lombok structural patterns.
-- **Frontend (TypeScript):** Analyzed for Architecture (module dependency graph & layering), Design (component size & hook/state density), and Implementation smells (cyclomatic complexity, function length, explicit `any`, empty `catch`, hardcoded color literals).
+- **Frontend (TypeScript):** Analyzed with **`madge`** (circular dependencies), **`jscpd`** (copy/paste duplication), **`knip`** (dead code, unused exports, and unused dependencies), **`eslint`** (lint hygiene), and **`tsc --noEmit`** (strict typing). Actionable smells were refactored by extracting shared modules (`PickerModal`, `AnalysisPeriodControls`, `jsonValidation`), uninstalling unused runtime dependencies (`@react-native/new-app-screen`, `base-64`), removing dead code and unused barrel re-exports, tightening module-private exports, and resolving shadowed-variable and inline-style lint warnings.
+
+### Retained Frontend Smells & False Positives (With Rationale)
+
+The following remaining tool findings were intentionally left unrefactored after review:
+
+#### `jscpd` — Retained Clones (6 clones, 79 lines / 0.57%)
+
+| Tool | Files | Lines / Scope | Classification | Rationale for Leaving Unrefactored |
+| :--- | :--- | :--- | :--- | :--- |
+| `jscpd` | `AdjustStock.tsx` ↔ `RemoveStock.tsx` | 12 lines (imports) | False positive / Incidental | Both screens import the same shared form primitives (`Screen`, `Button`, `TextField`, etc.); import lists cannot be meaningfully deduplicated. |
+| `jscpd` | `AdjustStock.tsx` ↔ `RemoveStock.tsx` | 13 lines (submit `try/catch/finally`) | Intentional / Avoid over-abstraction | Standard form submission error-handling boilerplate for two distinct stock-movement workflows (`adjust` vs. `remove`); wrapping in a generic helper would obscure screen-specific validation and navigation. |
+| `jscpd` | `LoginScreen.tsx` ↔ `SignUpScreen.tsx` | 13 lines (imports) | False positive / Incidental | Shared component imports across sibling auth screens; no duplicated business logic. |
+| `jscpd` | `AddInventoryExpenseScreen.tsx` ↔ `AddMaintenanceExpenseScreen.tsx` | 14 lines (submit guard) | Intentional / Avoid over-abstraction | Parallel early-return validation guards for two distinct expense forms with different API payloads and validation rules; keeping each handler self-contained avoids tight coupling between unrelated forms. |
+| `jscpd` | `ProcurementSpendingScreen.tsx` ↔ `StockConsumptionScreen.tsx` | 14 lines (`<PeriodRangePicker>` props) | False positive / Incidental | Both screens invoke the shared `PeriodRangePicker` component with matching prop names; this is normal JSX prop forwarding rather than duplicated implementation. |
+| `jscpd` | `ProcurementSpendingScreen.tsx` ↔ `StockConsumptionScreen.tsx` | 13 lines (`row` `StyleSheet` block) | Intentional / Styling clarity | Parallel list-row styling using shared theme tokens across two analytics screens with different row layouts; forcing a shared row stylesheet would couple independent screen styles. |
+
+#### `knip` — Retained False Positives (6 items)
+
+| Tool | Finding | Location | Classification | Rationale for Leaving Unrefactored |
+| :--- | :--- | :--- | :--- | :--- |
+| `knip` | Unused file | `frontend/scripts/eslint-gitlab-codequality.js` | False positive (CI-invoked) | Invoked directly by `.gitlab-ci.yml` (`npx eslint . --format ./scripts/eslint-gitlab-codequality.js`) to generate GitLab Code Quality reports; `knip` does not trace CI scripts. |
+| `knip` | Unused `devDependencies` (3) | `@babel/preset-env`, `@babel/runtime`, `react-native-dotenv` in `frontend/package.json` | False positive (Toolchain) | Required by the React Native / Babel / Metro build pipeline (`babel.config.js` conditionally loads `react-native-dotenv` when `NODE_ENV !== 'test'`). |
+| `knip` | Unlisted dependency (2) | `@env` in `authService.ts` and `googleSignIn.ts` | False positive (Virtual module) | `@env` is a virtual module injected at compile time by `react-native-dotenv` (and mocked in `jest.setup.js` for unit tests), not an npm package. |
 
 > **Note for Rubric Submission:** Place the DesigniteJava CSV reports (`ArchitectureSmells.csv`, `DesignSmells.csv`, `ImplementationSmells.csv`) and TypeScript smell CSV reports (`TSArchitectureSmells.csv`, `TSDesignSmells.csv`, `TSImplementationSmells.csv`)—each with an added `Justification` column explaining unrefactored instances—in `docs/code-quality/` and link them here prior to final submission.
