@@ -6,7 +6,7 @@ import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
 import com.bizflow.bizflow.enums.AlertCategory;
 import com.bizflow.bizflow.enums.AlertSeverity;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.AlertService;
+import com.bizflow.bizflow.service.inventory.AlertService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

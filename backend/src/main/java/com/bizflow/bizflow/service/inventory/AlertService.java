@@ -1,18 +1,17 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.inventory;
 
+import com.bizflow.bizflow.dto.AlertDraft;
 import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
 import com.bizflow.bizflow.entity.Alert;
 import com.bizflow.bizflow.entity.AlertRead;
 import com.bizflow.bizflow.entity.AlertReadId;
-import com.bizflow.bizflow.enums.AlertCategory;
-import com.bizflow.bizflow.enums.AlertSeverity;
 import com.bizflow.bizflow.repository.AlertReadRepository;
 import com.bizflow.bizflow.repository.AlertRepository;
+import com.bizflow.bizflow.repository.AlertRepository.ReadCriteria;
 import com.bizflow.bizflow.service.BusinessMembershipService;
 import com.bizflow.bizflow.service.BusinessMembershipService.Member;
-import com.bizflow.bizflow.service.AlertService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -21,13 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 
 /** Handles fetching, counting, creating, and dismissing alerts for a business. */
-@Service
+@Service("alertServiceImpl")
 @RequiredArgsConstructor
-public class AlertServiceImpl implements AlertService {
+public class AlertService {
 
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -36,55 +36,55 @@ public class AlertServiceImpl implements AlertService {
     private final BusinessMembershipService membershipService;
 
     /** Lists alerts for the user's business from newest to oldest, with each alert's read status. */
-    @Override
     @Transactional(readOnly = true)
     public List<AlertResponse> listAlerts(String email, int page, int size) {
         return listAlerts(email, page, size, AlertFilter.none());
     }
 
     /** Lists alerts matching optional date, category, and product-type filters, newest first. */
-    @Override
     @Transactional(readOnly = true)
     public List<AlertResponse> listAlerts(String email, int page, int size, AlertFilter filter) {
         Member member = membershipService.requireMember(email);
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".");
+        boolean invalidSize = size < 1 || size > MAX_PAGE_SIZE;
+        if (page < 0 || invalidSize) {
+            String message = "Page must be 0 or more and size between 1 and " + MAX_PAGE_SIZE + ".";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
 
         AlertFilter effective = filter == null ? AlertFilter.none() : filter;
-        if (effective.from() != null && effective.to() != null && effective.from().isAfter(effective.to())) {
+        if (isReversedRange(effective.from(), effective.to())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Start date cannot be after end date.");
         }
 
         // Prefer an explicit Instant cutoff (used by the 7-day homepage drawer) over a calendar date.
-        Timestamp fromTs = effective.since() != null
-                ? Timestamp.from(effective.since())
-                : effective.from() != null
-                    ? Timestamp.from(effective.from().atStartOfDay(ZoneOffset.UTC).toInstant())
-                    : null;
+        Timestamp fromTs = effective.since() == null
+                ? startOfDay(effective.from()) : Timestamp.from(effective.since());
         // Exclusive upper bound includes the entire 'to' calendar day up to 23:59:59.999 UTC.
-        Timestamp toExclusiveTs = effective.to() != null
-                ? Timestamp.from(effective.to().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant())
-                : null;
+        Timestamp toExclusiveTs = effective.to() == null ? null : startOfDay(effective.to().plusDays(1));
 
-        return alertRepository
-                .findFilteredWithReadState(
-                        member.businessId(),
-                        member.userId(),
-                        fromTs,
-                        toExclusiveTs,
-                        effective.category(),
-                        effective.inventoryCategoryId(),
-                        PageRequest.of(page, size))
-                .stream()
-                .map(AlertResponse::from)
-                .toList();
+        var pageRequest = PageRequest.of(page, size);
+        Long businessId = member.businessId();
+        Long userId = member.userId();
+        var category = effective.category();
+        Long inventoryCategoryId = effective.inventoryCategoryId();
+        var criteria = new ReadCriteria(businessId, userId, fromTs, toExclusiveTs, category, inventoryCategoryId);
+        var alerts = alertRepository.findFilteredWithReadState(criteria, pageRequest);
+        return alerts.stream().map(AlertResponse::from).toList();
+    }
+
+    private static boolean isReversedRange(LocalDate from, LocalDate to) {
+        if (from == null || to == null) {
+            return false;
+        }
+        return from.isAfter(to);
+    }
+
+    private static Timestamp startOfDay(LocalDate date) {
+        return date == null ? null : Timestamp.from(date.atStartOfDay(ZoneOffset.UTC).toInstant());
     }
 
     /** Counts how many alerts in the user's business have not been read by this user yet. */
-    @Override
     @Transactional(readOnly = true)
     public UnreadAlertCountResponse getUnreadCount(String email) {
         Member member = membershipService.requireMember(email);
@@ -93,13 +93,14 @@ public class AlertServiceImpl implements AlertService {
     }
 
     /** Marks one alert as read for this user; safe to call again if already read. */
-    @Override
     @Transactional
     public void markAsRead(String email, Long alertId) {
         Member member = membershipService.requireMember(email);
         // Make sure the alert exists and belongs to the user's own business
-        alertRepository.findByIdAndBusinessId(alertId, member.businessId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Alert not found."));
+        var matchingAlert = alertRepository.findByIdAndBusinessId(alertId, member.businessId());
+        if (matchingAlert.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Alert not found.");
+        }
 
         AlertReadId receiptId = new AlertReadId(alertId, member.userId());
         if (!alertReadRepository.existsById(receiptId)) {
@@ -108,7 +109,6 @@ public class AlertServiceImpl implements AlertService {
     }
 
     /** Marks all unread alerts in the user's business as read for this user. */
-    @Override
     @Transactional
     public void markAllAsRead(String email) {
         Member member = membershipService.requireMember(email);
@@ -124,24 +124,16 @@ public class AlertServiceImpl implements AlertService {
     }
 
     /** Saves a new alert for a business (starts unread for all users in that business). */
-    @Override
     @Transactional
-    public AlertResponse createAlert(
-            Long businessId,
-            AlertCategory category,
-            AlertSeverity severity,
-            String title,
-            String message,
-            String referenceType,
-            Long referenceId) {
+    public AlertResponse createAlert(AlertDraft draft) {
         Alert alert = new Alert();
-        alert.setBusinessId(businessId);
-        alert.setCategory(category);
-        alert.setSeverity(severity);
-        alert.setTitle(title.trim());
-        alert.setMessage(message.trim());
-        alert.setReferenceType(referenceType);
-        alert.setReferenceId(referenceId);
+        alert.setBusinessId(draft.businessId());
+        alert.setCategory(draft.category());
+        alert.setSeverity(draft.severity());
+        alert.setTitle(draft.title().trim());
+        alert.setMessage(draft.message().trim());
+        alert.setReferenceType(draft.referenceType());
+        alert.setReferenceId(draft.referenceId());
         return AlertResponse.from(alertRepository.save(alert), false);
     }
 }

@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.inventory;
 
+import com.bizflow.bizflow.dto.AlertDraft;
 import com.bizflow.bizflow.dto.AlertFilter;
 import com.bizflow.bizflow.dto.AlertResponse;
 import com.bizflow.bizflow.dto.UnreadAlertCountResponse;
@@ -39,9 +40,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Unit tests for AlertServiceImpl using mocked repositories (no real database). */
+/** Unit tests for AlertService using mocked repositories (no real database). */
 @ExtendWith(MockitoExtension.class)
-class AlertServiceImplTest {
+class AlertServiceTest {
 
     private static final String EMAIL = "manager@example.com";
     private static final long BUSINESS_ID = 7L;
@@ -52,12 +53,12 @@ class AlertServiceImplTest {
     @Mock AlertReadRepository alertReadRepository;
     @Mock AuthRepository authRepository;
 
-    private AlertServiceImpl service;
+    private AlertService service;
 
-    /** Creates a fresh AlertServiceImpl with mocked repositories before each test. */
+    /** Creates a fresh AlertService with mocked repositories before each test. */
     @BeforeEach
     void setUp() {
-        service = new AlertServiceImpl(alertRepository, alertReadRepository, new BusinessMembershipService(authRepository));
+        service = new AlertService(alertRepository, alertReadRepository, new BusinessMembershipService(authRepository));
     }
 
     /** Checks that listing alerts returns all alert fields and the user's read flag. */
@@ -67,7 +68,7 @@ class AlertServiceImplTest {
         Alert alert = sampleAlert(10L, AlertCategory.INVENTORY, AlertSeverity.WARNING,
                 "Low stock: Flour", "Flour is at 3 kg (min: 5 kg).");
         when(alertRepository.findFilteredWithReadState(
-                BUSINESS_ID, USER_ID, null, null, null, null, PageRequest.of(0, 50)))
+                new AlertRepository.ReadCriteria(BUSINESS_ID, USER_ID, null, null, null, null), PageRequest.of(0, 50)))
                 .thenReturn(List.of(new AlertWithReadState(alert, false)));
 
         List<AlertResponse> results = service.listAlerts(EMAIL, 0, 50);
@@ -202,14 +203,14 @@ class AlertServiceImplTest {
             return saved;
         });
 
-        AlertResponse created = service.createAlert(
+        AlertResponse created = service.createAlert(new AlertDraft(
                 BUSINESS_ID,
                 AlertCategory.INVENTORY,
                 AlertSeverity.WARNING,
                 "  Low stock: Flour  ",
                 "  Flour is below minimum level.  ",
                 "INVENTORY_ITEM",
-                42L);
+                42L));
 
         assertThat(created.id()).isEqualTo(55L);
         assertThat(created.title()).isEqualTo("Low stock: Flour");
