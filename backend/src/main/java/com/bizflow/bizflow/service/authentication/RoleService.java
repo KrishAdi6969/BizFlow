@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.dto.UserRolesResponse;
 import com.bizflow.bizflow.entity.auth.Role;
@@ -8,30 +8,28 @@ import com.bizflow.bizflow.enums.RoleName;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.RoleAuditLogRepository;
 import com.bizflow.bizflow.repository.RoleRepository;
-import com.bizflow.bizflow.service.RoleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.EnumSet;
 import java.util.Set;
-import java.util.stream.Collectors;
 
-@Service
+@Service("roleServiceImpl")
 @RequiredArgsConstructor
-public class RoleServiceImpl implements RoleService {
+/** Manages role assignments and records each change in the same transaction. */
+public class RoleService {
+    public static Set<RoleName> roleNames(User user) {
+        return user.roleNames();
+    }
+
 
     private final AuthRepository authRepository;
     private final RoleRepository roleRepository;
     private final RoleAuditLogRepository roleAuditLogRepository;
 
-    static Set<RoleName> roleNames(User user) {
-        return user.getRoles().stream().map(Role::getName)
-                .collect(Collectors.toCollection(() -> EnumSet.noneOf(RoleName.class)));
-    }
-
+    /** Assigns the default role on registration, recorded as a system change. */
     @Transactional
     public void assignDefaultRole(User user) {
         addRole(user, findRole(RoleName.ROLE_BUSINESS_MANAGER), null);
@@ -45,7 +43,7 @@ public class RoleServiceImpl implements RoleService {
     @Transactional
     public UserRolesResponse assignRole(Long userId, RoleName roleName, String actorEmail) {
         User user = findUser(userId);
-        if (!roleNames(user).contains(roleName)) {
+        if (!user.hasRole(roleName)) {
             addRole(user, findRole(roleName), actorId(actorEmail));
         }
         return toResponse(user);
@@ -54,7 +52,7 @@ public class RoleServiceImpl implements RoleService {
     @Transactional
     public UserRolesResponse revokeRole(Long userId, RoleName roleName, String actorEmail) {
         User user = findUser(userId);
-        if (!roleNames(user).contains(roleName)) {
+        if (!user.hasRole(roleName)) {
             return toResponse(user);
         }
 
@@ -82,17 +80,13 @@ public class RoleServiceImpl implements RoleService {
     }
 
     private void audit(Long actorId, Long targetUserId, RoleName roleName, RoleAuditLog.Action action) {
-        roleAuditLogRepository.save(RoleAuditLog.builder()
-                .actorUserId(actorId)
-                .targetUserId(targetUserId)
-                .roleName(roleName)
-                .action(action)
-                .build());
+        RoleAuditLog record = RoleAuditLog.forChange(actorId, targetUserId, roleName, action);
+        roleAuditLogRepository.save(record);
     }
 
     private User findUser(Long userId) {
-        return authRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        var existingUser = authRepository.findById(userId);
+        return existingUser.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
     private Role findRole(RoleName roleName) {
@@ -105,11 +99,14 @@ public class RoleServiceImpl implements RoleService {
     }
 
     private Long actorId(String actorEmail) {
-        return actorEmail == null ? null
-                : authRepository.findUserByEmailAndEnabled(actorEmail, Boolean.TRUE).map(User::getId).orElse(null);
+        if (actorEmail == null) {
+            return null;
+        }
+        var activeActor = authRepository.findUserByEmailAndEnabled(actorEmail, Boolean.TRUE);
+        return activeActor.map(User::getId).orElse(null);
     }
 
     private static UserRolesResponse toResponse(User user) {
-        return new UserRolesResponse(user.getId(), user.getEmail(), roleNames(user));
+        return new UserRolesResponse(user.getId(), user.getEmail(), user.roleNames());
     }
 }
