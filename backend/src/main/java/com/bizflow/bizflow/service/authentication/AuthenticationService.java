@@ -1,13 +1,9 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.dto.EmailAndPasswordSignUp;
 import com.bizflow.bizflow.dto.SignUpResponse;
-import com.bizflow.bizflow.entity.Business;
-import com.bizflow.bizflow.entity.Staff;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.repository.AuthRepository;
-import com.bizflow.bizflow.repository.BusinessRepository;
-import com.bizflow.bizflow.repository.StaffRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -33,18 +29,15 @@ public class AuthenticationService implements UserDetailsService {
     static final String DUPLICATE_ACCOUNT_MESSAGE = "An account with these details already exists";
 
     private AuthRepository authRepository;
-    private StaffRepository staffRepository;
-    private BusinessRepository businessRepository;
+    private BusinessRegistration businessRegistration;
     private PasswordEncoder passwordEncoder;
     private RoleService roleService;
 
     @Autowired
-    public AuthenticationService(AuthRepository authRepository, StaffRepository staffRepository,
-                                 BusinessRepository businessRepository, PasswordEncoder passwordEncoder,
-                                 RoleService roleService) {
+    public AuthenticationService(AuthRepository authRepository, BusinessRegistration businessRegistration,
+                                 PasswordEncoder passwordEncoder, RoleService roleService) {
         this.authRepository = authRepository;
-        this.staffRepository = staffRepository;
-        this.businessRepository = businessRepository;
+        this.businessRegistration = businessRegistration;
         this.passwordEncoder = passwordEncoder;
         this.roleService = roleService;
     }
@@ -53,16 +46,13 @@ public class AuthenticationService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(@NonNull String username) throws UsernameNotFoundException {
         User bizFlowUser = findActiveUserByEmail(username);
-        return org.springframework.security.core.userdetails.User
-                .builder()
-                .username(bizFlowUser.getEmail())
-                .password(bizFlowUser.getPassword())
-                .authorities(RoleService.roleNames(bizFlowUser).stream()
-                        .map(role -> new SimpleGrantedAuthority(role.name())).toList())
-                .accountLocked(bizFlowUser.getAccountLocked())
-                .disabled(!bizFlowUser.getEnabled())
-                .accountExpired(!bizFlowUser.getEnabled())
-                .build();
+        var roles = RoleService.roleNames(bizFlowUser);
+        var authorities = roles.stream().map(role -> new SimpleGrantedAuthority(role.name())).toList();
+        var details = org.springframework.security.core.userdetails.User.builder();
+        details.username(bizFlowUser.getEmail()).password(bizFlowUser.getPassword());
+        details.authorities(authorities).accountLocked(bizFlowUser.getAccountLocked());
+        boolean disabled = !bizFlowUser.getEnabled();
+        return details.disabled(disabled).accountExpired(disabled).build();
     }
 
     /**
@@ -78,9 +68,10 @@ public class AuthenticationService implements UserDetailsService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, DUPLICATE_ACCOUNT_MESSAGE);
             }
 
+            String hash = passwordEncoder.encode(userSignUp.password());
             User user = User.builder()
                     .email(userSignUp.email())
-                    .password(passwordEncoder.encode(userSignUp.password()))
+                    .password(hash)
                     .accountLocked(false)
                     .enabled(true)
                     .build();
@@ -104,33 +95,18 @@ public class AuthenticationService implements UserDetailsService {
     @Transactional(propagation = Propagation.MANDATORY)
     public User registerUser(User user, String firstName, String lastName) {
         User saved = authRepository.save(user);
-        Business business = saveBusiness();
-        saveStaff(firstName, lastName, saved.getId(), business.getId());
+        businessRegistration.createMembership(saved.getId(), firstName, lastName);
         roleService.assignDefaultRole(saved);
         return saved;
     }
 
-    private Business saveBusiness() {
-        Business business = Business.builder()
-                .name("Business "+System.currentTimeMillis()).build();
-        return businessRepository.save(business);
-    }
-
-    private void saveStaff(String firstName, String lastName, Long userId, Long businessId) {
-        Staff staff = Staff.builder()
-                .firstName(firstName)
-                .lastName(lastName)
-                .userId(userId)
-                .build();
-        staff.setBusinessId(businessId);
-        staffRepository.save(staff);
-    }
-
     // Users created through Google sign-in have no password until they set one, so they cannot log in with one.
     private User findActiveUserByEmail(String email) {
-        return authRepository.findUserByEmailAndEnabled(email, Boolean.TRUE)
-                .filter(user -> user.getPassword() != null)
-                .orElseThrow(()->new UsernameNotFoundException(
-                        String.format("No active user with email: %s was found", email)));
+        var activeUser = authRepository.findUserByEmailAndEnabled(email, Boolean.TRUE);
+        var passwordUser = activeUser.filter(user -> user.getPassword() != null);
+        if (passwordUser.isEmpty()) {
+            throw new UsernameNotFoundException("No active user with email: " + email + " was found");
+        }
+        return passwordUser.get();
     }
 }

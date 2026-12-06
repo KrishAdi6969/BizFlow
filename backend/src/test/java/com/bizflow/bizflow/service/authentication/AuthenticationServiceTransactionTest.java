@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.entity.Business;
 import com.bizflow.bizflow.entity.auth.User;
@@ -82,8 +82,8 @@ class AuthenticationServiceTransactionTest {
         @Bean
         AuthenticationService authenticationService(AuthRepository authRepository, StaffRepository staffRepository,
                                                     BusinessRepository businessRepository, RoleService roleService) {
-            return new AuthenticationService(authRepository, staffRepository, businessRepository,
-                    mock(PasswordEncoder.class), roleService);
+            var registration = new BusinessRegistration(businessRepository, staffRepository);
+            return new AuthenticationService(authRepository, registration, mock(PasswordEncoder.class), roleService);
         }
 
         @Bean

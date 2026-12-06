@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.entity.auth;
 
+import com.bizflow.bizflow.enums.RoleName;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -8,6 +9,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 import java.sql.Timestamp;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -51,4 +53,16 @@ public class User {
             inverseJoinColumns = @JoinColumn(name = "role_id"))
     @Builder.Default
     private Set<Role> roles = new HashSet<>();
+
+    public Set<RoleName> roleNames() {
+        EnumSet<RoleName> names = EnumSet.noneOf(RoleName.class);
+        for (Role role : getRoles()) {
+            names.add(role.getName());
+        }
+        return names;
+    }
+
+    public boolean hasRole(RoleName requested) {
+        return getRoles().stream().anyMatch(role -> role.matches(requested));
+    }
 }

@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
 
 import com.bizflow.bizflow.dto.EmailAndPasswordSignUp;
 import com.bizflow.bizflow.entity.Business;
@@ -58,8 +58,8 @@ class AuthenticationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AuthenticationService(
-                authRepository, staffRepository, businessRepository, passwordEncoder, roleService);
+        var registration = new BusinessRegistration(businessRepository, staffRepository);
+        service = new AuthenticationService(authRepository, registration, passwordEncoder, roleService);
     }
 
     // ------------------------------------------------------------------
