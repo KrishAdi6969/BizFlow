@@ -2,13 +2,18 @@ package com.bizflow.bizflow.controller;
 
 import com.bizflow.bizflow.dto.*;
 import com.bizflow.bizflow.enums.ExpenseCategory;
-import com.bizflow.bizflow.service.ExpenseService;
+import com.bizflow.bizflow.response.ErrorResponse;
+import com.bizflow.bizflow.service.expense.ExpenseService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.security.Principal;
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -16,6 +21,12 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ExpenseController {
     private final ExpenseService expenseService;
+
+    @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ErrorResponse> handleInvalidCategory() {
+        String message = "Category is required and must be INVENTORY, MAINTENANCE or OTHERS.";
+        return ResponseEntity.badRequest().body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message, Instant.now()));
+    }
 
     @PutMapping("/{category}/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

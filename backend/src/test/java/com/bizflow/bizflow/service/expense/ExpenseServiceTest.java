@@ -1,17 +1,17 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.expense;
 
 import com.bizflow.bizflow.dto.CreateInventoryExpenseRequest;
 import com.bizflow.bizflow.dto.CreateMaintenanceExpenseRequest;
 import com.bizflow.bizflow.dto.UpdateExpenseRequest;
 import com.bizflow.bizflow.entity.Equipment;
 import com.bizflow.bizflow.entity.Expense;
-import com.bizflow.bizflow.entity.InventoryItem;
+import com.bizflow.bizflow.dto.InventoryExpenseOption;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.enums.ExpenseCategory;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.EquipmentRepository;
 import com.bizflow.bizflow.repository.ExpenseRepository;
-import com.bizflow.bizflow.repository.InventoryItemRepository;
+import com.bizflow.bizflow.repository.InventoryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,26 +35,23 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class ExpenseServiceImplTest {
+class ExpenseServiceTest {
     private static final String EMAIL = "member@example.com";
     private static final long BUSINESS_ID = 7L;
     private static final long ITEM_ID = 12L;
     private static final LocalDate DATE = LocalDate.of(2026, 2, 15);
 
-    @Mock InventoryItemRepository inventory;
+    @Mock InventoryRepository inventory;
     @Mock ExpenseRepository expenses;
     @Mock AuthRepository auth;
     @Mock EquipmentRepository equipment;
-    @InjectMocks ExpenseServiceImpl service;
+    @InjectMocks ExpenseService service;
 
     @Test
     void createsInventoryExpenseWithRoundedTotal() {
         stubMember();
-        InventoryItem item = mock(InventoryItem.class);
-        when(item.getQuantity()).thenReturn(new BigDecimal("2.125"));
-        when(item.getId()).thenReturn(ITEM_ID);
-        when(item.getName()).thenReturn("Flour");
-        when(inventory.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item));
+        InventoryExpenseOption item = new InventoryExpenseOption(ITEM_ID, "Flour", new BigDecimal("2.125"));
+        when(inventory.findExpenseOption(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item));
         stubSave();
 
         var report = service.createInventory(EMAIL, new CreateInventoryExpenseRequest(ITEM_ID, new BigDecimal("2.50"), DATE));
@@ -85,7 +82,7 @@ class ExpenseServiceImplTest {
     @Test
     void rejectsMissingInventoryAndEquipment() {
         stubMember();
-        when(inventory.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
+        when(inventory.findExpenseOption(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
         when(equipment.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.empty());
 
         assertStatus(HttpStatus.NOT_FOUND, () -> service.createInventory(EMAIL,
@@ -118,9 +115,8 @@ class ExpenseServiceImplTest {
     @ValueSource(strings = {"0", "-1", "9999999999999.99"})
     void rejectsInvalidCalculatedTotals(String cost) {
         stubMember();
-        InventoryItem item = mock(InventoryItem.class);
-        when(item.getQuantity()).thenReturn(BigDecimal.valueOf(2));
-        when(inventory.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item));
+        InventoryExpenseOption item = new InventoryExpenseOption(ITEM_ID, "Flour", BigDecimal.valueOf(2));
+        when(inventory.findExpenseOption(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(item));
 
         assertStatus(HttpStatus.BAD_REQUEST, () -> service.createInventory(EMAIL,
                 new CreateInventoryExpenseRequest(ITEM_ID, new BigDecimal(cost), DATE)));
@@ -173,8 +169,8 @@ class ExpenseServiceImplTest {
         assertThat(service.months(EMAIL)).containsExactly("2026-03", "2026-02");
         assertThat(service.list(EMAIL, ExpenseCategory.OTHERS, null)).isEmpty();
         assertThat(service.list(EMAIL, ExpenseCategory.OTHERS, "2026-02")).isEmpty();
-        verify(expenses).findByBusinessIdAndCategoryOrderByExpenseDateDescIdDesc(BUSINESS_ID, ExpenseCategory.OTHERS);
-        verify(expenses).findByBusinessIdAndCategoryAndExpenseDateBetweenOrderByExpenseDateDescIdDesc(
+        verify(expenses).findNewest(BUSINESS_ID, ExpenseCategory.OTHERS);
+        verify(expenses).findDuring(
                 BUSINESS_ID, ExpenseCategory.OTHERS, DATE.withDayOfMonth(1), DATE.withDayOfMonth(28));
     }
 
@@ -191,7 +187,7 @@ class ExpenseServiceImplTest {
         when(auth.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
         assertThat(service.inventoryOptions(EMAIL)).isEmpty();
         assertThat(service.equipmentOptions(EMAIL)).isEmpty();
-        verify(inventory).findByBusinessIdOrderByNameAscIdAsc(BUSINESS_ID);
+        verify(inventory).findExpenseOptions(BUSINESS_ID);
         verify(equipment).findByBusinessIdOrderByCreatedAtDescIdDesc(BUSINESS_ID);
     }
 

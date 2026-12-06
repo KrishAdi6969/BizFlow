@@ -5,10 +5,9 @@ import com.bizflow.bizflow.dto.CreateMaintenanceExpenseRequest;
 import com.bizflow.bizflow.dto.CreateOtherExpenseRequest;
 import com.bizflow.bizflow.dto.UpdateExpenseRequest;
 import com.bizflow.bizflow.enums.ExpenseCategory;
-import com.bizflow.bizflow.exception.handler.ExpenseExceptionHandler;
-import com.bizflow.bizflow.exception.handler.OtherExpenseExceptionHandler;
-import com.bizflow.bizflow.service.ExpenseService;
-import com.bizflow.bizflow.service.OtherExpenseService;
+import com.bizflow.bizflow.exception.handler.ExpenseAndEquipmentExceptionHandler;
+import com.bizflow.bizflow.service.expense.ExpenseService;
+import com.bizflow.bizflow.service.expense.OtherExpenseService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,7 +42,7 @@ class ExpenseControllerTest {
         expenses = mock(ExpenseService.class);
         otherExpenses = mock(OtherExpenseService.class);
         mvc = MockMvcBuilders.standaloneSetup(new ExpenseController(expenses), new OtherExpenseController(otherExpenses))
-                .setControllerAdvice(new ExpenseExceptionHandler(), new OtherExpenseExceptionHandler()).build();
+                .setControllerAdvice(new ExpenseAndEquipmentExceptionHandler()).build();
     }
 
     @Test
@@ -116,9 +115,13 @@ class ExpenseControllerTest {
         mvc.perform(get(PATH).principal(MEMBER).param("category", "UNKNOWN"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("Category")));
         mvc.perform(post(PATH + "/inventory").principal(MEMBER).contentType(MediaType.APPLICATION_JSON).content("{"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("valid JSON")));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Provide valid JSON with the required expense fields, numeric amounts and dates in YYYY-MM-DD format."));
         mvc.perform(post(PATH + "/others").principal(MEMBER).contentType(MediaType.APPLICATION_JSON).content("{"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message", containsString("valid JSON")));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Provide valid JSON with name, description, numeric amount and expenseDate in YYYY-MM-DD format."));
         verifyNoInteractions(expenses, otherExpenses);
     }
 
