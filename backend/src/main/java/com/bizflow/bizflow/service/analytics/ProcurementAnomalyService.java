@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.dto.AnomalyReview;
 import com.bizflow.bizflow.dto.ProcurementAnomaly;
@@ -8,7 +8,6 @@ import com.bizflow.bizflow.dto.ReviewAnomalyRequest;
 import com.bizflow.bizflow.repository.AnomalyReviewRepository;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.StockTransactionRepository;
-import com.bizflow.bizflow.service.ProcurementAnomalyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,17 +25,21 @@ import java.util.Set;
  * Finds purchases (stock receipts with a unit cost) that differ significantly from the business's purchasing
  * history, using {@link ProcurementAnomalyDetector}, and keeps the managers' reviews of them as audit history.
  */
-@Service
+@Service("procurementAnomalyServiceImpl")
 @RequiredArgsConstructor
-public class ProcurementAnomalyServiceImpl implements ProcurementAnomalyService {
+public class ProcurementAnomalyService {
     /** Same limit as procurement spending: about two years. */
     static final int MAX_RANGE_DAYS = 731;
+
+    private static final Comparator<ProcurementAnomaly> NEWEST_FIRST =
+            Comparator.comparing(ProcurementAnomaly::date)
+                    .thenComparing(ProcurementAnomaly::transactionId)
+                    .reversed();
 
     private final StockTransactionRepository transactionRepository;
     private final AnomalyReviewRepository reviewRepository;
     private final AuthRepository authRepository;
 
-    @Override
     @Transactional(readOnly = true)
     public ProcurementAnomalyReport anomalies(String email, LocalDate start, LocalDate end) {
         long businessId = requireBusinessId(email);
@@ -44,27 +47,26 @@ public class ProcurementAnomalyServiceImpl implements ProcurementAnomalyService 
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start date must be on or before the end date.");
         }
         if (ChronoUnit.DAYS.between(start, end) + 1 > MAX_RANGE_DAYS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Date range cannot be longer than " + MAX_RANGE_DAYS + " days.");
+            String message = "Date range cannot be longer than " + MAX_RANGE_DAYS + " days.";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
-        List<PurchaseRecord> purchases = transactionRepository.findPurchaseRecords(businessId, null,
-                start.minusDays(ProcurementAnomalyDetector.LOOKBACK_DAYS), end);
+        LocalDate historyStart = start.minusDays(ProcurementAnomalyDetector.LOOKBACK_DAYS);
+        List<PurchaseRecord> purchases = transactionRepository.findPurchaseRecords(businessId, null, historyStart, end);
         Set<Long> reviewed = reviewRepository.findReviewedTransactionIds(businessId, start, end);
-        List<ProcurementAnomaly> anomalies = ProcurementAnomalyDetector.detect(purchases, start, end).stream()
-                .filter(a -> !reviewed.contains(a.transactionId()))
-                .sorted(Comparator.comparing(ProcurementAnomaly::date)
-                        .thenComparing(ProcurementAnomaly::transactionId).reversed())
-                .toList();
+        var detected = ProcurementAnomalyDetector.detect(purchases, start, end);
+        var unreviewed = detected.stream().filter(anomaly -> !reviewed.contains(anomaly.transactionId()));
+        List<ProcurementAnomaly> anomalies = unreviewed.sorted(NEWEST_FIRST).toList();
         return new ProcurementAnomalyReport(start, end, anomalies);
     }
 
-    @Override
     @Transactional
     public AnomalyReview review(String email, long transactionId, ReviewAnomalyRequest request) {
         long businessId = requireBusinessId(email);
-        long userId = authRepository.findUserIdByEmailAndBusinessId(email, businessId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "No membership was found for this business."));
+        var membership = authRepository.findUserIdByEmailAndBusinessId(email, businessId);
+        if (membership.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No membership was found for this business.");
+        }
+        long userId = membership.get();
         if (reviewRepository.existsByTransactionId(businessId, transactionId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This anomaly has already been reviewed.");
         }
@@ -72,31 +74,29 @@ public class ProcurementAnomalyServiceImpl implements ProcurementAnomalyService 
         ProcurementAnomaly anomaly = findAnomaly(businessId, transactionId);
 
         String note = request.note() == null || request.note().isBlank() ? null : request.note().trim();
-        AnomalyReview review = new AnomalyReview(null, anomaly.transactionId(), anomaly.itemName(), anomaly.unit(),
-                anomaly.supplier(), anomaly.purchaser(), anomaly.date(), anomaly.quantity(), anomaly.unitCost(),
-                anomaly.amount(), anomaly.types(), anomaly.reasons(), request.outcome(), note, null,
-                Instant.now().truncatedTo(ChronoUnit.MICROS));
+        Instant reviewedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        AnomalyReview review = AnomalyReview.capture(anomaly, request.outcome(), note, reviewedAt);
         long id = reviewRepository.insert(businessId, userId, review);
         return reviewRepository.findById(id);
     }
 
-    @Override
     @Transactional(readOnly = true)
     public List<AnomalyReview> reviews(String email) {
         return reviewRepository.findByBusinessId(requireBusinessId(email));
     }
 
     private ProcurementAnomaly findAnomaly(long businessId, long transactionId) {
-        PurchaseRecord purchase = transactionRepository.findPurchaseRecord(businessId, transactionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Purchase not found."));
-        LocalDate date = purchase.date();
-        List<PurchaseRecord> history = transactionRepository.findPurchaseRecords(businessId, purchase.itemId(),
-                date.minusDays(ProcurementAnomalyDetector.LOOKBACK_DAYS), date);
-        return ProcurementAnomalyDetector.detect(history, date, date).stream()
-                .filter(a -> a.transactionId().equals(transactionId))
-                .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "This purchase is not flagged as an anomaly."));
+        int lookbackDays = ProcurementAnomalyDetector.LOOKBACK_DAYS;
+        var history = transactionRepository.findPurchaseHistory(businessId, transactionId, lookbackDays);
+        var receiptHistory = history.orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Purchase not found."));
+        LocalDate date = receiptHistory.targetDate();
+        var flagged = ProcurementAnomalyDetector.detect(receiptHistory.purchases(), date, date);
+        var matchingAnomaly = flagged.stream().filter(a -> a.transactionId().equals(transactionId)).findFirst();
+        if (matchingAnomaly.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This purchase is not flagged as an anomaly.");
+        }
+        return matchingAnomaly.get();
     }
 
     private long requireBusinessId(String email) {

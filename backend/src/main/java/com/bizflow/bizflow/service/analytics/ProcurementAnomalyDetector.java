@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.dto.ProcurementAnomaly;
 import com.bizflow.bizflow.dto.PurchaseRecord;
@@ -11,9 +11,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -24,9 +22,9 @@ import java.util.function.Function;
  * "typical" value is the median of those earlier purchases, so one past outlier does not hide the next. A purchase
  * is flagged when, compared with the typical earlier purchase:
  * <ul>
- *     <li>its quantity is at least {@link #QUANTITY_FACTOR} times as large ({@link AnomalyType#HIGH_QUANTITY}),</li>
- *     <li>it cost at least {@link #SPEND_FACTOR} times as much ({@link AnomalyType#HIGH_SPEND}), or</li>
- *     <li>its unit cost is at least {@link #PRICE_FACTOR} times as high ({@link AnomalyType#PRICE_INCREASE}).</li>
+ *     <li>its quantity is at least twice as large ({@link AnomalyType#HIGH_QUANTITY}),</li>
+ *     <li>it cost at least twice as much ({@link AnomalyType#HIGH_SPEND}), or</li>
+ *     <li>its unit cost is at least 1.25 times as high ({@link AnomalyType#PRICE_INCREASE}).</li>
  * </ul>
  * These need at least {@value #MIN_HISTORY} earlier purchases: with fewer there is no pattern to differ from.
  * A purchase is also flagged as a {@link AnomalyType#POSSIBLE_DUPLICATE} when an earlier receipt on the same day
@@ -35,10 +33,17 @@ import java.util.function.Function;
 final class ProcurementAnomalyDetector {
     static final int LOOKBACK_DAYS = 365;
     static final int MIN_HISTORY = 3;
-    static final BigDecimal QUANTITY_FACTOR = new BigDecimal("2");
-    static final BigDecimal SPEND_FACTOR = new BigDecimal("2");
-    static final BigDecimal PRICE_FACTOR = new BigDecimal("1.25");
-    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final Comparator<PurchaseRecord> ORDERED_BY_RECEIPT =
+            Comparator.comparing(PurchaseRecord::date).thenComparing(PurchaseRecord::transactionId);
+    private static final String DUPLICATE_REASON =
+            "Same supplier, quantity and unit cost as another receipt of this item on the same "
+                    + "day; it may have been entered twice.";
+    private static final BigDecimal PERCENT_MULTIPLIER = BigDecimal.valueOf(100);
+    private static final int MEDIAN_PAIR_SIZE = 2;
+    private static final int MEDIAN_SCALE = 3;
+    private static final int DISPLAY_RATIO_SCALE = 1;
+    private static final int QUANTITY_SCALE = 3;
+    private static final int CURRENCY_SCALE = 2;
 
     private ProcurementAnomalyDetector() {
     }
@@ -50,7 +55,7 @@ final class ProcurementAnomalyDetector {
      */
     static List<ProcurementAnomaly> detect(List<PurchaseRecord> purchases, LocalDate start, LocalDate end) {
         List<PurchaseRecord> ordered = purchases.stream()
-                .sorted(Comparator.comparing(PurchaseRecord::date).thenComparing(PurchaseRecord::transactionId))
+                .sorted(ORDERED_BY_RECEIPT)
                 .toList();
         Map<Long, List<PurchaseRecord>> earlierByItem = new HashMap<>();
         List<ProcurementAnomaly> anomalies = new ArrayList<>();
@@ -75,90 +80,70 @@ final class ProcurementAnomalyDetector {
             String basis = " (median of the " + history.size() + " purchases of this item in the previous year).";
 
             BigDecimal typicalQuantity = median(history, PurchaseRecord::quantity);
-            if (exceeds(purchase.quantity(), typicalQuantity, QUANTITY_FACTOR)) {
+            if (AnomalyType.HIGH_QUANTITY.meetsThreshold(purchase.quantity(), typicalQuantity)) {
                 types.add(AnomalyType.HIGH_QUANTITY);
-                reasons.add("Quantity " + quantity(purchase.quantity()) + unit + " is "
-                        + times(purchase.quantity(), typicalQuantity) + " the usual "
-                        + quantity(typicalQuantity) + unit + basis);
+                String actual = quantity(purchase.quantity()) + unit;
+                String ratio = times(purchase.quantity(), typicalQuantity);
+                String usual = quantity(typicalQuantity) + unit;
+                reasons.add("Quantity " + actual + " is " + ratio + " the usual " + usual + basis);
             }
 
             BigDecimal typicalAmount = median(history, PurchaseRecord::amount);
-            if (exceeds(purchase.amount(), typicalAmount, SPEND_FACTOR)) {
+            if (AnomalyType.HIGH_SPEND.meetsThreshold(purchase.amount(), typicalAmount)) {
                 types.add(AnomalyType.HIGH_SPEND);
-                reasons.add("Spend of " + money(purchase.amount()) + " is "
-                        + times(purchase.amount(), typicalAmount) + " the usual " + money(typicalAmount) + basis);
+                String actual = money(purchase.amount());
+                String ratio = times(purchase.amount(), typicalAmount);
+                String usual = money(typicalAmount);
+                reasons.add("Spend of " + actual + " is " + ratio + " the usual " + usual + basis);
             }
 
             BigDecimal typicalCost = median(history, PurchaseRecord::unitCost);
-            if (exceeds(purchase.unitCost(), typicalCost, PRICE_FACTOR)) {
+            if (AnomalyType.PRICE_INCREASE.meetsThreshold(purchase.unitCost(), typicalCost)) {
                 types.add(AnomalyType.PRICE_INCREASE);
-                reasons.add("Unit cost of " + money(purchase.unitCost()) + " is "
-                        + percentAbove(purchase.unitCost(), typicalCost) + " above the usual "
-                        + money(typicalCost) + basis);
+                String actual = money(purchase.unitCost());
+                String increase = percentAbove(purchase.unitCost(), typicalCost);
+                String usual = money(typicalCost);
+                reasons.add("Unit cost of " + actual + " is " + increase + " above the usual " + usual + basis);
             }
         }
 
-        history.stream()
-                .filter(p -> isDuplicate(p, purchase))
-                .findFirst()
-                .ifPresent(duplicate -> {
-                    types.add(AnomalyType.POSSIBLE_DUPLICATE);
-                    reasons.add("Same supplier, quantity and unit cost as another receipt of this item on the same "
-                            + "day; it may have been entered twice.");
-                });
+        if (history.stream().anyMatch(earlier -> earlier.matchesReceiptDetails(purchase))) {
+            types.add(AnomalyType.POSSIBLE_DUPLICATE);
+            reasons.add(DUPLICATE_REASON);
+        }
 
         if (types.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new ProcurementAnomaly(purchase.transactionId(), purchase.itemId(),
-                purchase.itemName(), purchase.unit(), blankToNull(purchase.supplier()), purchase.purchaser(),
-                purchase.date(), purchase.quantity(), purchase.unitCost(), purchase.amount(),
-                List.copyOf(types), List.copyOf(reasons)));
-    }
-
-    private static boolean isDuplicate(PurchaseRecord earlier, PurchaseRecord purchase) {
-        return earlier.date().equals(purchase.date())
-                && Objects.equals(normalize(earlier.supplier()), normalize(purchase.supplier()))
-                && earlier.quantity().compareTo(purchase.quantity()) == 0
-                && earlier.unitCost().compareTo(purchase.unitCost()) == 0;
-    }
-
-    /** True when {@code value} is at least {@code factor} times a positive {@code typical}. */
-    private static boolean exceeds(BigDecimal value, BigDecimal typical, BigDecimal factor) {
-        return typical.signum() > 0 && value.compareTo(typical.multiply(factor)) >= 0;
+        return Optional.of(ProcurementAnomaly.flagged(purchase, types, reasons));
     }
 
     static BigDecimal median(List<PurchaseRecord> purchases, Function<PurchaseRecord, BigDecimal> value) {
         List<BigDecimal> sorted = purchases.stream().map(value).sorted().toList();
-        int middle = sorted.size() / 2;
-        if (sorted.size() % 2 == 1) {
+        int middle = sorted.size() / MEDIAN_PAIR_SIZE;
+        if (sorted.size() % MEDIAN_PAIR_SIZE != 0) {
             return sorted.get(middle);
         }
-        return sorted.get(middle - 1).add(sorted.get(middle)).divide(BigDecimal.valueOf(2), 3, RoundingMode.HALF_UP);
+        BigDecimal middleSum = sorted.get(middle - 1).add(sorted.get(middle));
+        return middleSum.divide(BigDecimal.TWO, MEDIAN_SCALE, RoundingMode.HALF_UP);
     }
 
     private static String times(BigDecimal value, BigDecimal typical) {
-        return value.divide(typical, 1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "×";
+        return value.divide(typical, DISPLAY_RATIO_SCALE, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "×";
     }
 
     private static String percentAbove(BigDecimal value, BigDecimal typical) {
-        return value.subtract(typical).multiply(HUNDRED).divide(typical, 0, RoundingMode.HALF_UP).toPlainString()
-                + "%";
+        BigDecimal difference = value.subtract(typical).multiply(PERCENT_MULTIPLIER);
+        BigDecimal percentage = difference.divide(typical, 0, RoundingMode.HALF_UP);
+        return percentage.toPlainString() + "%";
     }
 
     private static String quantity(BigDecimal value) {
-        return value.setScale(3, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+        return value.setScale(QUANTITY_SCALE, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     private static String money(BigDecimal value) {
-        return "$" + value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return "$" + value.setScale(CURRENCY_SCALE, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
-    }
 }
