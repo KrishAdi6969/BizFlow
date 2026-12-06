@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.controller.AnalysisExportController;
 import com.bizflow.bizflow.dto.AnomalyReview;
@@ -100,8 +100,8 @@ class AnalysisExportTest {
     void longPdfRepeatsTableHeadersAndKeepsTheLastRow() throws Exception {
         var section = new AnalysisExportWriter.Section("Supplier comparison");
         for (int index = 1; index <= 55; index++) {
-            section.add("Supplier", 7L, "Flour", "Supplier " + index, END,
-                    "Daily weighted unit price", PRICE, "per kg");
+            var source = new AnalysisExportWriter.RowSource("Supplier", 7L, "Flour", "Supplier " + index, END);
+            section.add(source, "Daily weighted unit price", PRICE, "per kg");
         }
 
         try (var pdf = Loader.loadPDF(AnalysisExportWriter.pdf(START, END, List.of(section)))) {

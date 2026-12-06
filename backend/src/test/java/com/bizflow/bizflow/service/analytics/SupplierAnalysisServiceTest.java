@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.analytics;
 
 import com.bizflow.bizflow.entity.Inventory;
 import com.bizflow.bizflow.entity.StockTransaction;
