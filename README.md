@@ -12,6 +12,7 @@ BizFlow is a full-stack mobile business management platform built for CSCI 5308 
 - [Test-Driven Development (TDD) Evidence](#test-driven-development-tdd-evidence)
 - [Design Principles & Software Quality Metrics](#design-principles--software-quality-metrics)
 - [Code Smell Analysis Reports](#code-smell-analysis-reports)
+- [AI Usage Disclosure](#ai-usage-disclosure)
 
 ---
 
@@ -274,4 +275,12 @@ The following remaining tool findings were intentionally left unrefactored after
 | `knip` | Unused `devDependencies` (3) | `@babel/preset-env`, `@babel/runtime`, `react-native-dotenv` in `frontend/package.json` | False positive (Toolchain) | Required by the React Native / Babel / Metro build pipeline (`babel.config.js` conditionally loads `react-native-dotenv` when `NODE_ENV !== 'test'`). |
 | `knip` | Unlisted dependency (2) | `@env` in `authService.ts` and `googleSignIn.ts` | False positive (Virtual module) | `@env` is a virtual module injected at compile time by `react-native-dotenv` (and mocked in `jest.setup.js` for unit tests), not an npm package. |
 
-> **Note for Rubric Submission:** Place the DesigniteJava CSV reports (`ArchitectureSmells.csv`, `DesignSmells.csv`, `ImplementationSmells.csv`) and TypeScript smell CSV reports (`TSArchitectureSmells.csv`, `TSDesignSmells.csv`, `TSImplementationSmells.csv`)—each with an added `Justification` column explaining unrefactored instances—in `docs/code-quality/` and link them here prior to final submission.
+---
+
+## AI Usage Disclosure
+
+Portions of this project were developed with the assistance of generative AI coding tools, including **Google Antigravity (Gemini)**, **Claude Code**, and **ChatGPT Codex**.
+
+- **Scope of Assistance:** Across the project lifecycle, AI tools were used to assist with feature implementation and debugging, UI refactoring, shared component extraction and code smell remediation (`jscpd`, `knip`, `eslint`, `DesigniteJava`), unit test scaffolding, rebase conflict resolution, and documentation drafting.
+- **Attribution Note:** Per-commit `Co-Authored-By:` trailers and merge request disclosure notes were used inconsistently through development. Because of this, this section serves as the project-wide disclosure covering all AI-assisted contributions in the repository.
+- **Human Review & Verification:** All architectural decisions, requirements alignment, code reviews, and merge approvals were conducted by the project authors. All AI-assisted changes were reviewed by team members, verified against automated test and lint suites (Maven/JUnit, Jest, ESLint, TypeScript), and tested locally / on Android emulators prior to merging. The authors take full responsibility for all code and documentation in this repository.
