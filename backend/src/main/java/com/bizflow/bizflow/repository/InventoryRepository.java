@@ -1,5 +1,6 @@
 package com.bizflow.bizflow.repository;
 
+import com.bizflow.bizflow.dto.InventoryExpenseOption;
 import com.bizflow.bizflow.dto.ItemOption;
 import com.bizflow.bizflow.entity.Inventory;
 import jakarta.persistence.LockModeType;
@@ -43,6 +44,20 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     Slice<ItemOption> findOptions(@Param("businessId") Long businessId, @Param("pattern") String pattern,
                                  Pageable pageable);
 
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.InventoryExpenseOption(i.id, i.name, i.quantity)
+        FROM Inventory i WHERE i.businessId = :businessId
+        ORDER BY i.name, i.id
+        """)
+    List<InventoryExpenseOption> findExpenseOptions(@Param("businessId") Long businessId);
+
+    @Query("""
+        SELECT new com.bizflow.bizflow.dto.InventoryExpenseOption(i.id, i.name, i.quantity)
+        FROM Inventory i WHERE i.id = :id AND i.businessId = :businessId
+        """)
+    Optional<InventoryExpenseOption> findExpenseOption(
+            @Param("id") Long id, @Param("businessId") Long businessId);
+
     Optional<Inventory> findByIdAndBusinessId(Long id, Long businessId);
 
     /** Row-locks the item so concurrent stock movements apply one after another instead of overwriting each other. */
@@ -50,12 +65,21 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @Query("SELECT i FROM Inventory i WHERE i.id = :id AND i.businessId = :businessId")
     Optional<Inventory> findForUpdate(@Param("id") Long id, @Param("businessId") Long businessId);
 
-    // An item is identified by its name, pack size (SKU) and unit; the SKU alone repeats across items
-    boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCase(Long businessId, String name, String sku,
-                                                                       String unit);
+    record ItemIdentity(String name, String sku, String unit) {}
 
-    boolean existsByBusinessIdAndNameIgnoreCaseAndSkuAndUnitIgnoreCaseAndIdNot(Long businessId, String name, String sku,
-                                                                               String unit, Long id);
+    /** An item is identified by its name, pack size (SKU) and unit within a business. */
+    @Query("""
+        SELECT CASE WHEN COUNT(i) > 0 THEN true ELSE false END
+        FROM Inventory i
+        WHERE i.businessId IS NOT DISTINCT FROM :businessId
+          AND UPPER(i.name) IS NOT DISTINCT FROM UPPER(:#{#identity.name()})
+          AND i.sku IS NOT DISTINCT FROM :#{#identity.sku()}
+          AND UPPER(i.unit) IS NOT DISTINCT FROM UPPER(:#{#identity.unit()})
+          AND (:excludedId IS NULL OR i.id <> :excludedId)
+        """)
+    boolean existsMatchingIdentity(@Param("businessId") Long businessId,
+                                   @Param("identity") ItemIdentity identity,
+                                   @Param("excludedId") Long excludedId);
 
     /** Every item of the business, alphabetical. */
     List<Inventory> findByBusinessIdOrderByNameAsc(Long businessId);
