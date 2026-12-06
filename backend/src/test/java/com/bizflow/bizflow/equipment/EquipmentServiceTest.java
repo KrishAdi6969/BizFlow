@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.equipment;
 
 import com.bizflow.bizflow.dto.CreateEquipmentRequest;
 import com.bizflow.bizflow.entity.Equipment;
@@ -23,16 +23,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class EquipmentServiceImplTest {
+class EquipmentServiceTest {
     private static final String EMAIL = "owner@example.com";
     private static final Instant CREATED_AT = Instant.parse("2026-10-20T12:00:00Z");
     @Mock EquipmentRepository equipmentRepository;
     @Mock AuthRepository authRepository;
-    private EquipmentServiceImpl service;
+    private EquipmentService service;
 
     @BeforeEach
     void setUp() {
-        service = new EquipmentServiceImpl(equipmentRepository, authRepository);
+        service = new EquipmentService(equipmentRepository, authRepository);
     }
 
     @Test

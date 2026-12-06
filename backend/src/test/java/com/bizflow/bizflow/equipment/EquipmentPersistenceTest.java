@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.equipment;
 
 import com.bizflow.bizflow.dto.CreateEquipmentRequest;
 import com.bizflow.bizflow.entity.Business;

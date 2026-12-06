@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.equipment;
 
+import com.bizflow.bizflow.service.expense.ExpenseService;
 import com.bizflow.bizflow.dto.CreateMaintenanceExpenseRequest;
 import com.bizflow.bizflow.dto.UpdateExpenseRequest;
 import com.bizflow.bizflow.dto.UpdateRepairDateRequest;
@@ -10,7 +11,7 @@ import com.bizflow.bizflow.enums.ExpenseCategory;
 import com.bizflow.bizflow.repository.AuthRepository;
 import com.bizflow.bizflow.repository.EquipmentRepository;
 import com.bizflow.bizflow.repository.ExpenseRepository;
-import com.bizflow.bizflow.repository.InventoryItemRepository;
+import com.bizflow.bizflow.repository.InventoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,15 +44,15 @@ class RepairDateTest {
     @Mock EquipmentRepository equipmentRepository;
     @Mock AuthRepository authRepository;
     @Mock ExpenseRepository expenseRepository;
-    @Mock InventoryItemRepository inventoryRepository;
-    private EquipmentServiceImpl equipmentService;
-    private ExpenseServiceImpl expenseService;
+    @Mock InventoryRepository inventoryRepository;
+    private EquipmentService equipmentService;
+    private ExpenseService expenseService;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        equipmentService = new EquipmentServiceImpl(equipmentRepository, authRepository, clock);
-        expenseService = new ExpenseServiceImpl(inventoryRepository, expenseRepository, authRepository, equipmentRepository);
+        equipmentService = new EquipmentService(equipmentRepository, authRepository, clock);
+        expenseService = new ExpenseService(inventoryRepository, expenseRepository, authRepository, equipmentRepository);
         when(authRepository.findBusinessIdByUserEmail(EMAIL)).thenReturn(BUSINESS_ID);
     }
 
