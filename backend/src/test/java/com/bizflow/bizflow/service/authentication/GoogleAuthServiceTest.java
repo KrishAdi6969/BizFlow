@@ -1,4 +1,8 @@
-package com.bizflow.bizflow.service;
+package com.bizflow.bizflow.service.authentication;
+
+import com.bizflow.bizflow.integration.google.GoogleUser;
+
+import com.bizflow.bizflow.integration.google.GoogleIdTokenVerifier;
 
 import com.bizflow.bizflow.dto.AuthTokenResponse;
 import com.bizflow.bizflow.entity.auth.Role;
@@ -50,8 +54,8 @@ class GoogleAuthServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
-        service = new GoogleAuthService(googleIdTokenVerifier, authRepository, authenticationService,
-                authorizationService, transactionManager);
+        var accountSignIn = new GoogleAccountSignIn(authRepository, authenticationService, authorizationService);
+        service = new GoogleAuthService(googleIdTokenVerifier, accountSignIn, transactionManager);
     }
 
     // ------------------------------------------------------------------
