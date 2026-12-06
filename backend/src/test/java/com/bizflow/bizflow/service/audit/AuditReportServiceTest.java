@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.audit;
 
 import com.bizflow.bizflow.dto.CreateManualAuditReportRequest;
 import com.bizflow.bizflow.repository.AuditReportRepository;
@@ -30,13 +30,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class AuditReportServiceImplTest {
+class AuditReportServiceTest {
     private static final String EMAIL = "member@example.com";
     private static final long BUSINESS_ID = 7L;
     private static final long USER_ID = 4L;
     @Mock AuthRepository auth;
     @Mock AuditReportRepository reports;
-    @InjectMocks AuditReportServiceImpl service;
+    @InjectMocks AuditReportService service;
 
     @Test
     void uploadsARealPdfAndPreservesItsOriginalBytes() throws IOException {

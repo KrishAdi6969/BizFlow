@@ -3,7 +3,7 @@ package com.bizflow.bizflow.controller;
 import com.bizflow.bizflow.dto.AuditReportSummary;
 import com.bizflow.bizflow.dto.CreateManualAuditReportRequest;
 import com.bizflow.bizflow.exception.handler.BizFlowExceptionHandler;
-import com.bizflow.bizflow.service.AuditReportService;
+import com.bizflow.bizflow.service.audit.AuditReportService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

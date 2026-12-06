@@ -1,4 +1,4 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.audit;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,10 +1,9 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.audit;
 
 import com.bizflow.bizflow.dto.AuditReportSummary;
 import com.bizflow.bizflow.dto.CreateManualAuditReportRequest;
 import com.bizflow.bizflow.repository.AuditReportRepository;
 import com.bizflow.bizflow.repository.AuthRepository;
-import com.bizflow.bizflow.service.AuditReportService;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -16,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -23,24 +23,24 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-@Service
+@Service("auditReportServiceImpl")
 @RequiredArgsConstructor
-public class AuditReportServiceImpl implements AuditReportService {
-    private static final String PDF_SOURCE = "pdf";
-    private static final String MANUAL_SOURCE = "manual";
+public class AuditReportService {
+    private static final int AMOUNT_SCALE = 2;
+
+    private static final String PDF_EXTENSION = ".pdf";
+    private static final int FILENAME_MAX_LENGTH = 255;
     /** Audit details are on the first pages; this bounds the work for very long uploads. */
     private static final int MAX_EXTRACTED_PAGES = 20;
     private final AuthRepository authRepository;
     private final AuditReportRepository auditReportRepository;
 
-    @Override
     @Transactional(readOnly = true)
     public List<AuditReportSummary> list(String email, long businessId) {
         requireMember(email, businessId);
         return auditReportRepository.findByBusinessId(businessId);
     }
 
-    @Override
     @Transactional
     public AuditReportSummary upload(String email, long businessId, MultipartFile file) {
         long userId = requireMember(email, businessId);
@@ -48,25 +48,28 @@ public class AuditReportServiceImpl implements AuditReportService {
         byte[] contents = readBytes(file);
         AuditPdfFieldExtractor.Fields fields = AuditPdfFieldExtractor.extract(readText(contents));
         // The title printed in the PDF, if any; otherwise the filename without ".pdf"
-        String title = fields.title() != null ? fields.title() : filename.substring(0, filename.length() - 4);
-        AuditReportSummary report = new AuditReportSummary(newId(), title, PDF_SOURCE, filename, now(),
-                fields.auditDate(), fields.auditor(), fields.findings(), fields.amount());
+        String title = fields.title() != null ? fields.title() : filename.substring(0, filename.length() - PDF_EXTENSION.length());
+        String reportId = newId();
+        Instant uploadedAt = now();
+        AuditReportSummary report = fields.uploaded(reportId, title, filename, uploadedAt);
         auditReportRepository.insert(report, businessId, userId, contents);
         return report;
     }
 
-    @Override
     @Transactional
     public AuditReportSummary createManual(String email, long businessId, CreateManualAuditReportRequest request) {
         long userId = requireMember(email, businessId);
-        AuditReportSummary report = new AuditReportSummary(newId(), request.title(), MANUAL_SOURCE, null, now(),
-                request.auditDate(), request.auditor(), request.findings(),
-                request.amount() == null ? null : request.amount().setScale(2, RoundingMode.UNNECESSARY));
+        String reportId = newId();
+        Instant createdAt = now();
+        BigDecimal amount = request.amount();
+        if (amount != null) {
+            amount = amount.setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY);
+        }
+        AuditReportSummary report = AuditReportSummary.manual(reportId, createdAt, request, amount);
         auditReportRepository.insert(report, businessId, userId);
         return report;
     }
 
-    @Override
     @Transactional
     public void delete(String email, long businessId, String id) {
         requireMember(email, businessId);
@@ -85,9 +88,11 @@ public class AuditReportServiceImpl implements AuditReportService {
     }
 
     private long requireMember(String email, long businessId) {
-        return authRepository.findUserIdByEmailAndBusinessId(email, businessId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
-                        "No membership was found for this business."));
+        var membership = authRepository.findUserIdByEmailAndBusinessId(email, businessId);
+        if (membership.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No membership was found for this business.");
+        }
+        return membership.get();
     }
 
     private String pdfFilename(String originalFilename) {
@@ -97,13 +102,18 @@ public class AuditReportServiceImpl implements AuditReportService {
 
         String path = originalFilename.replace('\\', '/');
         String filename = path.substring(path.lastIndexOf('/') + 1).strip();
-        if (filename.length() <= 4 || filename.length() > 255
-                || !filename.toLowerCase(Locale.ROOT).endsWith(".pdf")
-                || filename.substring(0, filename.length() - 4).isBlank()
-                || filename.codePoints().anyMatch(Character::isISOControl)) {
+        boolean hasPdfExtension = filename.toLowerCase(Locale.ROOT).endsWith(PDF_EXTENSION);
+        boolean validLength = filename.length() > PDF_EXTENSION.length() && filename.length() <= FILENAME_MAX_LENGTH;
+        boolean validName = validLength && hasPdfExtension;
+        if (!validName || containsInvalidFilenameCharacters(filename)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid PDF filename is required.");
         }
         return filename;
+    }
+
+    private boolean containsInvalidFilenameCharacters(String filename) {
+        String stem = filename.substring(0, filename.length() - PDF_EXTENSION.length());
+        return stem.isBlank() || filename.codePoints().anyMatch(Character::isISOControl);
     }
 
     private byte[] readBytes(MultipartFile file) {

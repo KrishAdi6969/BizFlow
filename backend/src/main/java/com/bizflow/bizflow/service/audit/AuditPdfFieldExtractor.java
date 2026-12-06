@@ -1,7 +1,10 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.audit;
+
+import com.bizflow.bizflow.dto.AuditReportSummary;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -9,10 +12,11 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,16 +31,38 @@ final class AuditPdfFieldExtractor {
 
     /** Fields as they appear on the manual entry form, with the same length limits. */
     record Fields(String title, LocalDate auditDate, String auditor, String findings, BigDecimal amount) {
-    }
-
-    private enum Field { TITLE, AUDIT_DATE, AUDITOR, FINDINGS, AMOUNT }
-
-    private record Label(Field field, String text) {
+        AuditReportSummary uploaded(String id, String title, String filename, Instant createdAt) {
+            return new AuditReportSummary(id, title, "pdf", filename, createdAt, auditDate, auditor, findings, amount);
+        }
     }
 
     private static final int TITLE_MAX = 100;
     private static final int AUDITOR_MAX = 100;
     private static final int FINDINGS_MAX = 2000;
+
+    private record Field<T>(Function<String, T> parser, boolean multiline, List<String> names) {
+        T read(Map<Field<?>, String> raw) {
+            return parser.apply(raw.get(this));
+        }
+    }
+
+    private static final Field<String> TITLE = new Field<>(text -> limit(text, TITLE_MAX), false,
+            List.of("report title", "audit title", "report name", "title"));
+    private static final Field<LocalDate> AUDIT_DATE = new Field<>(AuditPdfFieldExtractor::parseDate, false,
+            List.of("audit date", "date of audit", "date"));
+    private static final Field<String> AUDITOR = new Field<>(text -> limit(text, AUDITOR_MAX), false,
+            List.of("auditor name", "auditor's name", "audited by", "auditor"));
+    private static final Field<String> FINDINGS = new Field<>(text -> limit(text, FINDINGS_MAX), true,
+            List.of("audit findings", "summary of findings", "findings", "observations"));
+    private static final Field<BigDecimal> AMOUNT_FIELD = new Field<>(AuditPdfFieldExtractor::parseAmount, false,
+            List.of("total amount", "audit amount", "amount", "total"));
+
+    private record Label(Field<?> field, String text) {
+    }
+
+    // Manual entries and extracted amounts share the DECIMAL(15,2) storage limit.
+    private static final int AMOUNT_SCALE = 2;
+    private static final int AMOUNT_INTEGER_DIGITS = 13;
 
     /** Longest first, so "Audit date" wins over "Date" and "Total amount" over "Total". */
     private static final List<Label> LABELS = labels();
@@ -57,42 +83,47 @@ final class AuditPdfFieldExtractor {
     }
 
     static Fields extract(String text) {
-        Map<Field, String> raw = new EnumMap<>(Field.class);
+        Map<Field<?>, String> raw = new HashMap<>();
         String[] lines = text == null ? new String[0] : text.split("\\R");
         for (int i = 0; i < lines.length; i++) {
             LabelMatch match = matchLabel(lines[i]);
-            if (match == null || raw.containsKey(match.field())) {
-                continue;
-            }
-            List<String> value = new ArrayList<>();
-            if (!match.rest().isBlank()) {
-                value.add(match.rest().strip());
-            }
-            // A label alone on its line takes its value from the following lines; findings may span several
-            int j = i + 1;
-            while (j < lines.length && matchLabel(lines[j]) == null && !isOtherLabel(lines[j])
-                    && (value.isEmpty() || match.field() == Field.FINDINGS)) {
-                if (!lines[j].isBlank()) {
-                    value.add(lines[j].strip());
-                } else if (!value.isEmpty()) {
-                    break;
+            if (match != null && !raw.containsKey(match.field())) {
+                String value = readValue(lines, i + 1, match);
+                if (!value.isEmpty()) {
+                    raw.put(match.field(), value);
                 }
-                j++;
-            }
-            if (!value.isEmpty()) {
-                raw.put(match.field(), String.join(match.field() == Field.FINDINGS ? "\n" : " ", value));
             }
         }
 
-        return new Fields(
-                limit(raw.get(Field.TITLE), TITLE_MAX),
-                parseDate(raw.get(Field.AUDIT_DATE)),
-                limit(raw.get(Field.AUDITOR), AUDITOR_MAX),
-                limit(raw.get(Field.FINDINGS), FINDINGS_MAX),
-                parseAmount(raw.get(Field.AMOUNT)));
+        String title = TITLE.read(raw);
+        LocalDate date = AUDIT_DATE.read(raw);
+        String auditor = AUDITOR.read(raw);
+        String findings = FINDINGS.read(raw);
+        BigDecimal amount = AMOUNT_FIELD.read(raw);
+        return new Fields(title, date, auditor, findings, amount);
     }
 
-    private record LabelMatch(Field field, String rest) {
+    private static String readValue(String[] lines, int start, LabelMatch match) {
+        List<String> value = new ArrayList<>();
+        if (!match.rest().isBlank()) {
+            value.add(match.rest().strip());
+        }
+        boolean multiline = match.field().multiline();
+        for (int i = start; i < lines.length && (value.isEmpty() || multiline); i++) {
+            String line = lines[i];
+            if (matchLabel(line) != null || isOtherLabel(line)) {
+                break;
+            }
+            if (!line.isBlank()) {
+                value.add(line.strip());
+            } else if (!value.isEmpty()) {
+                break;
+            }
+        }
+        return String.join(multiline ? "\n" : " ", value);
+    }
+
+    private record LabelMatch(Field<?> field, String rest) {
     }
 
     /**
@@ -111,7 +142,7 @@ final class AuditPdfFieldExtractor {
                 return new LabelMatch(label.field(), "");
             }
             char separator = rest.charAt(0);
-            if (separator == ':' || separator == '-' || separator == '–' || separator == '—') {
+            if (":-\u2013\u2014".indexOf(separator) >= 0) {
                 return new LabelMatch(label.field(), rest.substring(1));
             }
         }
@@ -131,7 +162,7 @@ final class AuditPdfFieldExtractor {
             try {
                 return LocalDate.parse(cleaned, format);
             } catch (DateTimeParseException ignored) {
-                // try the next format
+                continue;
             }
         }
         return null;
@@ -146,9 +177,9 @@ final class AuditPdfFieldExtractor {
         if (!matcher.find()) {
             return null;
         }
-        BigDecimal amount = new BigDecimal(matcher.group().replace(",", "")).setScale(2, RoundingMode.HALF_UP);
-        // DECIMAL(15,2), as for manual entries
-        return amount.precision() - amount.scale() > 13 ? null : amount;
+        String digits = matcher.group().replace(",", "");
+        BigDecimal amount = new BigDecimal(digits).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP);
+        return amount.precision() - amount.scale() > AMOUNT_INTEGER_DIGITS ? null : amount;
     }
 
     private static String limit(String value, int max) {
@@ -160,19 +191,17 @@ final class AuditPdfFieldExtractor {
     }
 
     private static DateTimeFormatter date(String pattern) {
-        return new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern)
-                .toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
+        var builder = new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern);
+        return builder.toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
     }
 
     private static List<Label> labels() {
-        Map<Field, List<String>> names = Map.of(
-                Field.TITLE, List.of("report title", "audit title", "report name", "title"),
-                Field.AUDIT_DATE, List.of("audit date", "date of audit", "date"),
-                Field.AUDITOR, List.of("auditor name", "auditor's name", "audited by", "auditor"),
-                Field.FINDINGS, List.of("audit findings", "summary of findings", "findings", "observations"),
-                Field.AMOUNT, List.of("total amount", "audit amount", "amount", "total"));
         List<Label> labels = new ArrayList<>();
-        names.forEach((field, texts) -> texts.forEach(text -> labels.add(new Label(field, text))));
+        for (Field<?> field : List.of(TITLE, AUDIT_DATE, AUDITOR, FINDINGS, AMOUNT_FIELD)) {
+            for (String name : field.names()) {
+                labels.add(new Label(field, name));
+            }
+        }
         labels.sort(Comparator.comparingInt((Label label) -> label.text().length()).reversed());
         return List.copyOf(labels);
     }
