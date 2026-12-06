@@ -26,4 +26,8 @@ public record ItemConsumption(
         BigDecimal turnover,
         boolean top
 ) {
+    public ItemConsumption markTop() {
+        return new ItemConsumption(itemId, name, unit, total, perWeek, previousTotal, changePercent,
+                averageOnHand, turnover, true);
+    }
 }
