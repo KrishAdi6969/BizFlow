@@ -14,7 +14,7 @@ import com.bizflow.bizflow.entity.Staff;
 import com.bizflow.bizflow.entity.auth.User;
 import com.bizflow.bizflow.enums.AdjustmentReason;
 import com.bizflow.bizflow.enums.RemovalReason;
-import com.bizflow.bizflow.service.StockService;
+import com.bizflow.bizflow.service.inventory.StockService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -179,13 +179,13 @@ class ConsumptionQueryPersistenceTest {
         receiveQuantity(salt, "10", LocalDate.of(2026, 10, 6));
 
         Map<Long, BigDecimal> averages = repository.averageOnHand(businessId, null, from, to).stream()
-                .collect(Collectors.toMap(ItemAverageStock::getItemId, ItemAverageStock::getAverageOnHand));
+                .collect(Collectors.toMap(ItemAverageStock::itemId, ItemAverageStock::averageOnHand));
 
         assertThat(averages.get(sugar.getId())).isEqualByComparingTo("75");
         assertThat(averages.get(rice.getId())).isEqualByComparingTo("40");
         assertThat(averages.get(salt.getId())).isEqualByComparingTo("5");
         assertThat(repository.averageOnHand(businessId, rice.getId(), from, to))
-                .extracting(ItemAverageStock::getItemId).containsExactly(rice.getId());
+                .extracting(ItemAverageStock::itemId).containsExactly(rice.getId());
     }
 
     @Test

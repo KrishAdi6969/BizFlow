@@ -1,5 +1,6 @@
-package com.bizflow.bizflow.service.impl;
+package com.bizflow.bizflow.service.analytics;
 
+import com.bizflow.bizflow.service.analytics.ConsumptionAnalysisService.Selection;
 import com.bizflow.bizflow.dto.ConsumptionPoint;
 import com.bizflow.bizflow.dto.ConsumptionReport;
 import com.bizflow.bizflow.dto.DailyConsumption;
@@ -36,7 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class ConsumptionAnalysisServiceImplTest {
+class ConsumptionAnalysisServiceTest {
     private static final String EMAIL = "manager@example.com";
     private static final long BUSINESS = 7L;
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 25);
@@ -49,7 +50,7 @@ class ConsumptionAnalysisServiceImplTest {
     private StockTransactionRepository transactions;
     private InventoryRepository inventory;
     private AuthRepository auth;
-    private ConsumptionAnalysisServiceImpl service;
+    private ConsumptionAnalysisService service;
 
     @BeforeEach
     void setUp() {
@@ -61,7 +62,7 @@ class ConsumptionAnalysisServiceImplTest {
         when(transactions.dailyConsumed(any(), any(), any(), any())).thenReturn(List.of());
         when(transactions.averageOnHand(any(), any(), any(), any())).thenReturn(List.of());
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        service = new ConsumptionAnalysisServiceImpl(transactions, inventory, auth, clock);
+        service = new ConsumptionAnalysisService(transactions, inventory, auth, clock);
     }
 
     // ------------------------------------------------------------------
@@ -70,55 +71,55 @@ class ConsumptionAnalysisServiceImplTest {
 
     @Test
     void consumption_Should_Return401_When_NotSignedIn() {
-        assertStatus(() -> service.consumption(null, FROM, TO, null, ConsumptionGrouping.DAY), HttpStatus.UNAUTHORIZED);
+        assertStatus(() -> service.consumption(null, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)), HttpStatus.UNAUTHORIZED);
     }
 
     @Test
     void consumption_Should_Return403_When_UserHasNoBusiness() {
         when(auth.findBusinessIdByUserEmail("loner@example.com")).thenReturn(null);
-        assertStatus(() -> service.consumption("loner@example.com", FROM, TO, null, ConsumptionGrouping.DAY),
+        assertStatus(() -> service.consumption("loner@example.com", new Selection(FROM, TO, null, ConsumptionGrouping.DAY)),
                 HttpStatus.FORBIDDEN);
     }
 
     @Test
     void consumption_Should_Return400_When_DatesMissing() {
-        assertStatus(() -> service.consumption(EMAIL, null, TO, null, ConsumptionGrouping.DAY), HttpStatus.BAD_REQUEST);
-        assertStatus(() -> service.consumption(EMAIL, FROM, null, null, ConsumptionGrouping.DAY), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.consumption(EMAIL, new Selection(null, TO, null, ConsumptionGrouping.DAY)), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.consumption(EMAIL, new Selection(FROM, null, null, ConsumptionGrouping.DAY)), HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void consumption_Should_Return400_When_FromIsAfterTo() {
-        assertStatus(() -> service.consumption(EMAIL, TO, FROM, null, ConsumptionGrouping.DAY), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.consumption(EMAIL, new Selection(TO, FROM, null, ConsumptionGrouping.DAY)), HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void consumption_Should_Return400_When_RangeEndsInTheFuture() {
-        assertStatus(() -> service.consumption(EMAIL, FROM, TODAY.plusDays(1), null, ConsumptionGrouping.DAY),
+        assertStatus(() -> service.consumption(EMAIL, new Selection(FROM, TODAY.plusDays(1), null, ConsumptionGrouping.DAY)),
                 HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void consumption_Should_AllowARangeEndingToday() {
-        assertThat(service.consumption(EMAIL, FROM, TODAY, null, ConsumptionGrouping.DAY).to()).isEqualTo(TODAY);
+        assertThat(service.consumption(EMAIL, new Selection(FROM, TODAY, null, ConsumptionGrouping.DAY)).to()).isEqualTo(TODAY);
     }
 
     @Test
     void consumption_Should_Return400_When_RangeIsLongerThan366Days() {
-        assertStatus(() -> service.consumption(EMAIL, TODAY.minusDays(366), TODAY, null, ConsumptionGrouping.MONTH),
+        assertStatus(() -> service.consumption(EMAIL, new Selection(TODAY.minusDays(366), TODAY, null, ConsumptionGrouping.MONTH)),
                 HttpStatus.BAD_REQUEST);
-        assertThat(service.consumption(EMAIL, TODAY.minusDays(365), TODAY, null, ConsumptionGrouping.MONTH))
+        assertThat(service.consumption(EMAIL, new Selection(TODAY.minusDays(365), TODAY, null, ConsumptionGrouping.MONTH)))
                 .isNotNull();
     }
 
     @Test
     void consumption_Should_Return404_When_ItemBelongsToAnotherBusiness() {
         when(inventory.findByIdAndBusinessId(99L, BUSINESS)).thenReturn(Optional.empty());
-        assertStatus(() -> service.consumption(EMAIL, FROM, TO, 99L, ConsumptionGrouping.DAY), HttpStatus.NOT_FOUND);
+        assertStatus(() -> service.consumption(EMAIL, new Selection(FROM, TO, 99L, ConsumptionGrouping.DAY)), HttpStatus.NOT_FOUND);
     }
 
     @Test
     void consumption_Should_DefaultToWeeklyBuckets_When_NoGroupingGiven() {
-        assertThat(service.consumption(EMAIL, FROM, TO, null, null).groupBy()).isEqualTo(ConsumptionGrouping.WEEK);
+        assertThat(service.consumption(EMAIL, new Selection(FROM, TO, null, null)).groupBy()).isEqualTo(ConsumptionGrouping.WEEK);
     }
 
     // ------------------------------------------------------------------
@@ -127,7 +128,7 @@ class ConsumptionAnalysisServiceImplTest {
 
     @Test
     void consumption_Should_ReportThePreviousPeriodOfTheSameLength() {
-        ConsumptionReport report = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY);
+        ConsumptionReport report = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY));
 
         assertThat(report.from()).isEqualTo(FROM);
         assertThat(report.to()).isEqualTo(TO);
@@ -140,7 +141,7 @@ class ConsumptionAnalysisServiceImplTest {
         current(total(1L, "Flour", "kg", "28"));
         previous(total(1L, "Flour", "kg", "20"));
 
-        ItemConsumption flour = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+        ItemConsumption flour = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).items().get(0);
 
         assertThat(flour.itemId()).isEqualTo(1L);
         assertThat(flour.name()).isEqualTo("Flour");
@@ -158,7 +159,7 @@ class ConsumptionAnalysisServiceImplTest {
                 .thenReturn(List.of(total(1L, "Flour", "kg", "10")));
 
         // 10 kg over 3 days = 23.333... per week
-        ItemConsumption flour = service.consumption(EMAIL, FROM, to, null, ConsumptionGrouping.DAY)
+        ItemConsumption flour = service.consumption(EMAIL, new Selection(FROM, to, null, ConsumptionGrouping.DAY))
                 .items().get(0);
 
         assertThat(flour.perWeek()).isEqualByComparingTo("23.33");
@@ -168,7 +169,7 @@ class ConsumptionAnalysisServiceImplTest {
     void consumption_Should_LeaveChangeEmpty_When_NothingWasConsumedInThePreviousPeriod() {
         current(total(1L, "Flour", "kg", "28"));
 
-        ItemConsumption flour = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+        ItemConsumption flour = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).items().get(0);
 
         assertThat(flour.previousTotal()).isEqualByComparingTo("0");
         assertThat(flour.changePercent()).isNull();
@@ -178,7 +179,7 @@ class ConsumptionAnalysisServiceImplTest {
     void consumption_Should_IncludeItemsOnlyConsumedInThePreviousPeriod() {
         previous(total(2L, "Sugar", "kg", "5"));
 
-        ItemConsumption sugar = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+        ItemConsumption sugar = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).items().get(0);
 
         assertThat(sugar.name()).isEqualTo("Sugar");
         assertThat(sugar.total()).isEqualByComparingTo("0");
@@ -196,7 +197,7 @@ class ConsumptionAnalysisServiceImplTest {
         current(total(1L, "Flour", "kg", "28"));
         stock(average(1L, "14"));
 
-        ItemConsumption flour = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+        ItemConsumption flour = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).items().get(0);
 
         assertThat(flour.averageOnHand()).isEqualByComparingTo("14.00");
         assertThat(flour.turnover()).isEqualByComparingTo("2.00");
@@ -206,7 +207,7 @@ class ConsumptionAnalysisServiceImplTest {
     void consumption_Should_LeaveTurnoverEmpty_When_ThereWasNoStockOnHand() {
         current(total(1L, "Flour", "kg", "28"));
 
-        ItemConsumption flour = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items().get(0);
+        ItemConsumption flour = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).items().get(0);
 
         assertThat(flour.averageOnHand()).isEqualByComparingTo("0");
         assertThat(flour.turnover()).isNull();
@@ -221,7 +222,7 @@ class ConsumptionAnalysisServiceImplTest {
                 total(5L, "Napkins", "pack", "2"));  // 2 / 4    = 0.50
         stock(average(1L, "14"), average(2L, "2"), average(3L, "500"), average(5L, "4"));
 
-        List<ItemConsumption> items = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).items();
+        List<ItemConsumption> items = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).items();
 
         assertThat(items).extracting(ItemConsumption::name)
                 .containsExactly("Olive oil", "Flour", "Napkins", "Salt", "Yeast");
@@ -238,7 +239,7 @@ class ConsumptionAnalysisServiceImplTest {
         }
         when(transactions.sumConsumedByItem(BUSINESS, null, FROM, TO)).thenReturn(many);
 
-        ConsumptionReport report = service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY);
+        ConsumptionReport report = service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY));
 
         assertThat(report.items()).hasSize(50);
         assertThat(report.itemCount()).isEqualTo(60);
@@ -298,7 +299,7 @@ class ConsumptionAnalysisServiceImplTest {
     void consumption_Should_ReturnTheItemWithZeros_When_SelectedItemHasNoConsumption() {
         givenItem(1L, "Flour", "kg");
 
-        ConsumptionReport report = service.consumption(EMAIL, FROM, TO, 1L, ConsumptionGrouping.DAY);
+        ConsumptionReport report = service.consumption(EMAIL, new Selection(FROM, TO, 1L, ConsumptionGrouping.DAY));
 
         assertThat(report.items()).hasSize(1);
         ItemConsumption flour = report.items().get(0);
@@ -312,7 +313,7 @@ class ConsumptionAnalysisServiceImplTest {
     void consumption_Should_LeaveSeriesEmpty_When_NoItemSelected() {
         current(total(1L, "Flour", "kg", "28"));
 
-        assertThat(service.consumption(EMAIL, FROM, TO, null, ConsumptionGrouping.DAY).series()).isEmpty();
+        assertThat(service.consumption(EMAIL, new Selection(FROM, TO, null, ConsumptionGrouping.DAY)).series()).isEmpty();
     }
 
     @Test
@@ -322,7 +323,7 @@ class ConsumptionAnalysisServiceImplTest {
                 new DailyConsumption(LocalDate.of(2026, 11, 3), new BigDecimal("4")),
                 new DailyConsumption(LocalDate.of(2026, 11, 14), new BigDecimal("2.5"))));
 
-        List<ConsumptionPoint> series = service.consumption(EMAIL, FROM, TO, 1L, ConsumptionGrouping.DAY).series();
+        List<ConsumptionPoint> series = service.consumption(EMAIL, new Selection(FROM, TO, 1L, ConsumptionGrouping.DAY)).series();
 
         assertThat(series).hasSize(14);
         assertThat(series.get(0).start()).isEqualTo(FROM);
@@ -341,7 +342,7 @@ class ConsumptionAnalysisServiceImplTest {
                 new DailyConsumption(LocalDate.of(2026, 11, 8), new BigDecimal("3")),   // Sunday
                 new DailyConsumption(LocalDate.of(2026, 11, 13), new BigDecimal("4"))));
 
-        List<ConsumptionPoint> series = service.consumption(EMAIL, FROM, TO, 1L, ConsumptionGrouping.WEEK).series();
+        List<ConsumptionPoint> series = service.consumption(EMAIL, new Selection(FROM, TO, 1L, ConsumptionGrouping.WEEK)).series();
 
         assertThat(series).containsExactly(
                 point("2026-11-01", "2026-11-01", "1"),
@@ -356,7 +357,7 @@ class ConsumptionAnalysisServiceImplTest {
         when(transactions.dailyConsumed(BUSINESS, 1L, from, TO)).thenReturn(List.of(
                 new DailyConsumption(LocalDate.of(2026, 10, 20), new BigDecimal("7"))));
 
-        List<ConsumptionPoint> series = service.consumption(EMAIL, from, TO, 1L, ConsumptionGrouping.MONTH).series();
+        List<ConsumptionPoint> series = service.consumption(EMAIL, new Selection(from, TO, 1L, ConsumptionGrouping.MONTH)).series();
 
         assertThat(series).containsExactly(
                 point("2026-10-15", "2026-10-31", "7"),
@@ -378,17 +379,7 @@ class ConsumptionAnalysisServiceImplTest {
     }
 
     private static ItemAverageStock average(Long itemId, String quantity) {
-        return new ItemAverageStock() {
-            @Override
-            public Long getItemId() {
-                return itemId;
-            }
-
-            @Override
-            public BigDecimal getAverageOnHand() {
-                return new BigDecimal(quantity);
-            }
-        };
+        return new ItemAverageStock(itemId, new BigDecimal(quantity));
     }
 
     private void givenItem(Long id, String name, String unit) {
