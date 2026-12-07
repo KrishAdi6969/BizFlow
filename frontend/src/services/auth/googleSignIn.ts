@@ -8,7 +8,7 @@ import {
 } from '@react-native-google-signin/google-signin';
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '@env';
 
-const GOOGLE_NOT_CONFIGURED_MESSAGE = "Google sign-in isn't configured yet.";
+export const GOOGLE_NOT_CONFIGURED_MESSAGE = "Google sign-in isn't configured yet.";
 export const GOOGLE_SIGN_IN_FAILED_MESSAGE = 'Google sign-in failed. Please try again.';
 
 /** What the native Google account picker hands back on success. */
@@ -28,7 +28,7 @@ let configured = false;
  * needs its own client ID. The backend's GOOGLE_CLIENT_IDS must contain both, because
  * ID tokens issued on iOS may carry the iOS client ID as their audience.
  */
-function isGoogleSignInConfigured(): boolean {
+export function isGoogleSignInConfigured(): boolean {
   return Boolean(webClientId) && (Platform.OS !== 'ios' || Boolean(iosClientId));
 }
 

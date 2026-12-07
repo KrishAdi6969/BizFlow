@@ -9,6 +9,7 @@ The endpoints are documented with OpenAPI: once the app is running, open **http:
 ## Table of Contents
 
 - [Running the application](#running-the-application)
+- [Build an executable JAR](#build-an-executable-jar)
 - [Running tests](#running-tests)
 - [Google sign-in](#google-sign-in)
 - [Receiving emails locally with Mailpit](#receiving-emails-locally-with-mailpit)
@@ -24,51 +25,69 @@ The endpoints are documented with OpenAPI: once the app is running, open **http:
 | :--- | :--- | :--- | :--- | :--- |
 | **JDK** | **21** *(required; Lombok is incompatible with JDK 27+)* | `brew install openjdk@21` (macOS) / `sudo apt install openjdk-21-jdk` (Ubuntu) | Download Temurin 21 from [Adoptium](https://adoptium.net/) | `java -version` |
 | **MySQL / MariaDB** | **MySQL 8.x** or **MariaDB** on `localhost:3306` | `brew install mysql && brew services start mysql` (macOS) / `sudo apt install mysql-server` (Ubuntu) | [MySQL Installer](https://dev.mysql.com/downloads/installer/) or [MariaDB](https://mariadb.org/download/) | `mysql --version` |
-| **Docker & Compose** | Latest *(for Mailpit & server deployment)* | `brew install --cask docker` (macOS) / [Docker Engine](https://docs.docker.com/engine/install/) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `docker --version && docker compose version` |
+| **Docker & Compose** | Compose v2 *(for containerized Mailpit and VM deployment)* | `brew install --cask docker` (macOS) / [Docker Engine](https://docs.docker.com/engine/install/) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `docker --version && docker compose version` |
 
-Maven does not need to be installed separately: use the bundled wrapper (`./mvnw` on macOS/Linux, `.\mvnw.cmd` on Windows).
+Use the bundled Maven wrapper. It downloads the pinned Maven distribution and project dependencies on the first build. Set `JAVA_HOME` to the JDK 21 directory and verify the Java version with `./mvnw -v` on macOS/Linux or `.\mvnw.cmd -v` in PowerShell. Docker Desktop includes Compose. On a Linux VM with Docker Engine, install the Compose plugin and verify both with `docker version` and `docker compose version`. [Docker Compose installation](https://docs.docker.com/compose/install/)
 
-### 2. Configure the database
+### 2. Configure the database and JWT signing
 
-The connection settings are at the bottom of `src/main/resources/application.properties`:
-
-```properties
-database.url=localhost:3306
-database.name=biz_flow
-database.username=your_username
-database.password=your_password
-```
-
-The `biz_flow` database is created automatically if it does not exist, and Liquibase migrations run automatically on startup against either MySQL 8 or MariaDB. If your database password is different, don't edit the file (it is shared through git). Override the setting with an environment variable instead:
+Start MySQL or MariaDB. For a local install, copy the repository-root environment template from the repository root.
 
 ```bash
-# macOS / Linux
-export DATABASE_USERNAME=root
-export DATABASE_PASSWORD=your-mysql-password
+cp .env.example .env
 ```
 
 ```powershell
-# Windows PowerShell
-$env:DATABASE_USERNAME = "root"
-$env:DATABASE_PASSWORD = "your-mysql-password"
+Copy-Item .env.example .env
 ```
 
-Any property can be overridden the same way: upper-case it and replace `.` and `-` with `_` (e.g. `database.username` → `DATABASE_USERNAME`).
+In the root `.env`, set `DATABASE_URL` to `host:port` (local default `localhost:3306`), `DATABASE_NAME` to the schema name (local default `biz_flow`), and `DATABASE_USERNAME` and `DATABASE_PASSWORD` to your database credentials. The database user needs permission to apply Liquibase migrations in that schema. If the schema is provisioned by your school, use the assigned schema and credentials. On a fresh local installation, the JDBC connection can create the schema if the account has permission.
+
+Set `JWT_SECRET` to a Base64-encoded random key. Generate one with either command and paste the result into `.env`.
+
+```bash
+openssl rand 64 | openssl base64 -A
+```
+
+```powershell
+$key = New-Object byte[] 64
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($key)
+$rng.Dispose()
+[Convert]::ToBase64String($key)
+```
+
+Spring Boot loads `.env` from the working directory or its parent. Environment variables can also supply these settings. Keep environment files with credentials out of Git.
 
 ### 3. Start the app
 
-From the `backend` folder (ensure `JAVA_HOME` points to JDK 21):
+Run from `backend/`.
 
 ```bash
-./mvnw spring-boot:run          # macOS / Linux
-.\mvnw.cmd spring-boot:run      # Windows
+./mvnw spring-boot:run
 ```
 
-The API runs on **http://localhost:9090**, and Swagger UI on **http://localhost:9090/swagger-ui.html**.
+```powershell
+.\mvnw.cmd spring-boot:run
+```
 
-To build an executable JAR instead:
+Once startup and Liquibase migrations finish, open Swagger UI at **http://localhost:9090/swagger-ui.html** or request the OpenAPI document.
+
+```bash
+curl --fail http://localhost:9090/v3/api-docs
+```
+
+### Build an executable JAR
+
+Run from `backend/` to package the app. Configure the database and JWT signing before starting the JAR. Use the [test commands](#running-tests) to validate the build against a dedicated test database. The package command creates `target/bizflow-0.0.1-SNAPSHOT.jar`.
+
 ```bash
 ./mvnw clean package -DskipTests
+java -jar target/bizflow-0.0.1-SNAPSHOT.jar
+```
+
+```powershell
+.\mvnw.cmd clean package -DskipTests
 java -jar target/bizflow-0.0.1-SNAPSHOT.jar
 ```
 
@@ -78,18 +97,32 @@ java -jar target/bizflow-0.0.1-SNAPSHOT.jar
 | :--- | :--- |
 | `Access denied for user 'root'@'localhost'` | Wrong database password; set `DATABASE_PASSWORD` (step 2) |
 | `Communications link failure` | MySQL / MariaDB is not running or not on port 3306 |
+| Missing `JWT_SECRET` or an invalid signing key | Set a valid Base64 key in the root `.env` or the launch environment |
 | `Port 9090 was already in use` | Another instance is running; stop it, or start with `SERVER_PORT=9091` |
-| `Validation Failed: ... changesets check sum changed` | A migration you already ran was edited. On a local dev database only, drop it (`DROP DATABASE biz_flow;`) and restart |
+| `Validation Failed: ... changesets check sum changed` | Confirm you are using the expected branch and schema. For disposable local data, point `DATABASE_NAME` at a fresh development schema and restart |
 | `Fatal error compiling: ... EndPosTable` | Default `java` is JDK 27+; set `JAVA_HOME` to JDK 21 |
 
 ---
 
 ## Running tests
 
-Ensure MySQL / MariaDB is running locally (integration tests run Liquibase against `biz_flow_test` by default) and `DATABASE_PASSWORD` matches your local root password:
+Run from `backend/` with MySQL or MariaDB running. Use a dedicated test schema and give the test account permission to apply Liquibase migrations. The test configuration uses environment variables, so export the database credentials and a Base64 test signing key before running Maven. The examples use a local database server.
 
 ```bash
-DATABASE_PASSWORD=your-mysql-password ./mvnw clean verify
+export DATABASE_NAME=biz_flow_test
+export DATABASE_USERNAME=your_test_user
+export DATABASE_PASSWORD=your_test_password
+export JWT_SECRET="$(openssl rand 64 | openssl base64 -A)"
+./mvnw clean verify
+```
+
+```powershell
+$env:DATABASE_NAME = "biz_flow_test"
+$env:DATABASE_USERNAME = "your_test_user"
+$env:DATABASE_PASSWORD = "your_test_password"
+# Set JWT_SECRET to a test key generated in the database and JWT setup step.
+$env:JWT_SECRET = "your_base64_test_signing_key"
+.\mvnw.cmd clean verify
 ```
 
 ---
@@ -167,7 +200,7 @@ spring.mail.host=localhost
 spring.mail.port=1025
 ```
 
-Mailpit needs no username or password. Emails are sent from `no-reply@bizflow.com` unless `app.mail.from` is set. If `spring.mail.host` is not set, the app still works but logs `Mail is not configured (spring.mail.host); password reset email was not sent`.
+Mailpit needs no username or password. Set `APP_MAIL_FROM` if you need to override the sender configured by the application. The local configuration points SMTP at Mailpit on port 1025.
 
 ### 3. Check it works
 
@@ -177,24 +210,52 @@ Trigger anything that sends an email, for example the forgotten-password request
 
 ## Deploying with Docker Compose
 
-On the Dalhousie VM (`~/bizflow`), create `.env.dev` and `.env.prod` from `.env.example` with the corresponding MariaDB/MySQL credentials, a Base64-encoded `JWT_SECRET`, and `GOOGLE_CLIENT_IDS` (see [Google sign-in](#google-sign-in)):
+The deployment script builds the backend JAR, copies it and the Docker build files to the Dalhousie VM, and starts only the selected Compose service. Use a Bash environment with JDK 21 and OpenSSH `ssh` and `scp`. Connect to the Dalhousie VPN and confirm that your VM account can run Docker and reach the database. Docker Engine and Compose run on the VM.
+
+### 1. Prepare the VM environment
+
+From the project root on your workstation, substitute your assigned SSH username and transfer the template. The script defaults to `csci5308-vm5.research.cs.dal.ca` and the `bizflow` directory under the SSH user's home directory.
 
 ```bash
-cp .env.example .env.dev
-cp .env.example .env.prod
+export VM_USER=your-vm-username
+export VM_HOST=csci5308-vm5.research.cs.dal.ca
+ssh "$VM_USER@$VM_HOST" 'mkdir -p ~/bizflow'
+scp .env.example "$VM_USER@$VM_HOST:bizflow/.env.example"
+ssh "$VM_USER@$VM_HOST"
+```
+
+On the VM, create only the files that are missing for the environments you use.
+
+```bash
+cd ~/bizflow
+umask 077
+test -f .env.dev || cp .env.example .env.dev
+test -f .env.prod || cp .env.example .env.prod
 chmod 600 .env.dev .env.prod
 ```
 
-From the **project root** on your machine (connected to the Dalhousie VPN), build the `.jar` and deploy to `dev` (`:9091`, default) or `prod` (`:9090`):
+Edit each environment file with its database host, schema and credentials, and generate a separate `JWT_SECRET` for each environment. Use distinct schemas for dev and prod. Set `GOOGLE_CLIENT_IDS` for Google sign-in and configure `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, and the appropriate SMTP credentials and TLS settings if password reset emails should be delivered. The containers use the VM's network, so `localhost` in database and SMTP settings refers to the VM.
+
+### 2. Build and deploy
+
+Exit the VM shell. From the workstation's project root, deploy the desired environment.
 
 ```bash
-./deploy.sh        # deploys to dev (:9091) by default
-./deploy.sh prod   # deploys to prod (:9090)
+./deploy.sh dev    # port 9091
+# ./deploy.sh prod # port 9090
 ```
 
-Check container status and logs on the VM:
+The script uses your SSH identity when available and otherwise allows interactive authentication. It packages with tests skipped during deployment. Use the [backend test instructions](#running-tests) to verify the build before deploying.
+
+### 3. Verify the deployment
+
+On the VM, check the matching service and request its OpenAPI document. These commands verify dev. For prod, use `bizflow-prod` and port `9090`.
 
 ```bash
-docker compose ps
-docker compose logs -f
+cd ~/bizflow
+docker compose ps bizflow-dev
+docker compose logs --tail=100 bizflow-dev
+curl --fail http://localhost:9091/v3/api-docs
 ```
+
+Set the mobile client's `BIZ_URL` to the deployed API address and port that the test device can reach. [Frontend environment configuration](../frontend/README.md#2-environment-configuration)

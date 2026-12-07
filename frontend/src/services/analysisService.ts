@@ -201,30 +201,30 @@ export const analysisService = {
               : num(supplier.latestUnitCost, INVALID_SUPPLIERS),
           latestReceiptDate: str(supplier.latestReceiptDate, INVALID_SUPPLIERS),
           quantityReceived: num(supplier.quantityReceived, INVALID_SUPPLIERS),
-          dailyPriceTrend: supplier.dailyPriceTrend.map(entry => {
-            if (!isObject(entry)) {
+          dailyPriceTrend: supplier.dailyPriceTrend.map(dailyPoint => {
+            if (!isObject(dailyPoint)) {
               throw new Error(INVALID_SUPPLIERS);
             }
-            const date = str(entry.date, INVALID_SUPPLIERS);
+            const date = str(dailyPoint.date, INVALID_SUPPLIERS);
             if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) {
               throw new Error(INVALID_SUPPLIERS);
             }
             return {
               date,
-              weightedUnitCost: num(entry.weightedUnitCost, INVALID_SUPPLIERS),
+              weightedUnitCost: num(dailyPoint.weightedUnitCost, INVALID_SUPPLIERS),
             };
           }),
-          priceTrend: supplier.priceTrend.map(entry => {
-            if (!isObject(entry)) {
+          priceTrend: supplier.priceTrend.map(monthlyPoint => {
+            if (!isObject(monthlyPoint)) {
               throw new Error(INVALID_SUPPLIERS);
             }
-            const monthStart = str(entry.monthStart, INVALID_SUPPLIERS);
+            const monthStart = str(monthlyPoint.monthStart, INVALID_SUPPLIERS);
             if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) {
               throw new Error(INVALID_SUPPLIERS);
             }
             return {
               monthStart,
-              weightedUnitCost: num(entry.weightedUnitCost, INVALID_SUPPLIERS),
+              weightedUnitCost: num(monthlyPoint.weightedUnitCost, INVALID_SUPPLIERS),
             };
           }),
         };

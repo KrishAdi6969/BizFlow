@@ -1,6 +1,6 @@
 import { API_BASE_URL } from './authService';
 
-const API_URL = API_BASE_URL;
+export const API_URL = API_BASE_URL;
 
 export type Auth = { token: string; businessId: number };
 
