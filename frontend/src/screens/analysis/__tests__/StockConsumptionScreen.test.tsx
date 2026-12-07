@@ -39,7 +39,7 @@ jest.mock('../../../services/analysisService', () => ({
 const consumption = jest.mocked(analysisService.consumption);
 const searchItems = jest.mocked(analysisService.searchItems);
 
-const TODAY = new Date(2026, 10, 25); // 25 Nov 2026; "Last 3 months" = 27 Aug – 25 Nov
+const TODAY = new Date(2026, 10, 25); // 25 Nov 2026; "Last 7 days" = 19 – 25 Nov, "Last 3 months" = 27 Aug – 25 Nov
 
 const ALL: ConsumptionReport = {
   from: '2026-08-27',
@@ -160,12 +160,12 @@ afterEach(async () => {
   await act(async () => tree?.unmount());
 });
 
-test('loads all items for the last 3 months by default', async () => {
+test('loads all items for the last 7 days by default', async () => {
   await render();
 
-  expect(lastQuery()).toEqual({ from: '2026-08-27', to: '2026-11-25', groupBy: 'WEEK' });
+  expect(lastQuery()).toEqual({ from: '2026-11-19', to: '2026-11-25', groupBy: 'DAY' });
   expect(itemPicker().props.valueLabel).toBe('All items');
-  expect(select('Period').props.value).toBe('3m');
+  expect(select('Period').props.value).toBe('7d');
 });
 
 test('searches items on the server for the picker, with "All items" pinned first', async () => {
@@ -225,7 +225,7 @@ test('shows usage over time for a selected item', async () => {
   await render();
   await chooseItem('Flour', '1');
 
-  expect(lastQuery()).toEqual({ from: '2026-08-27', to: '2026-11-25', itemId: 1, groupBy: 'WEEK' });
+  expect(lastQuery()).toEqual({ from: '2026-11-19', to: '2026-11-25', itemId: 1, groupBy: 'DAY' });
   const chart = tree.root.findByType(LineChart);
   expect(chart.props.data).toEqual([
     { key: '2026-08-27', label: 'Aug 27', value: 10 },
@@ -241,11 +241,11 @@ test('regroups a selected item by day, week or month', async () => {
 
   const chips = tree.root.findAllByType(FilterChip);
   expect(chips.map(c => c.props.title)).toEqual(['Day', 'Week', 'Month']);
-  expect(chips[1].props.selected).toBe(true);
+  expect(chips[0].props.selected).toBe(true);
 
-  await act(async () => chips[0].props.onPress());
+  await act(async () => chips[1].props.onPress());
 
-  expect(lastQuery()).toEqual(expect.objectContaining({ itemId: 1, groupBy: 'DAY' }));
+  expect(lastQuery()).toEqual(expect.objectContaining({ itemId: 1, groupBy: 'WEEK' }));
 });
 
 test('selects an item when its row is pressed', async () => {
@@ -268,9 +268,9 @@ test('compares with the previous period of the same length', async () => {
 
 test('changing the period reloads with its default grouping', async () => {
   await render();
-  await choose('Period', '7d');
+  await choose('Period', '3m');
 
-  expect(lastQuery()).toEqual({ from: '2026-11-19', to: '2026-11-25', groupBy: 'DAY' });
+  expect(lastQuery()).toEqual({ from: '2026-08-27', to: '2026-11-25', groupBy: 'WEEK' });
 });
 
 test('applies a valid custom range', async () => {
