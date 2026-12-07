@@ -47,7 +47,7 @@ const GROUPS: { key: GroupBy; title: string; chartTitle: string }[] = [
   { key: 'month', title: 'Month', chartTitle: 'Monthly spend' },
 ];
 
-const DEFAULT_PERIOD = PERIODS[3]; // Last 6 months, as in the design
+const DEFAULT_PERIOD = PERIODS[0]; // Last 7 days, grouped by day
 
 function presetRange(days: number, today: Date): DateRange {
   const end = startOfDay(today);
