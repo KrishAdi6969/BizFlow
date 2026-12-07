@@ -42,7 +42,7 @@ import {
 } from '../../utils/procurementAnalytics';
 
 const ALL_ITEMS: SearchOption = { label: 'All items', value: 'all' };
-const DEFAULT_PERIOD: ConsumptionPeriod = '3m';
+const DEFAULT_PERIOD: ConsumptionPeriod = '7d';
 
 const PERIOD_OPTIONS: { label: string; value: ConsumptionPeriod }[] = [
   { label: 'Last 7 days', value: '7d' },
