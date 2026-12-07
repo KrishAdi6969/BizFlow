@@ -26,16 +26,15 @@ group05/
 │   ├── src/main/java/com/bizflow/bizflow/
 │   │   ├── config/          # Security, JWT, RateLimitFilter, GoogleAuthConfig, OpenAPI
 │   │   ├── controller/      # 18 REST controllers (/api/v1/* and /api/inventory/*)
-│   │   ├── service/         # Service interfaces & domain services
-│   │   ├── service/impl/    # Business logic implementations
+│   │   ├── service/         # Feature-scoped services (analytics, audit, authentication, expense, inventory, passwordreset)
+│   │   ├── equipment/       # Equipment service & domain logic
 │   │   ├── repository/      # Spring Data JPA & JDBC repositories
 │   │   ├── entity/          # JPA entities & auth models
 │   │   ├── dto/             # Immutable Java record request/response DTOs
 │   │   └── exception/       # Custom exceptions & @RestControllerAdvice handlers
 │   ├── src/test/            # JUnit unit, MVC and database integration tests
 │   ├── Dockerfile           # Java 21 runtime image for the built backend JAR
-│   ├── README.md            # Backend dependencies, DB/Liquibase, Mailpit, Google OAuth, tests & Docker deploy
-│   └── BACKEND_REFACTORING.md # Refactoring report and rationale for retained findings
+│   └── README.md            # Backend dependencies, DB/Liquibase, Mailpit, Google OAuth, tests & Docker deploy
 ├── frontend/                # React Native 0.87 (TypeScript 6), React Navigation 7, Jest
 │   ├── src/
 │   │   ├── theme/           # Design tokens (colors, typography, spacing, shadows)
@@ -49,9 +48,7 @@ group05/
 │   ├── android/             # Gradle wrapper and Android application build
 │   ├── .env.example         # API and Google Sign-In configuration template
 │   └── README.md            # Frontend dependencies, .env setup, Metro/Android run, lint/tests & API notes
-├── docs/code-quality/backend/
-│   ├── before-refactoring/  # Architecture, design and implementation smell CSVs
-│   └── after-refactoring/   # The same three CSV reports after refactoring
+├── docs/code-quality/backend/ # DesigniteJava architecture, design, and implementation smell CSVs
 ├── .gitlab-ci.yml           # GitLab CI/CD pipeline (backend + frontend)
 ├── docker-compose.yml       # Dev (:9091) and Prod (:9090) backend container definitions
 ├── deploy.sh                # Automated VM deployment script (build JAR -> SCP -> Docker Compose)
@@ -189,7 +186,7 @@ Deployment to the Dalhousie VM is operator-triggered. The deployment script pack
 
 | Suite | Line coverage | Branch coverage | Test result | Measurement scope |
 | --- | ---: | ---: | --- | --- |
-| Backend (JaCoCo) | **95.63%** (2,210 / 2,311) | 81.68% (780 / 955) | 631 passed | Backend refactoring revision [`ca1a033`](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/commit/ca1a033) |
+| Backend (JaCoCo) | **95.63%** (2,210 / 2,311) | 81.68% (780 / 955) | 631 passed | Production Java under `backend/src/main/java` |
 | Frontend (Jest) | **88.17%** (2,058 / 2,334) | **81.14%** (1,708 / 2,105) | 356 passed across 51 suites | Application source scoped by [`collectCoverageFrom`](frontend/jest.config.js) |
 
 Both local runs exceed the rubric's 75% line-coverage threshold.
@@ -224,14 +221,14 @@ The table lists the backend Spring Boot integration suites, application context 
 | [`BizflowApplicationTests`](backend/src/test/java/com/bizflow/bizflow/BizflowApplicationTests.java) | Spring Boot application context startup and wiring. |
 | [`GoogleSignInFlowIntegrationTest`](backend/src/test/java/com/bizflow/bizflow/GoogleSignInFlowIntegrationTest.java) | HTTP and security wiring, Google token exchange, and account persistence. |
 | [`GoogleSignInRateLimitIntegrationTest`](backend/src/test/java/com/bizflow/bizflow/GoogleSignInRateLimitIntegrationTest.java) | Rate limiting through the Google sign-in HTTP endpoint. |
-| [`GoogleAccountPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/GoogleAccountPersistenceTest.java) | Passwordless account persistence, account linking, token revocation, and retries through transaction proxies. |
-| [`AuthenticationServiceTransactionTest`](backend/src/test/java/com/bizflow/bizflow/service/AuthenticationServiceTransactionTest.java) | Spring transaction proxy enforcement for user registration. |
+| [`GoogleAccountPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/authentication/GoogleAccountPersistenceTest.java) | Passwordless account persistence, account linking, token revocation, and retries through transaction proxies. |
+| [`AuthenticationServiceTransactionTest`](backend/src/test/java/com/bizflow/bizflow/service/authentication/AuthenticationServiceTransactionTest.java) | Spring transaction proxy enforcement for user registration. |
 | [`PasswordResetSecurityTest`](backend/src/test/java/com/bizflow/bizflow/config/PasswordResetSecurityTest.java) | Spring MVC security configuration for password-reset routes. |
 | [`SecurityAuthorizationTest`](backend/src/test/java/com/bizflow/bizflow/config/SecurityAuthorizationTest.java) | Spring MVC authorization rules for protected endpoints. |
 | [`InventoryPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/InventoryPersistenceTest.java) | Numeric SKU and pack-size handling and database uniqueness constraints. |
 | [`StockPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/StockPersistenceTest.java) | Stock movements, persisted quantities and transaction history, and business isolation. |
 | [`AlertPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/repository/AlertPersistenceTest.java) | Per-user read state, unread counts, business isolation, and alert filters. |
-| [`EquipmentPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/EquipmentPersistenceTest.java) | Equipment creator persistence and business-scoped listing. |
+| [`EquipmentPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/equipment/EquipmentPersistenceTest.java) | Equipment creator persistence and business-scoped listing. |
 | [`ExpenseMonthPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/ExpenseMonthPersistenceTest.java) | Monthly expense filtering and business isolation. |
 | [`AuditReportPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/service/AuditReportPersistenceTest.java) | PDF parsing and storage, manual report creation, and business-scoped listing and deletion. |
 | [`ConsumptionQueryPersistenceTest`](backend/src/test/java/com/bizflow/bizflow/repository/ConsumptionQueryPersistenceTest.java) | Consumption aggregation, date bounds, item filters, business isolation, and the stock transaction index. |
@@ -241,14 +238,14 @@ The table lists the backend Spring Boot integration suites, application context 
 
 ### Test best practices
 
-- **Control time explicitly.** Password-reset tests inject a fixed Java `Clock` for expiry and lockout checks. Notification history tests set and restore Jest fake timers for date-sensitive filters. [Password reset tests](backend/src/test/java/com/bizflow/bizflow/service/PasswordResetServiceTest.java), [notification history tests](frontend/src/screens/settings/__tests__/NotificationHistoryScreen.test.tsx)
+- **Control time explicitly.** Password-reset tests inject a fixed Java `Clock` for expiry and lockout checks. Notification history tests set and restore Jest fake timers for date-sensitive filters. [Password reset tests](backend/src/test/java/com/bizflow/bizflow/service/passwordreset/PasswordResetServiceTest.java), [notification history tests](frontend/src/screens/settings/__tests__/NotificationHistoryScreen.test.tsx)
 
 | Feature | Practice demonstrated |
 | --- | --- |
 | **Inventory** | Parameterized receipt, removal, and adjustment tests share assertions across invalid inputs and verify that rejected requests leave stock unchanged by never calling the stock service. [Stock controller tests](backend/src/test/java/com/bizflow/bizflow/controller/StockControllerTest.java) |
 | **Expenses** | A parameterized MVC test checks zero and negative amounts against the same validation contract and verifies that rejected requests never reach the expense services. [Expense controller tests](backend/src/test/java/com/bizflow/bizflow/controller/ExpenseControllerTest.java) |
-| **Analytics** | Consumption report tests inject a fixed clock and exercise ranges ending today, ending in the future, or exceeding 366 days. The results are independent of the day the tests run. [Consumption analysis tests](backend/src/test/java/com/bizflow/bizflow/service/impl/ConsumptionAnalysisServiceImplTest.java) |
-| **Audit** | The upload test uses a real PDF and checks that the original bytes are preserved. Separate cases cover empty, mislabeled, and pageless files using a shared rejection assertion. [Audit report service tests](backend/src/test/java/com/bizflow/bizflow/service/impl/AuditReportServiceImplTest.java) |
+| **Analytics** | Consumption report tests inject a fixed clock and exercise ranges ending today, ending in the future, or exceeding 366 days. The results are independent of the day the tests run. [Consumption analysis tests](backend/src/test/java/com/bizflow/bizflow/service/analytics/ConsumptionAnalysisServiceTest.java) |
+| **Audit** | The upload test uses a real PDF and checks that the original bytes are preserved. Separate cases cover empty, mislabeled, and pageless files using a shared rejection assertion. [Audit report service tests](backend/src/test/java/com/bizflow/bizflow/service/audit/AuditReportServiceTest.java) |
 
 ### Test and implementation commits
 
@@ -342,16 +339,14 @@ The table lists the backend Spring Boot integration suites, application context 
 
 ### Quantitative Quality Metrics (DesigniteJava v2.9.1 — Backend `src/main/java`)
 
-DesigniteJava analyzed **103 classes, 302 methods, 13 packages (2,495 LOC)**:
-
+- **Smell Summary:** **6** Architecture, **24** Design, **3** Implementation
+- **Cyclic Dependencies:** **`0`** (both Java backend packages and TypeScript frontend module graph)
+- **Long Methods (Backend):** **`0`**
+- **Automated Tests (Backend):** **631 / 631 passed** (**95.63%** line coverage, **81.68%** branch coverage via JaCoCo)
 - **Lack of Cohesion of Methods (LCOM)** *(0.00 = maximally cohesive, 1.00 = no cohesion)*:
-  - **Average LCOM (44 measured classes):** **`0.044`** (exceptionally high cohesion)
+  - **Average LCOM (44 measured classes):** **`0.044`** (high cohesion)
   - **Classes with LCOM `< 0.50`:** **42 / 44 (95.5%)**
-  - **Only 2 classes with LCOM `>= 0.50`:**
-    - `SecurityConfig` (`LCOM = 0.75`, `LOC = 25`) — expected for a Spring `@Configuration` class exposing independent `@Bean` definitions.
-    - `InventoryController` (`LCOM = 0.60`, `LOC = 21`) — thin REST controller delegating endpoints to `InventoryService`.
-- **Cyclic Dependencies:** **`0`** (both Java backend packages and TypeScript frontend module graph).
-- **Long Methods (Backend):** **`0`** across all 302 methods.
+  - **Classes with LCOM `>= 0.50`:** `SecurityConfig` (`0.75`, Spring `@Configuration` bean factory) and `InventoryController` (`0.60`, thin REST controller)
 
 | Key Backend Class | LCOM | WMC | LOC | Fan-In | Fan-Out | Notes |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -366,13 +361,13 @@ DesigniteJava analyzed **103 classes, 302 methods, 13 packages (2,495 LOC)**:
 | `SecurityConfig` | `0.75` | 4 | 25 | 0 | 3 | Spring `@Configuration` bean factory (expected) |
 | `InventoryController` | `0.60` | 5 | 21 | 0 | 3 | Thin REST controller (expected) |
 
-### Frontend Structural Metrics (`frontend/src` — 117 source files, 13,897 LOC)
-- **Cyclic Module Dependencies (`npx madge --circular --extensions ts,tsx src`):** **`0`**
+### Frontend Structural Metrics (`frontend/src` — 120 source files, 13,857 LOC)
+- **Cyclic Module Dependencies (`npx madge --circular --extensions ts,tsx src`):** **0 errors**
 - **TypeScript Strict Check (`npx tsc --noEmit`):** **0 errors**
 - **ESLint (`npm run lint`):** **0 errors / 0 warnings**
 - **Automated Tests (`npm test -- --runInBand --coverage --coverageReporters=text-summary`):** **51 / 51 Jest suites passed (356 / 356 tests)**
-- **Copy/Paste Duplication (`npx jscpd src --ignore "**/__tests__/**" --min-lines 10 --min-tokens 50`):** **0.57%** (79 duplicated lines across 6 incidental TSX clones; **0.00%** in `.ts` files), down from 1.44% (199 lines, 11 clones)
-- **Dead Code & Unused Exports (`npx knip`):** **0 unused runtime dependencies**, **0 unused exports**, **0 unused exported types** (down from 2 unused dependencies, 21 unused exports, and 16 unused exported types)
+- **Copy/Paste Duplication (`npx jscpd src --ignore "**/__tests__/**" --min-lines 10 --min-tokens 50`):** **0.57%** (79 duplicated lines across 6 incidental TSX clones; **0.00%** in `.ts` files)
+- **Dead Code & Unused Exports (`npx knip`):** **0 unused runtime dependencies**, **0 unused exports**, **0 unused exported types**
 
 ---
 
@@ -407,17 +402,64 @@ The following remaining tool findings were intentionally left unrefactored after
 
 ### Backend (Java)
 
-DesigniteJava Professional 2.9.1 scanned production Java under `backend/src/main/java`. The scans compare development baseline `a819d2e` with backend refactoring revision `ca1a033`.
+DesigniteJava Professional 2.9.1 scanned production Java under `backend/src/main/java` (**6** Architecture, **24** Design, **3** Implementation findings). Full scanner CSVs: [ArchitectureSmells.csv](docs/code-quality/backend/ArchitectureSmells.csv), [DesignSmells.csv](docs/code-quality/backend/DesignSmells.csv), [ImplementationSmells.csv](docs/code-quality/backend/ImplementationSmells.csv).
 
-| Finding category | Before refactoring | After refactoring | Fewer findings |
-| --- | ---: | ---: | ---: |
-| Architecture | 11 | 6 | 5 |
-| Design | 64 | 24 | 40 |
-| Implementation | 291 | 3 | 288 |
+Each retained finding is categorized by one of three retention bases:
+- **False positive** — The flagged type has a verified runtime/framework use despite the scanner reporting it as unused.
+- **Specific purpose** — Identifies the API, persistence, or code responsibility the current structure serves.
+- **Trial increased findings** — A tested structural change increased the overall smell count and was reverted.
 
-#### [Backend Refactoring Report](backend/BACKEND_REFACTORING.md)
+#### Architecture (6)
 
-The report links the before-and-after scanner CSVs, documents the refactoring passes, and explains each retained finding.
+| Component | Finding | Evidence from scanner | Reason retained | Retention basis |
+| --- | --- | --- | --- | --- |
+| `controller` | Feature Concentration | Package-level finding | A source-only trial grouped all controllers with their feature services. The concentration finding moved from the controller package to the expense package, leaving the architecture count at six. | Specific purpose |
+| `entity` | Feature Concentration | Package-level finding | The shared persistence layer owns the stock, alert, expense, and staff mappings. These entities participate in cross-feature associations and Hibernate startup schema validation. | Specific purpose |
+| `enums` | Feature Concentration | Package-level finding | Shared domain values serve Jackson request binding, persisted string values, and qualified JPQL enum references across multiple features. | Specific purpose |
+| `repository` | Feature Concentration | Package-level finding | Shared data access serves authentication, stock, expenses, and other use cases. The inventory package trial introduced cycles when related repositories and entities moved together. | Trial increased findings |
+| `service.inventory` | Scattered Functionality | `service`, `repository` | Inventory and stock services depend on shared repositories and business membership lookup. Keeping those dependencies visible preserves the existing ownership boundaries. | Specific purpose |
+| `service.inventory` | Scattered Functionality | `service`, `entity`, `repository` | Inventory models also support stock transactions and analytics. Moving the core inventory models, repositories, and controller together introduced two package dependency cycles and increased the architecture count from seven to thirteen in the trial. | Trial increased findings |
+
+#### Design (24)
+
+The final design total is 24. Seven of the eight Unutilized Abstraction findings are false positives for unused code. These types are used through Spring registration, request binding, or event delivery. The remaining Unutilized Abstraction flag is `BusinessLocation`, which has no direct application caller and is retained as part of JPA schema validation. The other 16 findings cover 10 small abstractions and six mapped models retained for their existing responsibilities. These judgments apply to the current API and persistence contracts.
+
+| Class | Finding | Reason retained | Source | Retention basis |
+| --- | --- | --- | --- | --- |
+| `config.SecurityConfig` | Unutilized Abstraction | Spring loads the security filter chain and authorization rules from this configuration at startup. | [SecurityConfig.java line 25](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/config/SecurityConfig.java#L25) | False positive |
+| `documentation.OpenApiConfig` | Unutilized Abstraction | Spring registers the OpenAPI bean that documents bearer authentication and the business header. | [OpenApiConfig.java line 16](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/documentation/OpenApiConfig.java#L16) | False positive |
+| `entity.Alert` | Broken Modularization | The entity stores alert content and the source reference. The earlier factory trial introduced a Broken Hierarchy finding. Alert creation and its transactional write remain in the alert service. | [Alert.java line 22](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/Alert.java#L22) | Specific purpose |
+| `entity.BaseEntity` | Unnecessary Abstraction | The mapped superclass shares identity, business ownership and creation timestamps across entities. | [BaseEntity.java line 15](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/BaseEntity.java#L15) | Specific purpose |
+| `entity.BusinessLocation` | Unutilized Abstraction | Application Java has no direct caller. The JPA mapping remains part of startup schema validation for the existing business locations table. The staff table still has a foreign key to that table. | [BusinessLocation.java line 20](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/BusinessLocation.java#L20) | Specific purpose |
+| `entity.BusinessLocation` | Broken Modularization | This JPA model validates the location table at startup. Staff references that table through a database foreign key. | [BusinessLocation.java line 20](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/BusinessLocation.java#L20) | Specific purpose |
+| `entity.Equipment` | Unnecessary Abstraction | Equipment has its own table, repository, and repair-date lifecycle. Maintenance expenses refer to its identity. | [Equipment.java line 16](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/Equipment.java#L16) | Specific purpose |
+| `entity.Equipment` | Broken Modularization | The mapped type stores equipment details and the latest repair date. Repair-date validation uses the service clock and remains in the equipment use case. The entity factory trial also introduced a Broken Hierarchy finding. | [Equipment.java line 16](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/Equipment.java#L16) | Specific purpose |
+| `entity.Expense` | Broken Modularization | The mapped type holds category-specific financial fields. The service validates the request and calculates amounts before persistence. The trial that moved cost assignment into the entity introduced a hierarchy finding. | [Expense.java line 15](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/Expense.java#L15) | Specific purpose |
+| `entity.Staff` | Broken Modularization | The mapped type stores business membership profile fields and a persistence-managed update timestamp. | [Staff.java line 18](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/Staff.java#L18) | Specific purpose |
+| `entity.StockTransaction` | Broken Modularization | The mapped type is the audit record for a stock movement. The service holds the inventory lock and calculates the before and after quantities. The trial that moved quantity assignment into the entity introduced a hierarchy finding. | [StockTransaction.java line 16](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/StockTransaction.java#L16) | Specific purpose |
+| `entity.auth.RoleAuditLog.Action` | Unnecessary Abstraction | The names define role audit actions and are stored as audit data. | [RoleAuditLog.java line 45](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/entity/auth/RoleAuditLog.java#L45) | Specific purpose |
+| `enums.AlertCategory` | Unnecessary Abstraction | The enum defines persisted alert categories and the allowed category values for alert filtering. | [AlertCategory.java line 4](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/AlertCategory.java#L4) | Specific purpose |
+| `enums.AlertSeverity` | Unnecessary Abstraction | The enum defines persisted severities and the allowed severity values for alert filtering. | [AlertSeverity.java line 4](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/AlertSeverity.java#L4) | Specific purpose |
+| `enums.AnomalyReviewOutcome` | Unnecessary Abstraction | The enum constrains the submitted review to VALID or ERROR and matches the values stored in the review history. | [AnomalyReviewOutcome.java line 4](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/AnomalyReviewOutcome.java#L4) | Specific purpose |
+| `enums.AnomalyReviewOutcome` | Unutilized Abstraction | Jackson binds the review outcome, and the review repository stores and reloads the enum names. | [AnomalyReviewOutcome.java line 4](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/AnomalyReviewOutcome.java#L4) | False positive |
+| `enums.RemovalReason` | Unnecessary Abstraction | The enum constrains removal requests to USED, WASTED, or SOLD and supplies the value written to stock history. | [RemovalReason.java line 3](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/RemovalReason.java#L3) | Specific purpose |
+| `enums.RemovalReason` | Unutilized Abstraction | Jackson binds the reason in stock removal requests. StockService writes the selected enum name to the movement record. | [RemovalReason.java line 3](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/RemovalReason.java#L3) | False positive |
+| `enums.StockTransactionType` | Unnecessary Abstraction | The enum distinguishes receipts, removals, and adjustments in persisted stock history and procurement queries. | [StockTransactionType.java line 3](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/enums/StockTransactionType.java#L3) | Specific purpose |
+| `exception.handler.BizFlowExceptionHandler` | Unutilized Abstraction | Spring MVC discovers this advice and invokes it for its registered exception types. | [BizFlowExceptionHandler.java line 40](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/exception/handler/BizFlowExceptionHandler.java#L40) | False positive |
+| `exception.handler.ExpenseAndEquipmentExceptionHandler` | Unutilized Abstraction | Spring MVC discovers this scoped advice for equipment, expense, and other-expense errors. | [ExpenseAndEquipmentExceptionHandler.java line 23](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/exception/handler/ExpenseAndEquipmentExceptionHandler.java#L23) | False positive |
+| `service.analytics.AnalysisExportService.Report` | Unnecessary Abstraction | The enum constrains report selection and dispatch to the supported report sections. | [AnalysisExportService.java line 25](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/service/analytics/AnalysisExportService.java#L25) | Specific purpose |
+| `service.analytics.AnalysisExportService.Format` | Unnecessary Abstraction | The enum pairs CSV and PDF choices with their media types and filename extensions. | [AnalysisExportService.java line 39](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/service/analytics/AnalysisExportService.java#L39) | Specific purpose |
+| `service.passwordreset.PasswordResetMailer` | Unutilized Abstraction | Spring invokes this component asynchronously through its after-commit event listener. | [PasswordResetMailer.java line 17](https://git.cs.dal.ca/courses/2026-fall/csci-5308/group05/-/blob/ca1a03302af75a7320adcb2db26e468e6bf5bcf3/backend/src/main/java/com/bizflow/bizflow/service/passwordreset/PasswordResetMailer.java#L17) | False positive |
+
+#### Implementation (3)
+
+A method repeated in the CSV is listed with its occurrence count. The CSV has the full detector reason and source line.
+
+| Class | Finding | Methods | Reason retained | Retention basis |
+| --- | --- | --- | --- | --- |
+| `controller.AlertController` | Long Parameter List | `list` | The signature declares independent optional HTTP filters and existing pagination defaults. Keeping individual parameters preserves Spring MVC conversion and per-field errors. | Specific purpose |
+| `controller.ConsumptionAnalysisController` | Long Parameter List | `consumption` | Spring MVC binds required dates and optional filters independently. A model-attribute trial returned 200 for missing dates in the controller test and changed the error messages for malformed dates and unknown groupings. The original binding was restored. | Specific purpose |
+| `controller.StockHistoryController` | Long Parameter List | `history` | The HTTP signature keeps principal, item, type, page and size binding. The controller already passes one filter object to the service. | Specific purpose |
 
 ---
 
@@ -427,9 +469,9 @@ BizFlow follows clean code practices across the backend and frontend. The table 
 
 | Feature | Practice | Example |
 | --- | --- | --- |
-| Inventory | Small methods | Stock movements call named helpers to resolve the caller's business and normalize optional text. The movement methods own the transaction. [StockServiceImpl.java](backend/src/main/java/com/bizflow/bizflow/service/impl/StockServiceImpl.java) |
-| Expenses | Named constants and predicates | Expense validation names its money scale and allowed year bounds. Predicates such as `hasMaintenanceUpdateFields` make the category-specific validation rules visible. [ExpenseServiceImpl.java](backend/src/main/java/com/bizflow/bizflow/service/impl/ExpenseServiceImpl.java) |
-| Equipment | Guard clauses and an injectable clock | Repair-date updates reject invalid dates before writing. An injected `Clock` gives tests a fixed date for checking the future-date rule. [EquipmentServiceImpl.java](backend/src/main/java/com/bizflow/bizflow/service/impl/EquipmentServiceImpl.java) |
+| Inventory | Small methods | Stock movements call named helpers to resolve the caller's business and normalize optional text. The movement methods own the transaction. [StockService.java](backend/src/main/java/com/bizflow/bizflow/service/inventory/StockService.java) |
+| Expenses | Named constants and predicates | Expense validation names its money scale and allowed year bounds. Predicates such as `hasMaintenanceUpdateFields` make the category-specific validation rules visible. [ExpenseService.java](backend/src/main/java/com/bizflow/bizflow/service/expense/ExpenseService.java) |
+| Equipment | Guard clauses and an injectable clock | Repair-date updates reject invalid dates before writing. An injected `Clock` gives tests a fixed date for checking the future-date rule. [EquipmentService.java](backend/src/main/java/com/bizflow/bizflow/equipment/EquipmentService.java) |
 | Analytics | Descriptive names and calculations outside JSX | The supplier chart computes `barHeight` before rendering so the markup reads directly as a style assignment. [SupplierPriceChart.tsx](frontend/src/screens/analysis/SupplierPriceChart.tsx) |
 | Analytics | Validate data at the API boundary | The supplier parser validates response shape, dates, and numeric values before returning data to screens. The daily and monthly points have distinct names. [analysisService.ts](frontend/src/services/analysisService.ts) |
 | Audit | Comments explaining rationale | The uploader explains why it copies Android content URIs to a cache file. The multipart upload needs a file whose length Android can determine. [AuditUploadScreen.tsx](frontend/src/screens/audit/AuditUploadScreen.tsx) |

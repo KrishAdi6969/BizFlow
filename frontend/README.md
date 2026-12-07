@@ -147,7 +147,7 @@ Inventory and Maintenance expenses load business-scoped data via `authService.au
 - **Item dropdown:** `GET /api/v1/expenses/options/inventory` (ID, name, quantity)
 - **Equipment dropdown:** `GET /api/v1/expenses/options/equipment` (ID, name)
 - **Save inventory:** `POST /api/v1/expenses/inventory` (`inventoryItemId`, `unitCost`, `purchaseDate`)
-- **Save maintenance:** `POST /api/v1/expenses/maintenance` (`equipmentId`, `repairDate`, `amount`, `description`)
+- **Save maintenance:** `POST /api/v1/expenses/maintenance` (`equipmentId`, `amount`, `description`; uses the equipment's latest repair date)
 - **Other expenses:** `GET /api/v1/expenses/others` and `POST /api/v1/expenses/others`
 - **Edit expense:** `PUT /api/v1/expenses/{category}/{id}`
 - **Expense history:** `GET /api/v1/expense/history/category?startDate=YYYY-MM-01`
