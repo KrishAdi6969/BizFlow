@@ -324,18 +324,140 @@ The table lists the backend Spring Boot integration suites, application context 
 
 ### SOLID, Cohesion & Coupling in Practice
 
-1. **Single Responsibility Principle (SRP):**
-   - **Backend:** HTTP transport, business logic, and persistence are strictly separated across `controller`, `service`/`service.impl`, and `repository`. Cross-cutting security concerns are isolated into focused collaborators: `JwtService` (token signing/validation), `RateLimitFilter` (IP/path throttling), `OtpGenerator` (cryptographic OTP generation), `PasswordResetMailer` (async SMTP delivery), `GoogleIdTokenVerifier` (JWKS token validation), and `InventoryAlertNotifier` (stock-threshold alert emission).
-   - **Frontend:** API transport (`services/apiClient.ts`, `services/*Service.ts`), pure formatting/validation (`utils/`), responsive layout logic (`hooks/useResponsive.ts`), global state (`context/`), and presentation (`components/`, `screens/`) are separated into dedicated modules.
-2. **Open/Closed Principle (OCP):**
-   - Adding a new authentication flow (`GoogleAuthService`) reused `AuthenticationService.issueTokens()` and `registerUser()` without modifying existing username/password login logic.
-   - Charting primitives (`LineChart`, `BarChart`, `ChartCard`) and form controls (`SearchSelectField`, `Screen`, `Button`) accept typed props so new analytics screens extend behavior without altering shared components.
-3. **Liskov Substitution Principle (LSP):**
-   - Domain services (`InventoryServiceImpl`, `StockServiceImpl`, `ExpenseServiceImpl`, `AlertServiceImpl`, `EquipmentServiceImpl`, `ConsumptionAnalysisServiceImpl`, `ProcurementAnalysisServiceImpl`, `AuditReportServiceImpl`, `RoleServiceImpl`) honor their interface contracts cleanly with zero broken hierarchies (`DIT` / hierarchy smells = `0`).
-4. **Interface Segregation Principle (ISP):**
-   - Instead of a single monolithic `InventoryService` or `AuthService`, interfaces are segregated by client need: `InventoryService` (item CRUD), `StockService` (stock movements & history), `ConsumptionAnalysisService` (consumption analytics), `ProcurementAnalysisService` (spending analytics), `PasswordResetService`, and `GoogleAuthService`.
-5. **Dependency Inversion Principle (DIP):**
-   - Controllers depend on service interfaces (`InventoryService`, `ExpenseService`, `AlertService`, etc.) injected via constructors (`@RequiredArgsConstructor`), enabling fast isolated Mockito unit tests and `@WebMvcTest` slices.
+This section explains each design principle in plain terms and shows where it is applied in BizFlow's code. The measured values (LCOM, fan-in/fan-out, DIT and others) that support it are in the **Quantitative Quality Metrics** and **Frontend Structural Metrics** sections below.
+
+#### 1. Single Responsibility Principle (SRP)
+
+**What it means:** a class (or module) should have **one job**, so it has only one reason to change.
+
+**How BizFlow follows it:**
+- **Business rules are kept apart from data access.** In each pair below, a change to a rule touches one class and a change to a database query touches the other:
+  - `ProcurementAnomalyDetector` contains only the anomaly rules (median comparison, duplicate check). `ProcurementAnomalyService` loads the purchases, checks the user's business and saves reviews.
+  - `InventoryForecaster` contains only the forecast maths (daily usage, days left, reorder quantity). `InventoryForecastService` loads stock and usage data.
+- **Larger features are split into small classes with one job each:**
+  - **Export:** `AnalysisExportService` collects the data, `AnalysisExportWriter` formats it as CSV/PDF and `AnalysisExportPdf` draws the PDF.
+  - **Password reset:** `PasswordResetService` runs the flow, `PasswordResetCodes` creates and checks codes, `PasswordResetMailer` sends the email and `PasswordResetTiming` handles timing.
+  - **Security:** `JwtService` signs and checks tokens, `JwtFilter` reads the token on each request, `RateLimitFilter` throttles requests, `RestSecurityErrorHandler` writes 401/403 responses and `GoogleIdTokenVerifier` validates Google tokens.
+- **Controllers only handle HTTP.** For example, `ProcurementAnomalyController` reads the request parameters and calls `ProcurementAnomalyService`; it contains no business logic.
+- **Frontend:** each concern has its own module. For the anomalies feature:
+  - `screens/analysis/AnomaliesScreen.tsx` shows the UI.
+  - `services/anomalyService.ts` calls the API and validates the JSON.
+  - `hooks/useApiResource.ts` manages loading, error and retry.
+  - `utils/procurementAnalytics.ts` formats dates and amounts.
+
+**Evidence:** average backend LCOM is **0.107**, the average method is **6.6** lines long and no method has a cyclomatic complexity above 10.
+
+#### 2. Open/Closed Principle (OCP)
+
+**What it means:** code should be **open for extension but closed for modification**. New behaviour is added without rewriting code that already works.
+
+**How BizFlow follows it:**
+- **Anomaly rules are defined in an enum.** Each `AnomalyType` carries its own threshold and the shared `meetsThreshold` check, so the detector does not need a new `if` chain for every rule:
+  ```java
+  public enum AnomalyType {
+      HIGH_QUANTITY("2"), HIGH_SPEND("2"), PRICE_INCREASE("1.25"), POSSIBLE_DUPLICATE(null);
+      public boolean meetsThreshold(BigDecimal observed, BigDecimal median) { ... }
+  }
+  ```
+- **The "at risk" rule lives in one place.** `ForecastStatus.needsReorderWarning()` decides which statuses need a reorder warning, so the forecaster and the screens do not repeat that rule.
+- **Spring Security is extended, not edited.** Our own filters are plugged into the framework's filter chain:
+  ```java
+  httpSecurity.addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+  httpSecurity.addFilterBefore(rateLimitFilter, JwtFilter.class);
+  ```
+- **Frontend:**
+  - `useApiResource<T>(loader)` is a generic hook. Six analysis screens reuse it unchanged by passing their own `loader` function: Forecast, Anomalies, Procurement Spending, Stock Consumption, Supplier Comparison and Equipment Reference.
+  - Shared components (`ApiLoadState`, `ChartCard`, `LineChart`, `SelectField`, `Screen`) are customised through props, not edited for each screen.
+
+#### 3. Liskov Substitution Principle (LSP)
+
+**What it means:** a subclass must work anywhere its parent type is expected, without surprising the caller.
+
+**How BizFlow follows it:**
+- `JwtFilter` and `RateLimitFilter` extend Spring's `OncePerRequestFilter`. The security filter chain runs them exactly like any other filter.
+- `AuthenticationService` implements Spring's `UserDetailsService`. Spring's `AuthenticationManager` uses it without knowing our class; at startup the log shows *"Global AuthenticationManager configured with UserDetailsService bean with name authenticationService"*.
+- `GoogleAuthenticationException` extends Spring's `AuthenticationException`, so a failed Google sign-in goes through the same error handling as any other failed login.
+- `RestSecurityErrorHandler` implements `AuthenticationEntryPoint` and `AccessDeniedHandler`, and Spring uses it wherever those types are expected.
+- The entities `Alert`, `Staff`, `Equipment`, `Expense`, `StockTransaction` and `BusinessLocation` extend `BaseEntity` and keep its behaviour unchanged.
+
+**Evidence:** the maximum inheritance depth (DIT) is **1**, so hierarchies are shallow, and no subclass changes what its parent's methods mean.
+
+#### 4. Interface Segregation Principle (ISP)
+
+**What it means:** a class should not be forced to depend on methods it does not use. Many small, focused interfaces are better than one large one.
+
+**How BizFlow follows it:**
+- **Small repositories instead of one large data-access class.** Each aggregate has its own repository: 13 Spring Data repository interfaces (for example `InventoryRepository`, `StockTransactionRepository`, `ExpenseRepository`) plus the JDBC repositories `AnomalyReviewRepository` and `AuditReportRepository`. Each service uses only the repositories it needs; for example, `InventoryForecastService` uses only `InventoryRepository`, `StockTransactionRepository` and `AuthRepository`.
+- **Small, focused interfaces for errors:** `RestSecurityErrorHandler` implements two small Spring interfaces, `AuthenticationEntryPoint` (401) and `AccessDeniedHandler` (403), instead of one broad error interface.
+- **Frontend:**
+  - There is one service module per feature (`anomalyService`, `forecastService`, `expenseService`, `equipmentService`, `auditReportService`, …), so a screen imports only the functions it needs.
+  - Component props are kept small. For example, `ApiLoadState` only takes `loading`, `error`, `retry` and the optional `empty` / `emptyMessage`.
+
+#### 5. Dependency Inversion Principle (DIP)
+
+**What it means:** high-level code should depend on **abstractions** that are passed in (injected), not create or hard-wire concrete implementations itself.
+
+**How BizFlow follows it:**
+- **Constructor injection:** services and controllers declare `private final` dependencies and receive them through the constructor (`@RequiredArgsConstructor`). Nothing in the business layer creates its dependencies with `new`, so unit tests can pass in Mockito mocks.
+- **Services depend on abstractions:**
+  - Spring Data repository **interfaces**, whose implementations Spring generates at runtime.
+  - `java.time.Clock` in `InventoryForecastService` and `EquipmentService`, so tests can fix "today".
+  - `ApplicationEventPublisher` in `PasswordResetCodes`.
+  - `JavaMailSender` (through `ObjectProvider`) in `PasswordResetMailer`.
+- **Frontend:**
+  - Screens never call `fetch`; they depend on service functions.
+  - Service modules build on the shared `requestJson` / `apiFetch` in `services/apiClient.ts`.
+  - `useApiResource` receives its `loader` as a parameter.
+  - `AnomaliesScreen` accepts an injectable `today` prop, so tests can control the date.
+
+#### Cohesion
+
+**What it means:** cohesion describes how closely the parts of one class belong together. In a highly cohesive class, all methods work on the same data for **one purpose**.
+
+**How it is measured:** with **LCOM (Lack of Cohesion of Methods)**, which checks whether a class's methods use the same fields. `0.00` means fully cohesive and `1.00` means not cohesive, so lower is better.
+
+**How BizFlow achieves it:**
+- Each feature is split into small classes with one purpose (see SRP above).
+- Services such as `StockService` keep all their methods (`receive`, `remove`, `adjust`) working on the same fields (`transactionRepository`, `inventoryRepository`, `alertNotifier`) for one job, stock movements. This gives LCOM **0.00**.
+
+**Result:**
+- Average LCOM is **0.107**.
+- **54 of 68** measurable classes have LCOM **0.00**.
+- **63 of 68** are below **0.50**.
+- The 5 classes above 0.50 are stateless helpers, a Spring configuration class and a JPA entity. Their LCOM is high only because they have no instance fields, not because they mix responsibilities.
+- Full values and explanations are in the **Quantitative Quality Metrics** section below.
+
+#### Coupling
+
+**What it means:** coupling describes how much one class depends on others. **Low coupling** means a change in one class rarely forces changes in others.
+
+**How BizFlow keeps coupling low:**
+- **Strict layers:** `controller → service → repository → entity`.
+  - Controllers never use repositories or entities directly.
+  - The API receives and returns DTOs only (for example `EquipmentResponse.from(entity)`), so database classes never leak into the API.
+  - No `repository`, `entity`, `dto` or `enums` class depends on a `service` or `controller`.
+- **Thin controllers:** each controller depends on only 1–3 classes. `ProcurementAnomalyController` depends on exactly one service.
+- **Events instead of direct calls:** `PasswordResetCodes` publishes a `PasswordResetRequestedEvent`, and `PasswordResetMailer` reacts with `@TransactionalEventListener`. No class calls the mailer directly (fan-in **0**), so creating a reset code does not depend on how the email is sent.
+- **A notifier between features:** `StockService` only calls `InventoryAlertNotifier.notifyOnStockChange(item, before)` and does not know how alerts are stored or shown.
+- **Pure logic with no framework dependencies:** `ProcurementAnomalyDetector` (fan-out **1**) and `InventoryForecaster` (fan-out **2**) use no repositories, Spring classes or HTTP types.
+- **Frontend:**
+  - Dependencies point one way only:
+    ```
+    navigation ──► screens ──► components ──► hooks / theme
+                      │
+                      ├──► hooks ──► context ──► services
+                      │
+                      └──► services ──► apiClient / utils / types / config
+    ```
+  - **0** `services/` modules import screens, components or hooks.
+  - **0** `components/` modules import services.
+  - There are **0** circular imports.
+  - The average module imports **3.64** other project modules.
+
+**Result:**
+- Average backend fan-out is **1.54**.
+- **91 of 108** classes depend on 3 or fewer other classes.
+- There are **0** cyclic dependencies between packages.
 
 ### Quantitative Quality Metrics (DesigniteJava v2.9.1 — Backend `src/main/java`)
 
@@ -344,22 +466,22 @@ The table lists the backend Spring Boot integration suites, application context 
 - **Long Methods (Backend):** **`0`**
 - **Automated Tests (Backend):** **631 / 631 passed** (**95.63%** line coverage, **81.68%** branch coverage via JaCoCo)
 - **Lack of Cohesion of Methods (LCOM)** *(0.00 = maximally cohesive, 1.00 = no cohesion)*:
-  - **Average LCOM (44 measured classes):** **`0.044`** (high cohesion)
-  - **Classes with LCOM `< 0.50`:** **42 / 44 (95.5%)**
-  - **Classes with LCOM `>= 0.50`:** `SecurityConfig` (`0.75`, Spring `@Configuration` bean factory) and `InventoryController` (`0.60`, thin REST controller)
+  - **Average LCOM (68 measured classes):** **`0.107`** (high cohesion)
+  - **Classes with LCOM `< 0.50`:** **63 / 68 (92.6%)**
+  - **Classes with LCOM `>= 0.50`:** `SecurityConfig` (`0.80`, Spring `@Configuration` bean factory), `AnalysisExportWriter` (`0.89`, stateless CSV/PDF helper), `AuditPdfFieldExtractor` (`0.67`, stateless PDF field parser), `ExpenseMonth` (`1.00`, single static `parse` utility) and `User` (`1.00`, JPA entity using Lombok accessors)
 
 | Key Backend Class | LCOM | WMC | LOC | Fan-In | Fan-Out | Notes |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `ConsumptionAnalysisServiceImpl` | `0.00` | 35 | 165 | 0 | 5 | High cohesion; well-decomposed helper methods |
-| `ProcurementAnalysisServiceImpl` | `0.00` | 24 | 106 | 0 | 3 | High cohesion, low coupling |
-| `ExpenseServiceImpl` | `0.00` | 24 | 118 | 0 | 6 | High cohesion across expense categories |
-| `StockServiceImpl` | `0.00` | 17 | 102 | 0 | 8 | Cohesive stock movement transactions |
-| `GoogleAuthService` | `0.00` | 15 | 85 | 1 | 6 | Clean separation of verification & persistence |
-| `InventoryAlertNotifier` | `0.00` | 14 | 72 | 2 | 4 | Focused SRP alert trigger |
-| `AlertServiceImpl` | `0.00` | 13 | 91 | 0 | 8 | Per-user alert filtering & dismissal |
-| `RoleServiceImpl` | `0.17` | 16 | 64 | 0 | 7 | High cohesion role audit & assignment |
-| `SecurityConfig` | `0.75` | 4 | 25 | 0 | 3 | Spring `@Configuration` bean factory (expected) |
-| `InventoryController` | `0.60` | 5 | 21 | 0 | 3 | Thin REST controller (expected) |
+| `ConsumptionAnalysisService` | `0.00` | 37 | 196 | 2 | 5 | High cohesion; well-decomposed helper methods |
+| `ProcurementAnalysisService` | `0.00` | 17 | 104 | 2 | 3 | High cohesion, low coupling |
+| `ExpenseService` | `0.00` | 36 | 168 | 1 | 8 | High cohesion across expense categories |
+| `StockService` | `0.00` | 18 | 129 | 3 | 7 | Cohesive stock movement transactions |
+| `GoogleAuthService` | `0.00` | 3 | 34 | 1 | 2 | Clean separation of verification & persistence |
+| `InventoryAlertNotifier` | `0.00` | 16 | 82 | 2 | 4 | Focused SRP alert trigger |
+| `AlertService` | `0.00` | 14 | 97 | 2 | 6 | Per-user alert filtering & read tracking |
+| `RoleService` | `0.25` | 17 | 73 | 3 | 7 | High cohesion role audit & assignment |
+| `SecurityConfig` | `0.80` | 5 | 49 | 0 | 3 | Spring `@Configuration` bean factory (expected) |
+| `InventoryController` | `0.00` | 6 | 21 | 0 | 1 | Thin REST controller delegating to `InventoryService` |
 
 ### Frontend Structural Metrics (`frontend/src` — 120 source files, 13,857 LOC)
 - **Cyclic Module Dependencies (`npx madge --circular --extensions ts,tsx src`):** **0 errors**
