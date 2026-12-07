@@ -14,8 +14,13 @@ React Native 0.87 (TypeScript) mobile client for BizFlow, supporting Android pho
   - [5. Build and install a standalone Android APK](#5-build-and-install-a-standalone-android-apk)
 - [Testing, Linting & Type Checking](#testing-linting--type-checking)
 - [Module API Integration Notes](#module-api-integration-notes)
-  - [Expenses API Integration](#expenses-api-integration)
-  - [Equipment API Integration](#equipment-api-integration)
+  - [Authentication, Profile & Settings](#authentication-profile--settings)
+  - [Home Alerts & Notification History](#home-alerts--notification-history)
+  - [Inventory & Stock](#inventory--stock)
+  - [Equipment & Repair Dates](#equipment--repair-dates)
+  - [Expenses & Expense History](#expenses--expense-history)
+  - [Audit Reports](#audit-reports)
+  - [Analytics & Report Export](#analytics--report-export)
 
 ---
 
@@ -138,26 +143,98 @@ npm test -- --ci --watchAll=false
 
 ## Module API Integration Notes
 
-### Expenses API Integration
+These tables list requests the mobile app sends. Paths are relative to `BIZ_URL`. Protected requests use `Authorization: Bearer <accessToken>` and `BUSINESS_ID` from the signed-in session. Dates sent to the API use `YYYY-MM-DD` unless noted. See the [shared HTTP client](src/services/apiClient.ts) and [backend setup](../backend/README.md).
 
-Inventory and Maintenance expenses load business-scoped data via `authService.authenticatedFetch` (JWT and `BUSINESS_ID` headers):
+### Authentication, Profile & Settings
 
-- **Inventory list:** `GET /api/v1/expenses?category=INVENTORY&month=YYYY-MM`
-- **Maintenance list:** `GET /api/v1/expenses?category=MAINTENANCE` (all repair dates)
-- **Item dropdown:** `GET /api/v1/expenses/options/inventory` (ID, name, quantity)
-- **Equipment dropdown:** `GET /api/v1/expenses/options/equipment` (ID, name)
-- **Save inventory:** `POST /api/v1/expenses/inventory` (`inventoryItemId`, `unitCost`, `purchaseDate`)
-- **Save maintenance:** `POST /api/v1/expenses/maintenance` (`equipmentId`, `amount`, `description`; uses the equipment's latest repair date)
-- **Other expenses:** `GET /api/v1/expenses/others` and `POST /api/v1/expenses/others`
-- **Edit expense:** `PUT /api/v1/expenses/{category}/{id}`
-- **Expense history:** `GET /api/v1/expense/history/category?startDate=YYYY-MM-01`
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Sign Up | `POST /api/v1/auth/signup` | First name, last name, email, password, and confirmation create an account. |
+| Login | `POST /api/v1/auth/login` | Email and password exchange for a BizFlow session. |
+| Login with Google | `POST /api/v1/auth/google` | Exchanges the Google `idToken` for a BizFlow session. |
+| Reset Password | `POST /api/v1/auth/password/forgot` | Submits the email for a reset code. |
+| New Password | `POST /api/v1/auth/password/reset` | Submits the email, six-digit `otp`, new `password`, and `confirmPassword`. |
 
-Forms display `DD/MM/YYYY` and submit ISO `YYYY-MM-DD` dates. Inventory quantity is read-only (the backend recalculates and stores the total; the UI shows a preview). Lists and dropdowns include loading, retry, empty, and error states, abort in-flight requests on screen exit, and time out after 15 seconds. Failed saves preserve user inputs.
+Profile edits are stored locally in the auth context and AsyncStorage. Settings signs out by clearing the local session. [Authentication service](src/services/auth/authService.ts) and [auth context](src/context/AuthContext.tsx).
 
-### Equipment API Integration
+### Home Alerts & Notification History
 
-Open **Home → Equipment** after logging in. The screen calls `GET /api/v1/equipment` on entry and after each save, and `POST /api/v1/equipment` with `name`, `company`, and `cost` using the same JWT/`BUSINESS_ID` auth helper and 15-second timeout:
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Home notification badge | `GET /api/v1/alerts/unread-count` | Loads the signed-in user's unread count. |
+| Home alerts and Notification History | `GET /api/v1/alerts` | Supports `page`, `size`, `since` (ISO timestamp), `from`, `to`, `category`, and `inventoryCategoryId`. |
+| Mark one alert as read | `PATCH /api/v1/alerts/{alertId}/read` | Records read status for the current user. |
+| Mark all alerts as read | `PATCH /api/v1/alerts/read-all` | Marks the current user's alerts as read. |
 
-- `name` (max 50 chars) and `company` (max 255 chars) are required.
-- `cost` must be positive with at most 13 integer digits and 2 decimal places.
-- Successful saves clear the form and refresh the list; failed saves preserve entered values and show the server error.
+Notification History uses the inventory categories endpoint for its product-category filter. [Alert service](src/services/alertService.ts) and [notification history hook](src/hooks/useNotificationHistory.ts).
+
+### Inventory & Stock
+
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Inventory List | `GET /api/inventory/items` | Filters by `q`, `lowOnly`, and `categoryId`. |
+| Categories and item forms | `GET /api/inventory/categories` | Loads the available category IDs and names. |
+| Create a category | `POST /api/inventory/categories` | Sends `name` and returns the new option. |
+| Item Detail and Edit Item | `GET /api/inventory/items/{id}` | Loads the item and current stock. |
+| Add Item | `POST /api/inventory/items` | Sends name, numeric pack size (`sku`), category, unit, opening quantity, minimum level, and optional description. |
+| Edit Item | `PUT /api/inventory/items/{id}` | Updates item details. Stock quantity is managed through stock movements. |
+| Receive Stock | `POST /api/inventory/items/{itemId}/receive` | Sends `quantity`, `unitCost`, `transactionDate`, and optional `supplier`. |
+| Remove Stock | `POST /api/inventory/items/{itemId}/remove` | Sends `quantity`, `reason` (`USED`, `WASTED`, or `SOLD`), and optional `note`. |
+| Adjust Stock | `POST /api/inventory/items/{itemId}/adjust` | Sends the new `countedQuantity`, an adjustment `reason`, and optional `note`. |
+| Inventory History | `GET /api/inventory/transactions` | Supports `itemId`, `type`, `page`, and `size`. Returns movements with their before and after quantities. |
+
+The stock forms use item details to show current quantities. The receive, remove, and adjust endpoints return the recorded movement. [Inventory service](src/services/inventoryService.ts).
+
+### Equipment & Repair Dates
+
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Equipment and Analysis Equipment Reference | `GET /api/v1/equipment` | Lists equipment for the signed-in business, including the latest repair date when recorded. |
+| Add Equipment | `POST /api/v1/equipment` | Sends `name` (up to 50 characters), `company` (up to 255), and positive `cost` (up to 13 integer digits and two decimal places). |
+| Record Repair Date | `PUT /api/v1/equipment/{id}/repair-date` | Sends `repairDate` and returns the updated equipment. |
+
+Successful creation clears the form and refreshes the list. Failed saves preserve entered values. [Equipment service](src/services/equipmentService.ts).
+
+### Expenses & Expense History
+
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Inventory and Maintenance tabs | `GET /api/v1/expenses` | Uses `category=INVENTORY` or `category=MAINTENANCE`, with optional `month=YYYY-MM`. |
+| Expense month picker | `GET /api/v1/expenses/months` | Lists months with expenses, newest first. |
+| Inventory dropdown | `GET /api/v1/expenses/options/inventory` | Loads the item ID, name, and quantity. |
+| Equipment dropdown | `GET /api/v1/expenses/options/equipment` | Loads equipment and its latest repair date if available. |
+| Add Inventory Expense | `POST /api/v1/expenses/inventory` | Sends `inventoryItemId`, `unitCost`, and `purchaseDate`. The backend uses the stored quantity to calculate the total. |
+| Add Maintenance Expense | `POST /api/v1/expenses/maintenance` | Sends `equipmentId`, `amount`, and `description`. The backend uses the equipment's latest repair date. |
+| Other Expenses tab | `GET /api/v1/expenses/others` | Loads other expenses with optional `month=YYYY-MM`. |
+| Add Other Expense | `POST /api/v1/expenses/others` | Sends `name`, `description`, `amount`, and `expenseDate`. |
+| Edit Expense | `PUT /api/v1/expenses/{category}/{id}` | Sends `expenseDate` and category-specific fields. Inventory sends `unitCost`, maintenance sends `amount` and `description`, and other expenses send `amount`. |
+| Expense History | `GET /api/v1/expense/history/category` | Uses `startDate=YYYY-MM-01` to load category totals for the month. |
+
+Expense forms display dates as `DD/MM/YYYY` and convert them to ISO dates for submission. [Expense service](src/services/expenseService.ts).
+
+### Audit Reports
+
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Saved Audit Reports | `GET /api/v1/audit/reports` | Loads report summaries for the signed-in business. |
+| Upload PDF | `POST /api/v1/audit/reports/pdf` | Uploads the selected PDF as the multipart `file` field and returns a saved report summary with extracted fields when available. |
+| Manual Entry | `POST /api/v1/audit/reports/manual` | Sends `title`, `auditDate`, `auditor`, and optional `findings` and `amount`. |
+| Delete from Report Details | `DELETE /api/v1/audit/reports/{id}` | Removes the saved report. The details screen reads the selected summary from the reports context. |
+
+The PDF upload uses a two-minute timeout. [Audit report service](src/services/auditReportService.ts).
+
+### Analytics & Report Export
+
+| Screen or workflow | API request | Inputs and result |
+| --- | --- | --- |
+| Procurement Spending | `GET /api/v1/analysis/procurement` | Sends `start`, `end`, and `groupBy`. Returns spending totals, comparison periods, and supplier and category breakdowns. |
+| Stock Consumption | `GET /api/v1/analysis/consumption` | Sends `from` and `to`, plus optional `itemId` and `groupBy`. Returns usage statistics and a time series when an item is selected. |
+| Consumption and Supplier item pickers | `GET /api/v1/analysis/consumption/items` | Uses `q`, `page`, and `size` to search and paginate item options. |
+| Supplier Comparison | `GET /api/v1/analysis/suppliers` | Sends `itemId`, `start`, and `end`. Returns supplier receipts and daily and monthly price trends. |
+| Inventory Forecast | `GET /api/v1/analysis/forecast` | Sends `horizonDays` to retrieve stock depletion and reorder estimates. |
+| Procurement Anomalies | `GET /api/v1/analysis/anomalies` | Uses `start` and `end` to list unreviewed anomalies. |
+| Review History | `GET /api/v1/analysis/anomalies/reviews` | Loads reviewed anomalies. |
+| Review Anomaly | `POST /api/v1/analysis/anomalies/{transactionId}/review` | Sends `outcome` (`VALID` or `ERROR`) and optional `note`. |
+| Export Report | `GET /api/v1/analysis/export` | Sends `report`, `period=YYYY-MM`, and `format=PDF` or `CSV`. The app downloads the response and opens the native Save As picker. |
+
+The Analysis landing screen routes to individual tools. Equipment Reference uses the equipment endpoints above. Export supports the combined report or individual spending, consumption, supplier, forecast, and anomaly reports. [Analysis service](src/services/analysisService.ts), [procurement service](src/services/procurementService.ts), [forecast service](src/services/forecastService.ts), [anomaly service](src/services/anomalyService.ts), and [export service](src/services/analysisExportService.ts).
