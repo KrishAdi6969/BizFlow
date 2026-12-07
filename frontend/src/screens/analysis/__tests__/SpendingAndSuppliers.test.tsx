@@ -78,9 +78,9 @@ test('procurement changes preset and grouping, and rejects a reversed custom ran
   spending.mockResolvedValue(report);
   await render(<ProcurementSpendingScreen />);
   expect(texts()).toEqual(expect.arrayContaining(['Total spend', 'Acme', 'Baking']));
-  expect(spending).toHaveBeenLastCalledWith(expect.objectContaining({ end: '2026-11-20', groupBy: 'month' }), expect.anything());
-  await period('7d');
   expect(spending).toHaveBeenLastCalledWith({ start: '2026-11-14', end: '2026-11-20', groupBy: 'day' }, expect.anything());
+  await period('6m');
+  expect(spending).toHaveBeenLastCalledWith(expect.objectContaining({ end: '2026-11-20', groupBy: 'month' }), expect.anything());
   await chip('Week');
   expect(spending).toHaveBeenLastCalledWith(expect.objectContaining({ groupBy: 'week' }), expect.anything());
   await period('custom');
