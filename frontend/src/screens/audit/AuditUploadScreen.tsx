@@ -112,7 +112,7 @@ export function AuditUploadScreen() {
         </View>
       )}
       <Text style={auditStyles.label}>Only PDF files are allowed.</Text>
-      {!!error && (
+      {error.length > 0 && (
         <Text accessibilityRole="alert" style={auditStyles.label}>
           {error}
         </Text>
