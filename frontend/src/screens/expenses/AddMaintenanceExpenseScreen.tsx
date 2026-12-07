@@ -9,12 +9,10 @@ import {
   TextField,
 } from '../../components';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 import { useForm } from '../../hooks/useForm';
 import { useAppNavigation } from '../../navigation/routes';
 import { validateUnitCost } from '../../utils/expenseValidation';
 import { validateRequired } from '../../utils/validation';
-import { colors, fontSize, spacing } from '../../theme';
 
 export function AddMaintenanceExpenseScreen() {
   const load = useCallback(
@@ -57,19 +55,6 @@ export function AddMaintenanceExpenseScreen() {
             }))}
             onChange={setEquipmentId}
           />
-          {/* Filled from Analysis > Equipment reference; not editable here. */}
-          <TextField
-            label="Latest repair date"
-            value={item.lastRepairDate ?? 'Not recorded'}
-            editable={false}
-            accessibilityState={{ disabled: true }}
-          />
-          {!item.lastRepairDate && (
-            <Text style={styles.notice}>
-              Record the latest repair date for {item.name} in Analysis &gt;
-              Equipment reference before adding a maintenance expense.
-            </Text>
-          )}
           <TextField
             label="Amount"
             placeholder="0.00"
@@ -80,9 +65,8 @@ export function AddMaintenanceExpenseScreen() {
           <Button
             title="Save"
             loading={submitting}
-            disabled={!item.lastRepairDate}
             onPress={handleSubmit(async values => {
-              if (saving.current || !item.lastRepairDate) {
+              if (saving.current) {
                 return;
               }
               saving.current = true;
@@ -104,11 +88,3 @@ export function AddMaintenanceExpenseScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  notice: {
-    color: colors.muted,
-    fontSize: fontSize.small,
-    marginBottom: spacing.md,
-  },
-});

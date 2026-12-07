@@ -63,20 +63,21 @@ class ExpenseServiceTest {
     }
 
     @Test
-    void createsMaintenanceExpenseUsingEquipmentRepairDate() {
+    void createsMaintenanceExpenseDatedTodayEvenWhenEquipmentHasARepairDate() {
         stubMember();
         Equipment entry = mock(Equipment.class);
         when(entry.getId()).thenReturn(ITEM_ID);
         when(entry.getName()).thenReturn("Oven");
-        when(entry.getLastRepairDate()).thenReturn(DATE);
+        lenient().when(entry.getLastRepairDate()).thenReturn(DATE);
         when(equipment.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(entry));
         stubSave();
 
+        LocalDate before = LocalDate.now();
         var report = service.createMaintenance(EMAIL, new CreateMaintenanceExpenseRequest(ITEM_ID, BigDecimal.TEN, "Repair"));
 
         assertThat(report.equipmentId()).isEqualTo(ITEM_ID);
         assertThat(report.amount()).isEqualTo(new BigDecimal("10.00"));
-        assertThat(report.expenseDate()).isEqualTo(DATE);
+        assertThat(report.expenseDate()).isBetween(before, LocalDate.now());
     }
 
     @Test
@@ -93,13 +94,19 @@ class ExpenseServiceTest {
     }
 
     @Test
-    void rejectsEquipmentWithoutARepairDate() {
+    void createsMaintenanceExpenseDatedTodayWhenEquipmentHasNoRepairDate() {
         stubMember();
-        when(equipment.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(mock(Equipment.class)));
+        Equipment entry = mock(Equipment.class);
+        when(entry.getId()).thenReturn(ITEM_ID);
+        when(entry.getName()).thenReturn("Oven");
+        when(equipment.findByIdAndBusinessId(ITEM_ID, BUSINESS_ID)).thenReturn(Optional.of(entry));
+        stubSave();
 
-        assertStatus(HttpStatus.BAD_REQUEST, () -> service.createMaintenance(EMAIL,
-                new CreateMaintenanceExpenseRequest(ITEM_ID, BigDecimal.ONE, "Repair")));
-        verifyNoInteractions(expenses);
+        LocalDate before = LocalDate.now();
+        var report = service.createMaintenance(EMAIL, new CreateMaintenanceExpenseRequest(ITEM_ID, BigDecimal.ONE, "Repair"));
+
+        assertThat(report.equipmentId()).isEqualTo(ITEM_ID);
+        assertThat(report.expenseDate()).isBetween(before, LocalDate.now());
     }
 
     @ParameterizedTest

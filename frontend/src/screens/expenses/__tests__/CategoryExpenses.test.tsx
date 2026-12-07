@@ -122,20 +122,13 @@ afterEach(async () => {
   jest.clearAllMocks();
 });
 
-function repairDateField() {
-  return tree.root
-    .findAllByType(TextField)
-    .find(field => field.props.label === 'Latest repair date')!;
-}
-
-test('maintenance shows the equipment repair date read-only and saves equipment and amount', async () => {
+test('maintenance has no repair date field and saves equipment and amount', async () => {
   await renderForm(<AddMaintenanceExpenseScreen />);
-  // Automatically shows the selected equipment's date from the Analysis page
-  expect(repairDateField().props).toMatchObject({
-    value: '01/09/2026',
-    editable: false,
-  });
-  expect(repairDateField().props.onChangeText).toBeUndefined();
+  expect(
+    tree.root
+      .findAllByType(TextField)
+      .map(field => field.props.label),
+  ).not.toContain('Latest repair date');
 
   await fill('Description', 'Fridge inspection');
   await fill('Amount', '0');
@@ -144,7 +137,6 @@ test('maintenance shows the equipment repair date read-only and saves equipment 
   expect(mockGoBack).not.toHaveBeenCalled();
 
   await act(async () => tree.root.findByType(SelectField).props.onChange('2'));
-  expect(repairDateField().props.value).toBe('15/09/2026');
   await fill('Amount', '80.25');
   await press('Save');
   expect(expenseService.createMaintenance).toHaveBeenCalledWith({
@@ -155,24 +147,24 @@ test('maintenance shows the equipment repair date read-only and saves equipment 
   expect(mockGoBack).toHaveBeenCalledTimes(1);
 });
 
-test('maintenance cannot be saved until a repair date is recorded on the Analysis page', async () => {
+test('maintenance can be saved for equipment without a recorded repair date', async () => {
   jest
     .mocked(expenseService.equipmentOptions)
     .mockResolvedValueOnce([{ id: 1, name: 'Oven' }]);
   await renderForm(<AddMaintenanceExpenseScreen />);
-  expect(repairDateField().props).toMatchObject({
-    value: 'Not recorded',
-    editable: false,
-  });
   expect(
     tree.root
       .findAllByType(Button)
       .find(button => button.props.title === 'Save')!.props.disabled,
-  ).toBe(true);
+  ).toBeFalsy();
   await fill('Description', 'Inspection');
   await fill('Amount', '10');
   await press('Save');
-  expect(expenseService.createMaintenance).not.toHaveBeenCalled();
+  expect(expenseService.createMaintenance).toHaveBeenCalledWith({
+    equipmentId: 1,
+    description: 'Inspection',
+    amount: 10,
+  });
 });
 
 test('Others validates date and amount, saves entered category, and resets the form', async () => {

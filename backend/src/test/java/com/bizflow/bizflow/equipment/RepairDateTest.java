@@ -104,7 +104,7 @@ class RepairDateTest {
     }
 
     @Test
-    void maintenanceExpenseIsSavedWithTheEquipmentsRepairDate() {
+    void maintenanceExpenseIsDatedTheDayItIsEnteredNotTheRepairDate() {
         givenActiveUser();
         when(equipmentRepository.findByIdAndBusinessId(10L, BUSINESS_ID)).thenReturn(Optional.of(oven(REPAIRED)));
         when(expenseRepository.saveAndFlush(any())).thenAnswer(invocation -> {
@@ -117,19 +117,24 @@ class RepairDateTest {
         var response = expenseService.createMaintenance(EMAIL,
                 new CreateMaintenanceExpenseRequest(10L, new BigDecimal("80.00"), "Replaced belt"));
 
-        assertThat(response.expenseDate()).isEqualTo(REPAIRED);
+        assertThat(response.expenseDate()).isEqualTo(LocalDate.now());
     }
 
     @Test
-    void maintenanceExpenseIsRefusedUntilARepairDateIsRecorded() {
+    void maintenanceExpenseIsSavedWithoutARecordedRepairDate() {
         givenActiveUser();
         when(equipmentRepository.findByIdAndBusinessId(10L, BUSINESS_ID)).thenReturn(Optional.of(oven(null)));
+        when(expenseRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            Expense expense = invocation.getArgument(0);
+            expense.setId(1L);
+            expense.setCreatedAt(Timestamp.valueOf("2026-11-30 09:00:00"));
+            return expense;
+        });
 
-        assertThatThrownBy(() -> expenseService.createMaintenance(EMAIL,
-                new CreateMaintenanceExpenseRequest(10L, new BigDecimal("80.00"), "Replaced belt")))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
-        verify(expenseRepository, never()).saveAndFlush(any());
+        var response = expenseService.createMaintenance(EMAIL,
+                new CreateMaintenanceExpenseRequest(10L, new BigDecimal("80.00"), "Replaced belt"));
+
+        assertThat(response.expenseDate()).isEqualTo(LocalDate.now());
     }
 
     @Test

@@ -48,11 +48,6 @@ public class ExpenseService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Equipment was not found.");
         }
         var equipment = matchingEquipment.get();
-        // The repair date is not editable on the Expense page: it always comes from the Analysis page.
-        if (equipment.getLastRepairDate() == null) {
-            String message = "Record the latest repair date for this equipment on the Analysis page first.";
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
-        }
         Expense expense = new Expense();
         expense.setBusinessId(businessId);
         expense.setUserId(userId);
@@ -61,7 +56,8 @@ public class ExpenseService {
         expense.setName(equipment.getName());
         expense.setDescription(request.description());
         expense.setAmount(request.amount().setScale(MONEY_SCALE, RoundingMode.UNNECESSARY));
-        expense.setExpenseDate(equipment.getLastRepairDate());
+        // No repair date is needed: a maintenance expense is dated the day it is entered.
+        expense.setExpenseDate(LocalDate.now());
         return ExpenseResponse.from(expenseRepository.saveAndFlush(expense));
     }
 
