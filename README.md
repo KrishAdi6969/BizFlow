@@ -32,7 +32,10 @@ group05/
 │   │   ├── entity/          # JPA entities & auth models
 │   │   ├── dto/             # Immutable Java record request/response DTOs
 │   │   └── exception/       # Custom exceptions & @RestControllerAdvice handlers
-│   └── README.md            # Backend dependencies, DB/Liquibase, Mailpit, Google OAuth, tests & Docker deploy
+│   ├── src/test/            # JUnit unit, MVC and database integration tests
+│   ├── Dockerfile           # Java 21 runtime image for the built backend JAR
+│   ├── README.md            # Backend dependencies, DB/Liquibase, Mailpit, Google OAuth, tests & Docker deploy
+│   └── BACKEND_REFACTORING.md # Refactoring report and rationale for retained findings
 ├── frontend/                # React Native 0.87 (TypeScript 6), React Navigation 7, Jest
 │   ├── src/
 │   │   ├── theme/           # Design tokens (colors, typography, spacing, shadows)
@@ -43,7 +46,12 @@ group05/
 │   │   ├── components/      # Shared UI primitives (PickerModal, SelectField, Screen, etc.) & SVG charts (LineChart, BarChart)
 │   │   ├── screens/         # Feature screens (Auth, Home, Inventory, Expenses, Equipment, Audit, Analysis, Alerts, Profile, Settings)
 │   │   └── navigation/      # RootNavigator & route definitions
+│   ├── android/             # Gradle wrapper and Android application build
+│   ├── .env.example         # API and Google Sign-In configuration template
 │   └── README.md            # Frontend dependencies, .env setup, Metro/Android run, lint/tests & API notes
+├── docs/code-quality/backend/
+│   ├── before-refactoring/  # Architecture, design and implementation smell CSVs
+│   └── after-refactoring/   # The same three CSV reports after refactoring
 ├── .gitlab-ci.yml           # GitLab CI/CD pipeline (backend + frontend)
 ├── docker-compose.yml       # Dev (:9091) and Prod (:9090) backend container definitions
 ├── deploy.sh                # Automated VM deployment script (build JAR -> SCP -> Docker Compose)
