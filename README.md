@@ -466,22 +466,22 @@ This section explains each design principle in plain terms and shows where it is
 - **Long Methods (Backend):** **`0`**
 - **Automated Tests (Backend):** **631 / 631 passed** (**95.63%** line coverage, **81.68%** branch coverage via JaCoCo)
 - **Lack of Cohesion of Methods (LCOM)** *(0.00 = maximally cohesive, 1.00 = no cohesion)*:
-  - **Average LCOM (44 measured classes):** **`0.044`** (high cohesion)
-  - **Classes with LCOM `< 0.50`:** **42 / 44 (95.5%)**
-  - **Classes with LCOM `>= 0.50`:** `SecurityConfig` (`0.75`, Spring `@Configuration` bean factory) and `InventoryController` (`0.60`, thin REST controller)
+  - **Average LCOM (68 measured classes):** **`0.107`** (high cohesion)
+  - **Classes with LCOM `< 0.50`:** **63 / 68 (92.6%)**
+  - **Classes with LCOM `>= 0.50`:** `SecurityConfig` (`0.80`, Spring `@Configuration` bean factory), `AnalysisExportWriter` (`0.89`, stateless CSV/PDF helper), `AuditPdfFieldExtractor` (`0.67`, stateless PDF field parser), `ExpenseMonth` (`1.00`, single static `parse` utility) and `User` (`1.00`, JPA entity using Lombok accessors)
 
 | Key Backend Class | LCOM | WMC | LOC | Fan-In | Fan-Out | Notes |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `ConsumptionAnalysisServiceImpl` | `0.00` | 35 | 165 | 0 | 5 | High cohesion; well-decomposed helper methods |
-| `ProcurementAnalysisServiceImpl` | `0.00` | 24 | 106 | 0 | 3 | High cohesion, low coupling |
-| `ExpenseServiceImpl` | `0.00` | 24 | 118 | 0 | 6 | High cohesion across expense categories |
-| `StockServiceImpl` | `0.00` | 17 | 102 | 0 | 8 | Cohesive stock movement transactions |
-| `GoogleAuthService` | `0.00` | 15 | 85 | 1 | 6 | Clean separation of verification & persistence |
-| `InventoryAlertNotifier` | `0.00` | 14 | 72 | 2 | 4 | Focused SRP alert trigger |
-| `AlertServiceImpl` | `0.00` | 13 | 91 | 0 | 8 | Per-user alert filtering & dismissal |
-| `RoleServiceImpl` | `0.17` | 16 | 64 | 0 | 7 | High cohesion role audit & assignment |
-| `SecurityConfig` | `0.75` | 4 | 25 | 0 | 3 | Spring `@Configuration` bean factory (expected) |
-| `InventoryController` | `0.60` | 5 | 21 | 0 | 3 | Thin REST controller (expected) |
+| `ConsumptionAnalysisService` | `0.00` | 37 | 196 | 2 | 5 | High cohesion; well-decomposed helper methods |
+| `ProcurementAnalysisService` | `0.00` | 17 | 104 | 2 | 3 | High cohesion, low coupling |
+| `ExpenseService` | `0.00` | 36 | 168 | 1 | 8 | High cohesion across expense categories |
+| `StockService` | `0.00` | 18 | 129 | 3 | 7 | Cohesive stock movement transactions |
+| `GoogleAuthService` | `0.00` | 3 | 34 | 1 | 2 | Clean separation of verification & persistence |
+| `InventoryAlertNotifier` | `0.00` | 16 | 82 | 2 | 4 | Focused SRP alert trigger |
+| `AlertService` | `0.00` | 14 | 97 | 2 | 6 | Per-user alert filtering & read tracking |
+| `RoleService` | `0.25` | 17 | 73 | 3 | 7 | High cohesion role audit & assignment |
+| `SecurityConfig` | `0.80` | 5 | 49 | 0 | 3 | Spring `@Configuration` bean factory (expected) |
+| `InventoryController` | `0.00` | 6 | 21 | 0 | 1 | Thin REST controller delegating to `InventoryService` |
 
 ### Frontend Structural Metrics (`frontend/src` — 120 source files, 13,857 LOC)
 - **Cyclic Module Dependencies (`npx madge --circular --extensions ts,tsx src`):** **0 errors**
