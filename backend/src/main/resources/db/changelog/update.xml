@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="rename-equipment-and-reference-user-id" author="krishna">
+        <addColumn tableName="equipment">
+            <column name="user_id" type="BIGINT"/>
+        </addColumn>
+
+        <!-- Preserve the creator of every existing record before removing the email column. -->
+        <sql>
+            UPDATE equipment e
+            JOIN users u ON u.email = e.created_by
+            SET e.user_id = u.id
+        </sql>
+
+        <addNotNullConstraint tableName="equipment" columnName="user_id" columnDataType="BIGINT"/>
+        <addForeignKeyConstraint baseTableName="equipment"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_equipments_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <dropForeignKeyConstraint baseTableName="equipment" constraintName="fk_equipment_created_by"/>
+        <dropColumn tableName="equipment" columnName="created_by"/>
+        <renameTable oldTableName="equipment" newTableName="equipments"/>
+
+        <rollback>
+            <renameTable oldTableName="equipments" newTableName="equipment"/>
+            <addColumn tableName="equipment">
+                <column name="created_by" type="VARCHAR(255)"/>
+            </addColumn>
+            <sql>
+                UPDATE equipment e
+                JOIN users u ON u.id = e.user_id
+                SET e.created_by = u.email
+            </sql>
+            <addNotNullConstraint tableName="equipment" columnName="created_by" columnDataType="VARCHAR(255)"/>
+            <addForeignKeyConstraint baseTableName="equipment"
+                                     baseColumnNames="created_by"
+                                     constraintName="fk_equipment_created_by"
+                                     referencedTableName="users"
+                                     referencedColumnNames="email"/>
+            <dropForeignKeyConstraint baseTableName="equipment" constraintName="fk_equipments_user"/>
+            <dropColumn tableName="equipment" columnName="user_id"/>
+        </rollback>
+    </changeSet>
+    <changeSet id="add-inventory-quantity" author="krishna">
+        <addColumn tableName="inventory">
+            <column name="quantity" type="DECIMAL(12,3)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="inventory" columnName="quantity"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="inventory-items-quantity-decimal" author="dhruvish.gajjar">
+        <modifyDataType tableName="inventory" columnName="min_level" newDataType="DECIMAL(12,3)"/>
+        <addNotNullConstraint tableName="inventory" columnName="min_level"
+                              columnDataType="DECIMAL(12,3)" defaultNullValue="0"/>
+        <addDefaultValue tableName="inventory" columnName="min_level"
+                         columnDataType="DECIMAL(12,3)" defaultValueNumeric="0"/>
+    </changeSet>
+
+    <!-- Embedded in every JWT; bumping it (e.g. on password reset) revokes all tokens issued before -->
+    <changeSet id="add-token_version-to-users-table" author="flora.egwu">
+        <addColumn tableName="users">
+            <column name="token_version" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="users" columnName="token_version"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Reset links become emailed 6-digit codes: BCrypt hash (codes repeat, so no unique index) and a failed-attempt counter -->
+<!-- SKU is the pack size (e.g. 1 for a 1 kg bag), so different items share it.
+         What identifies an item is its name together with its pack size and unit. -->
+    <changeSet id="inventory-drop-unique-sku" author="flora.egwu">
+        <!-- The business foreign key used the unique index; give it its own before dropping that -->
+        <createIndex tableName="inventory" indexName="idx_inventory_business">
+            <column name="business_id"/>
+        </createIndex>
+        <dropUniqueConstraint tableName="inventory" constraintName="uq_items_business_sku"/>
+        <rollback>
+            <addUniqueConstraint tableName="inventory" columnNames="business_id, sku"
+                                 constraintName="uq_items_business_sku"/>
+            <dropIndex tableName="inventory" indexName="idx_inventory_business"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="inventory-unique-name-sku-unit" author="flora.egwu">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM (
+                    SELECT 1 FROM inventory
+                    GROUP BY business_id, item_name, sku, unit
+                    HAVING COUNT(*) > 1
+                ) duplicates
+            </sqlCheck>
+        </preConditions>
+        <addUniqueConstraint tableName="inventory"
+                             columnNames="business_id, item_name, sku, unit"
+                             constraintName="uq_items_business_name_sku_unit"/>
+    </changeSet>
+
+    <!-- Why stock left (removal reason) and any free-text detail -->
+    <changeSet id="add-reason-and-note-to-inventory_transactions" author="flora.egwu">
+        <addColumn tableName="inventory_transactions">
+            <column name="reason" type="VARCHAR(30)"/>
+            <column name="note" type="VARCHAR(255)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="inventory_transactions" columnName="note"/>
+            <dropColumn tableName="inventory_transactions" columnName="reason"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Business-scoped application alerts and per-user read receipts -->
+    <changeSet id="create-alerts-and-alert_reads-tables" author="matthew.peterson">
+        <createTable tableName="alerts">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="category" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="severity" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference_type" type="VARCHAR(50)"/>
+            <column name="reference_id" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="alerts"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_alerts_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="alerts" indexName="idx_alerts_business_created">
+            <column name="business_id"/>
+            <column name="created_at"/>
+        </createIndex>
+
+        <createTable tableName="alert_reads">
+            <column name="alert_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="alert_reads"
+                       columnNames="alert_id, user_id"
+                       constraintName="pk_alert_reads"/>
+        <addForeignKeyConstraint baseTableName="alert_reads"
+                                 baseColumnNames="alert_id"
+                                 constraintName="fk_alert_reads_alert"
+                                 referencedTableName="alerts"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="alert_reads"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_alert_reads_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <rollback>
+            <dropTable tableName="alert_reads"/>
+            <dropTable tableName="alerts"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Google sign-in: link users to their Google account ("sub"); Google-only users have no password yet -->
+    <changeSet id="add-google_sub-and-nullable-password-to-users-table" author="flora.egwu">
+        <addColumn tableName="users">
+            <column name="google_sub" type="VARCHAR(255)"/>
+        </addColumn>
+        <addUniqueConstraint tableName="users" columnNames="google_sub" constraintName="uq_users_google_sub"/>
+        <dropNotNullConstraint tableName="users" columnName="password" columnDataType="VARCHAR(255)"/>
+        <rollback>
+            <!-- Fails if Google-only users without a password exist; set or remove them first -->
+            <addNotNullConstraint tableName="users" columnName="password" columnDataType="VARCHAR(255)"/>
+            <dropUniqueConstraint tableName="users" constraintName="uq_users_google_sub"/>
+            <dropColumn tableName="users" columnName="google_sub"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="add-business-type-date-index-to-inventory_transactions" author="flora.egwu">
+        <comment>Stock consumption analysis filters removals by business and transaction date range.</comment>
+        <createIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date">
+            <column name="business_id"/>
+            <column name="type"/>
+            <column name="transaction_date"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="inventory_transactions" indexName="idx_inventory_transactions_business_type_date"/>
+        </rollback>
+    </changeSet>
+
+    <!-- Procurement anomalies a manager has reviewed (Story #42). The purchase details and reasons are a snapshot
+         taken at review time so the audit history stays intact if stock records change later. -->
+    <changeSet id="create-anomaly_review-table" author="somasundaram.ramasamy">
+        <createTable tableName="anomaly_review">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_anomaly_review_business"
+                             referencedTableName="business" referencedColumnNames="id"/>
+            </column>
+            <column name="transaction_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit" type="VARCHAR(50)"/>
+            <column name="supplier" type="VARCHAR(100)"/>
+            <column name="purchaser" type="VARCHAR(255)"/>
+            <column name="purchase_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_cost" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="anomaly_types" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reasons" type="VARCHAR(2000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="outcome" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="VARCHAR(500)"/>
+            <column name="reviewed_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_anomaly_review_reviewer"
+                             referencedTableName="users" referencedColumnNames="id"/>
+            </column>
+            <column name="reviewed_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="anomaly_review" columnNames="business_id, transaction_id"
+                             constraintName="uq_anomaly_review_business_transaction"/>
+        <createIndex tableName="anomaly_review" indexName="idx_anomaly_review_business_reviewed">
+            <column name="business_id"/>
+            <column name="reviewed_at"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="anomaly_review"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="add-last_repair_date-to-equipments" author="somasundaram.ramasamy">
+        <comment>Latest repair/maintenance date recorded on the Analysis page; maintenance expenses use it.</comment>
+        <addColumn tableName="equipments">
+            <column name="last_repair_date" type="DATE"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="equipments" columnName="last_repair_date"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

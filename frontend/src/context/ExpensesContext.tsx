@@ -1,0 +1,50 @@
+import { createContext, ReactNode, useContext, useState } from 'react';
+import type { Expense } from '../types/expense';
+
+export type { Expense, ExpenseCategory } from '../types/expense';
+
+const initialExpenses: Expense[] = [];
+type ExpenseContextValue = {
+  expenses: Expense[];
+  addExpense: (expense: Omit<Expense, 'id'>) => void;
+  month: string;
+  setMonth: (month: string) => void;
+};
+const ExpenseContext = createContext<ExpenseContextValue | undefined>(
+  undefined,
+);
+
+export function ExpensesProvider({ children }: { children: ReactNode }) {
+  const [expenses, setExpenses] = useState(initialExpenses);
+  const [month, setMonth] = useState(
+    `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(
+      2,
+      '0',
+    )}`,
+  );
+  return (
+    <ExpenseContext.Provider
+      value={{
+        expenses,
+        month,
+        setMonth,
+        addExpense: expense => {
+          setExpenses(current => [
+            ...current,
+            { ...expense, id: `expense-${Date.now()}-${current.length}` },
+          ]);
+        },
+      }}
+    >
+      {children}
+    </ExpenseContext.Provider>
+  );
+}
+
+export function useExpenses() {
+  const context = useContext(ExpenseContext);
+  if (!context) {
+    throw new Error('useExpenses must be used inside ExpensesProvider');
+  }
+  return context;
+}

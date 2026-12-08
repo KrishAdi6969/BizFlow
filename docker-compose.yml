@@ -1,0 +1,30 @@
+services:
+  bizflow-prod:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        JAR_FILE: target/bizflow-prod.jar
+    container_name: bizflow-prod
+    network_mode: host
+    env_file:
+      - .env.prod
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: 9090
+    restart: unless-stopped
+
+  bizflow-dev:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        JAR_FILE: target/bizflow-dev.jar
+    container_name: bizflow-dev
+    network_mode: host
+    env_file:
+      - .env.dev
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SERVER_PORT: 9091
+    restart: unless-stopped

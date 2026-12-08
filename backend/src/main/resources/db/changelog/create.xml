@@ -1,0 +1,539 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="create-users-table" author="flora.egwu">
+        <createTable tableName="users">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_users_email"/>
+            </column>
+            <column name="password" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enabled" type="TINYINT" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_locked" type="TINYINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="create-roles-table" author="flora.egwu">
+        <createTable tableName="roles">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_roles_name"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="create-user_roles-table" author="flora.egwu">
+        <createTable tableName="user_roles">
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="user_roles" columnNames="user_id, role_id"
+                       constraintName="pk_user_roles"/>
+        <addForeignKeyConstraint baseTableName="user_roles" baseColumnNames="user_id"
+                                 constraintName="fk_user_roles_user"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="user_roles" baseColumnNames="role_id"
+                                 constraintName="fk_user_roles_role"
+                                 referencedTableName="roles" referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="create-business-table" author="flora.egwu">
+        <createTable tableName="business">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- URL or storage path of the logo -->
+            <column name="logo" type="VARCHAR(500)"/>
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="create-business_locations-table" author="flora.egwu">
+        <createTable tableName="business_locations">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="street_number" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="street" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="city" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="province" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_head_office" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- InnoDB creates an index on the FK column automatically -->
+        <addForeignKeyConstraint baseTableName="business_locations"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_business_location_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="create-staffs-table" author="flora.egwu">
+        <createTable tableName="staffs">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="first_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="business_location_id" type="BIGINT"/>
+            <column name="profile_photo" type="VARCHAR(500)"/>
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="staffs"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_staffs_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="staffs"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_staffs_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="staffs"
+                                 baseColumnNames="business_location_id"
+                                 constraintName="fk_staffs_business_location"
+                                 referencedTableName="business_locations"
+                                 referencedColumnNames="id"/>
+    </changeSet>
+    <changeSet id="create-equipment-table" author="krishna">
+        <createTable tableName="equipment">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cost" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="company" type="VARCHAR(255)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="equipment"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_equipment_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="equipment"
+                                 baseColumnNames="created_by"
+                                 constraintName="fk_equipment_created_by"
+                                 referencedTableName="users"
+                                 referencedColumnNames="email"/>
+    </changeSet>
+
+    <changeSet id="create-categories-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory_categories">
+            <column name="category_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="category_name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_categories_name"/>
+            </column>
+
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_categories_business"
+                             references="business(id)"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="inventory-category-unique-per-business" author="dhruvish.gajjar">
+        <dropUniqueConstraint tableName="inventory_categories" constraintName="uq_categories_name"/>
+        <addUniqueConstraint tableName="inventory_categories"
+                             columnNames="business_id, category_name"
+                             constraintName="uq_categories_business_name"/>
+    </changeSet>
+
+    <changeSet id="inventory-items-table" author="dhruvish.gajjar">
+        <createTable tableName="inventory">
+            <column name="item_id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+
+            <column name="item_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="description" type="TEXT" />
+
+            <column name="category_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_items_category" references="inventory_categories(category_id)"/>
+            </column>
+
+            <column name="unit_price" type="DECIMAL(10,2)" />
+
+            <column name="sku" type="VARCHAR(50)">
+                <constraints unique="true" uniqueConstraintName="uq_items_sku"/>
+            </column>
+
+            <column name="unit" type="VARCHAR(10)" defaultValue="pc">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="min_level" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="updated_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_txn_business"
+                             references="business(id)"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="inventory-sku-unique-per-business" author="dhruvish.gajjar">
+        <dropUniqueConstraint tableName="inventory" constraintName="uq_items_sku"/>
+        <addUniqueConstraint tableName="inventory"
+                             columnNames="business_id, sku"
+                             constraintName="uq_items_business_sku"/>
+    </changeSet>
+
+    <changeSet id="create-expenses-table" author="krishna">
+        <createTable tableName="expenses">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- INVENTORY, MAINTENANCE, or OTHERS. -->
+            <column name="category" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Name snapshot for inventory/equipment; free text for other expenses. -->
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="inventory_item_id" type="BIGINT"/>
+            <column name="equipment_id" type="BIGINT"/>
+            <column name="description" type="VARCHAR(255)"/>
+            <!-- Store the quantity and unit cost used when the expense was recorded. -->
+            <column name="quantity" type="DECIMAL(12,3)"/>
+            <column name="unit_cost" type="DECIMAL(15,2)"/>
+            <column name="amount" type="DECIMAL(15,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expense_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_expenses_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="inventory_item_id"
+                                 constraintName="fk_expenses_inventory"
+                                 referencedTableName="inventory"
+                                 referencedColumnNames="item_id"/>
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="equipment_id"
+                                 constraintName="fk_expenses_equipment"
+                                 referencedTableName="equipment"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="expenses"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_expenses_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+
+        <createIndex tableName="expenses" indexName="idx_expenses_business_category_date">
+            <column name="business_id"/>
+            <column name="category"/>
+            <column name="expense_date"/>
+        </createIndex>
+
+        <rollback>
+            <dropTable tableName="expenses"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="create-role_audit_logs-table" author="flora.egwu">
+        <createTable tableName="role_audit_logs">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="actor_user_id" type="BIGINT"/>
+            <column name="target_user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role_name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- ASSIGNED or REVOKED -->
+            <column name="action" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="role_audit_logs"
+                                 baseColumnNames="actor_user_id"
+                                 constraintName="fk_role_audit_logs_actor"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="role_audit_logs"
+                                 baseColumnNames="target_user_id"
+                                 constraintName="fk_role_audit_logs_target"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="create-password_reset_tokens-table" author="flora.egwu">
+        <createTable tableName="password_reset_tokens">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- SHA-256 hex of the emailed token; the raw token is never stored -->
+            <column name="otp_hash" type="VARCHAR(100)">
+                <constraints nullable="false" unique="false"/>
+            </column>
+            <column name="failed_attempts" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expires_at" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Set when the token is redeemed or superseded by a newer one -->
+            <column name="used_at" type="DATETIME"/>
+            <column name="created_at" type="DATETIME">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="password_reset_tokens"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_password_reset_tokens_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <createIndex tableName="password_reset_tokens" indexName="idx_password_reset_tokens_user_created">
+            <column name="user_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+    <!-- One row per stock movement; inventory.quantity is the running balance these rows explain -->
+    <changeSet id="create-inventory_transactions-table" author="flora.egwu">
+        <createTable tableName="inventory_transactions">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="item_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <!-- User who recorded the movement -->
+            <column name="user_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Signed: positive adds stock, negative removes it -->
+            <column name="quantity_change" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_before" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity_after" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Free text until suppliers are modelled -->
+            <column name="supplier" type="VARCHAR(100)"/>
+            <column name="unit_cost" type="DECIMAL(15,2)"/>
+            <!-- Business date entered by the user; created_at is when it was recorded -->
+            <column name="transaction_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="inventory_transactions"
+                                 baseColumnNames="business_id"
+                                 constraintName="fk_inventory_transactions_business"
+                                 referencedTableName="business"
+                                 referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="inventory_transactions"
+                                 baseColumnNames="item_id"
+                                 constraintName="fk_inventory_transactions_item"
+                                 referencedTableName="inventory"
+                                 referencedColumnNames="item_id"/>
+        <addForeignKeyConstraint baseTableName="inventory_transactions"
+                                 baseColumnNames="user_id"
+                                 constraintName="fk_inventory_transactions_user"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"/>
+        <rollback>
+            <dropTable tableName="inventory_transactions"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="create-audit-report" author="bizflow" logicalFilePath="db/changelog/audit-report.xml">
+        <createTable tableName="audit_report">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="business_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_audit_report_business"
+                             referencedTableName="business" referencedColumnNames="id"/>
+            </column>
+            <column name="created_by" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_audit_report_creator"
+                             referencedTableName="users" referencedColumnNames="id"/>
+            </column>
+            <column name="source" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="filename" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="DATETIME(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="audit_report" indexName="idx_audit_report_business_created">
+            <column name="business_id"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+        <createTable tableName="audit_report_file">
+            <column name="report_id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="contents" type="LONGBLOB">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="audit_report_file" baseColumnNames="report_id"
+                                 referencedTableName="audit_report" referencedColumnNames="id"
+                                 constraintName="fk_audit_report_file_report" onDelete="CASCADE"/>
+    </changeSet>
+
+    <!-- Manual audit entries share audit_report with PDF uploads: they have no file, but carry the typed-in details -->
+    <changeSet id="add-manual-fields-to-audit-report" author="somasundaram.ramasamy">
+        <dropNotNullConstraint tableName="audit_report" columnName="filename" columnDataType="VARCHAR(255)"/>
+        <addColumn tableName="audit_report">
+            <column name="audit_date" type="DATE"/>
+            <column name="auditor" type="VARCHAR(100)"/>
+            <column name="findings" type="VARCHAR(2000)"/>
+            <column name="amount" type="DECIMAL(15,2)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="audit_report" columnName="amount"/>
+            <dropColumn tableName="audit_report" columnName="findings"/>
+            <dropColumn tableName="audit_report" columnName="auditor"/>
+            <dropColumn tableName="audit_report" columnName="audit_date"/>
+            <addNotNullConstraint tableName="audit_report" columnName="filename" columnDataType="VARCHAR(255)"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
